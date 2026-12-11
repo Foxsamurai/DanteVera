@@ -1,0 +1,73 @@
+#!/bin/sh
+# DanteVera: apply branding and system tweaks inside the image.
+# Runs in the chroot after packages and includes are in place.
+set -e
+
+echo "[dantevera] applying branding"
+
+# ---- OS identity ---------------------------------------------------------
+# Divert Debian's os-release so package upgrades never overwrite ours.
+if [ ! -e /usr/lib/os-release.debian ]; then
+	dpkg-divert --local --rename --divert /usr/lib/os-release.debian --add /usr/lib/os-release
+fi
+cp /usr/share/dantevera/os-release /usr/lib/os-release
+ln -sf ../usr/lib/os-release /etc/os-release
+
+printf 'DanteVera 1.0 \\n \\l\n\n' > /etc/issue
+echo "DanteVera 1.0" > /etc/issue.net
+
+# ---- Boot splash (Plymouth) ----------------------------------------------
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+	plymouth-set-default-theme dantevera
+fi
+
+# ---- Login screen (SDDM) -------------------------------------------------
+for theme in /usr/share/sddm/themes/*; do
+	if [ -d "$theme" ]; then
+		printf '[General]\nbackground=/usr/share/wallpapers/DanteVera/contents/images/3840x2160.png\n' \
+			> "$theme/theme.conf.user"
+	fi
+done
+
+# ---- Installer (Calamares) -----------------------------------------------
+if [ -d /etc/calamares ]; then
+	b=/etc/calamares/branding/dantevera
+	mkdir -p "$b"
+	# Start from Debian's branding (slideshow etc.), then overlay ours.
+	if [ -d /etc/calamares/branding/debian ]; then
+		cp -a /etc/calamares/branding/debian/. "$b/"
+	fi
+	cp /usr/share/dantevera/calamares/branding.desc "$b/branding.desc"
+	cp /usr/share/dantevera/calamares/logo.png "$b/logo.png"
+	cp /usr/share/dantevera/calamares/welcome.png "$b/welcome.png"
+	if [ ! -f "$b/show.qml" ]; then
+		cp /usr/share/dantevera/calamares/show.qml "$b/show.qml"
+	fi
+	if [ -f /etc/calamares/settings.conf ]; then
+		sed -i 's/^branding:.*/branding: dantevera/' /etc/calamares/settings.conf
+	fi
+fi
+# Hide Debian's own installer launcher; DanteVera has its own (dantevera-install).
+for f in /usr/share/applications/install-debian.desktop /usr/share/applications/calamares.desktop; do
+	if [ -f "$f" ]; then
+		grep -q '^NoDisplay=' "$f" || echo 'NoDisplay=true' >> "$f"
+	fi
+done
+
+# ---- DanteVera services --------------------------------------------------
+chmod 0755 /usr/bin/dantevera-* /usr/lib/live/config/9990-dantevera-autologin
+
+# ---- Desktop defaults ------------------------------------------------------
+# Dark theme for GTK4 / libadwaita apps.
+if command -v dconf >/dev/null 2>&1; then
+	dconf update
+fi
+# Hyprland is the only session, so SDDM starts it by default.
+mkdir -p /etc/sddm.conf.d
+printf "[Theme]\nCurrent=dantevera\nCursorTheme=Adwaita\n" > /etc/sddm.conf.d/10-dantevera.conf
+
+# ---- Rebuild the initramfs so the new boot splash is included ------------
+update-initramfs -u -k all
+
+gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
+echo "[dantevera] branding done"

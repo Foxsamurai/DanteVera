@@ -1,0 +1,91 @@
+/* DanteVera quick settings · Lab Instrument: a screwed-on control plate. */
+@import "theme.css";
+
+* { font-family: "IBM Plex Sans", sans-serif; font-size: 13px; border-radius: 0; }
+
+.control-center {
+  background: #181A1D;
+  border: 1px solid #34393F;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+  padding: 18px;
+  color: #E8E8E3;
+}
+
+.widget-label > label {
+  font-family: "IBM Plex Sans Condensed", sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 3px;
+  margin: 0 2px 12px;
+}
+
+/* Toggle keys */
+.widget-buttons-grid { padding: 0 0 10px; }
+.widget-buttons-grid > flowbox > flowboxchild > button {
+  min-width: 96px; min-height: 56px; margin: 3px; border-radius: 2px;
+  font-family: "IBM Plex Sans Condensed", sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 2px;
+  color: #9AA0A8; background: #111315; border: 1px solid #34393F;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+.widget-buttons-grid > flowbox > flowboxchild > button:hover { color: #E8E8E3; }
+.widget-buttons-grid > flowbox > flowboxchild > button.toggle:checked {
+  color: #E8E8E3; border-color: #4A5058;
+  background: linear-gradient(180deg, #3A3F46 0%, #2A2E33 45%, #24272B 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -3px 0 #7CC38E, 0 2px 0 #0B0C0D;
+}
+
+/* Faders */
+.widget-volume, .widget-backlight { margin: 2px 0; padding: 6px 2px; border-top: 1px solid #34393F; }
+.widget-volume label, .widget-backlight label {
+  font-family: "IBM Plex Sans Condensed", sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 2px; color: #9AA0A8; margin-right: 10px; min-width: 32px;
+}
+scale trough { min-height: 4px; border-radius: 0; background: #0B0C0D; border: 1px solid #34393F; }
+scale highlight { border-radius: 0; background: #E8E8E3; }
+scale slider {
+  min-width: 14px; min-height: 18px; border-radius: 2px;
+  background: linear-gradient(180deg, #5A6068, #2A2E33); border: 1px solid #6A7078; box-shadow: 0 2px 0 #0B0C0D;
+}
+
+/* Media: a small display */
+.widget-mpris { margin: 8px 0; }
+.widget-mpris-player { padding: 10px; background: #0B0C0D; border: 1px solid #2B302C; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7); }
+.widget-mpris-title { font-family: "IBM Plex Mono", monospace; color: #D9E6D3; }
+.widget-mpris-subtitle { font-family: "IBM Plex Mono", monospace; color: #8FA58A; font-size: 12px; }
+
+/* Log header + DND */
+.widget-title { margin: 12px 2px 4px; padding-top: 10px; border-top: 1px solid #34393F; }
+.widget-title > label { font-family: "IBM Plex Sans Condensed", sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 2px; }
+.widget-title > button {
+  font-family: "IBM Plex Sans Condensed", sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 2px;
+  padding: 2px 10px; color: #B4B8BC; background: transparent; border: 1px solid #34393F; border-radius: 2px;
+}
+.widget-dnd { margin: 2px 2px 6px; }
+.widget-dnd > label { font-family: "IBM Plex Sans Condensed", sans-serif; font-weight: 600; font-size: 11px; letter-spacing: 2px; color: #9AA0A8; }
+.widget-dnd > switch { border-radius: 2px; background: #0B0C0D; border: 1px solid #34393F; }
+.widget-dnd > switch:checked { border-color: #F2A900; background: #1C1806; }
+.widget-dnd > switch slider { border-radius: 1px; background: linear-gradient(180deg, #5A6068, #2A2E33); }
+
+/* Notifications: log entries */
+.notification-row { outline: none; }
+.notification-row .notification-background { padding: 3px 0; }
+.notification-row .notification-background .notification {
+  border-radius: 0; padding: 2px;
+  background: #181A1D; border: 1px solid #34393F;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  color: #E8E8E3;
+}
+.control-center .notification-row .notification-background .notification { box-shadow: none; background: #111315; }
+.notification.critical { border-color: @accent; }
+.notification-content { padding: 8px 10px; }
+.notification-content .summary { font-family: "IBM Plex Sans Condensed", sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 1.5px; }
+.notification-content .time { font-family: "IBM Plex Mono", monospace; color: #9AA0A8; font-size: 11px; }
+.notification-content .body { color: #B4B8BC; }
+.notification-default-action, .notification-action { border-radius: 0; background: transparent; border: none; }
+.notification-default-action:hover { background: rgba(255, 255, 255, 0.03); }
+.notification-action {
+  margin: 4px; padding: 6px; font-family: "IBM Plex Sans Condensed", sans-serif; font-weight: 600; letter-spacing: 1.5px;
+  background: linear-gradient(180deg, #3A3F46 0%, #2A2E33 45%, #24272B 100%); border: 1px solid #454B53;
+}
+.close-button {
+  min-width: 22px; min-height: 22px; border-radius: 2px; margin: 6px; padding: 0;
+  background: #202327; color: #B4B8BC; border: 1px solid #34393F;
+}
+.close-button:hover { background: @accent; color: #FFFFFF; }
+.control-center-list-placeholder { color: #5B6270; font-family: "IBM Plex Mono", monospace; }

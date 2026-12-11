@@ -1,0 +1,503 @@
+"""Vera, the DanteVera assistant.
+
+Vera chats, runs commands, reads and writes files, and can look at the screen when you ask.
+Safety rules (see vera_safety.py):
+  * commands that only look at things run on their own
+  * anything that changes something asks you first (unless you pick Trusted mode)
+  * anything risky (sudo, deleting, disks, system settings) ALWAYS asks, with a red warning
+  * Vera has its own workspace (~/Lab/vera) where it may create files freely
+  * Vera only sees the screen when you press "Look" or approve its request
+
+DV_FAKE=1 uses a scripted demo model, so the interface can be tested without a real model.
+"""
+import base64
+import datetime
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+import uuid
+from pathlib import Path
+
+from . import vera_models
+from .vera_safety import command_level, path_level
+
+MAX_STEPS = 16
+OUTPUT_LIMIT = 6000
+
+
+def config_path():
+    base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return base / "dantevera" / "vera.json"
+
+
+def ram_gb():
+    try:
+        for line in open("/proc/meminfo"):
+            if line.startswith("MemTotal:"):
+                return round(int(line.split()[1]) / 1024 / 1024, 1)
+    except OSError:
+        pass
+    return 0
+
+
+# Best reasonable Gemma 4 size for this computer's memory: vision + tool calling in one model.
+def recommended_model(ram):
+    if ram >= 28:
+        return "gemma4:26b", "Gemma 4 26B · best quality · 16–19 GB download"
+    if ram >= 12:
+        return "gemma4:12b", "Gemma 4 12B · great balance · about 8 GB download"
+    return "gemma4:e2b", "Gemma 4 E2B · lightest · about 5–7 GB download"
+
+
+MODEL_CHOICES = [
+    {"id": "gemma4:e2b", "label": "Gemma 4 E2B", "note": "light · sees images · 8 GB RAM+"},
+    {"id": "gemma4:e4b", "label": "Gemma 4 E4B", "note": "small · sees images · 12 GB RAM+"},
+    {"id": "gemma4:12b", "label": "Gemma 4 12B", "note": "recommended · sees images · 16 GB RAM+"},
+    {"id": "gemma4:26b", "label": "Gemma 4 26B", "note": "best local · sees images · 32 GB RAM+"},
+    {"id": "qwen3-vl:8b", "label": "Qwen3-VL 8B", "note": "best at reading screens · 16 GB RAM+"},
+]
+
+TOOLS = [
+    {"name": "run_command",
+     "description": "Run a shell command on this DanteVera (Debian 13) computer and get its output. Read-only commands run immediately; "
+                    "anything that changes the system is shown to the user for approval first. Use background=true to start an app.",
+     "parameters": {"type": "object", "properties": {
+         "command": {"type": "string", "description": "The bash command to run."},
+         "why": {"type": "string", "description": "One short sentence telling the user why you want to run it."},
+         "background": {"type": "boolean", "description": "Start it and don't wait (for apps)."}},
+         "required": ["command"]}},
+    {"name": "read_file", "description": "Read a text file.",
+     "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
+    {"name": "write_file",
+     "description": "Create or overwrite a text file. Files inside the Vera workspace are written immediately; anywhere else asks the user.",
+     "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}},
+                    "required": ["path", "content"]}},
+    {"name": "list_files", "description": "List the files in a folder.",
+     "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
+    {"name": "look_at_screen", "description": "Take a screenshot so you can see what is on the user's screen. Asks the user first.",
+     "parameters": {"type": "object", "properties": {"why": {"type": "string"}}}},
+    {"name": "lab_action",
+     "description": "Run one of the user's lab actions (lights, printer, Home Assistant…) by its label from ~/.config/dantevera/actions.conf.",
+     "parameters": {"type": "object", "properties": {"label": {"type": "string"}}, "required": ["label"]}},
+]
+
+
+def system_prompt(workspace, mode, can_see):
+    user = os.environ.get("USER") or "the user"
+    actions = []
+    conf = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "dantevera" / "actions.conf"
+    if conf.exists():
+        actions = [l.split("|")[0].strip() for l in conf.read_text().splitlines() if "|" in l and not l.startswith("#")]
+    return f"""You are Vera, the built-in assistant of DanteVera, a Linux distribution made by {user} for their electronics lab.
+Today is {datetime.date.today():%A %d %B %Y}. You are talking with {user}.
+
+The computer: DanteVera 1.0 (Debian 13 "trixie") with the Hyprland desktop, Waybar, fuzzel and the DanteVera menu (dantevera-menu).
+Lab tools: Glove Studio (dantevera-glove-studio), Flash Station (dantevera-flash-station), esptool, PlatformIO (pio), OpenSCAD,
+PrusaSlicer, mosquitto-clients.
+Games and Windows programs: Wine (wine, winecfg, winetricks), Steam with Proton, gamemode (gamemoderun), MangoHud;
+Bottles, Heroic and Lutris install from Flathub through the Games menu (dantevera-menu games).
+Desktop: icons from ~/Desktop (pcmanfm-qt), quick settings via dantevera-quick, updates via dantevera-updates,
+optional apps via dantevera-get-apps (Flathub), power modes via powerprofilesctl,
+system snapshots with Timeshift (Btrfs; sudo timeshift --list / --create), KDE Connect for the phone. The user's ESP32 glove pairs over Bluetooth; its settings are ~/.config/dantevera/glove.toml.
+Lab actions available: {", ".join(actions) or "none set up yet"}.
+
+Your workspace is {workspace}. Create scripts, code and notes there; it is yours.
+Permission mode: {"Trusted (changes run without asking, risky things still ask)" if mode == "trusted" else "Careful (every change asks the user first)"}.
+{"You can see images and screenshots." if can_see else "You cannot see images with the current model; if the user needs that, suggest a vision model such as gemma4 in Vera's settings."}
+
+How to work:
+- Use your tools to check things instead of guessing. Prefer read-only commands first.
+- Before a command that changes something, say in one short sentence what it will do (use the "why" field).
+- Never claim something worked unless the tool result shows it did. If a command fails, read the error and try a fix, or explain it.
+- You cannot click or type in other apps.
+- Keep answers short and friendly. Use Markdown: short lists, `code`, and ``` blocks for code.
+- Do not run commands that delete data or change system settings unless the user clearly asked for it."""
+
+
+class FakeModel:
+    """A scripted model for testing the interface (DV_FAKE=1)."""
+    name = "demo"
+
+    def __init__(self, workspace):
+        self.workspace = workspace
+
+    def complete(self, system, messages, tools):
+        time.sleep(0.8)
+        last_user = next((m for m in reversed(messages) if m["role"] == "user"), {"content": ""})
+        text = last_user.get("content", "").lower()
+        tool_msgs = []
+        for m in reversed(messages):
+            if m["role"] == "user" and not m.get("content", "").startswith("(Screenshot"):
+                break
+            if m["role"] == "tool":
+                tool_msgs.append(m)
+        n = len(tool_msgs)
+        if "cpu" in text:
+            if n == 0:
+                return {"content": "Let me check what's busy right now.", "tool_calls": [
+                    {"id": "c1", "name": "run_command", "args": {"command": "ps -eo pid,comm,%cpu --sort=-%cpu | head -6", "why": "List the busiest programs."}}]}
+            return {"content": "Your CPU is mostly idle. **Hyprland** and **waybar** are at the top, which is normal. Nothing looks stuck.", "tool_calls": []}
+        if "back" in text:
+            if n == 0:
+                return {"content": "I'll write a small backup script in my workspace.", "tool_calls": [
+                    {"id": "c1", "name": "write_file", "args": {"path": f"{self.workspace}/backup-lab.sh",
+                     "content": "#!/bin/sh\n# Back up ~/Lab to ~/Backups with today's date\nmkdir -p ~/Backups\ntar czf ~/Backups/lab-$(date +%F).tar.gz -C ~ Lab\necho Done\n"}}]}
+            if n == 1:
+                return {"content": "", "tool_calls": [{"id": "c2", "name": "run_command", "args": {
+                    "command": f"chmod +x {self.workspace}/backup-lab.sh", "why": "Make the script runnable."}}]}
+            if n == 2:
+                return {"content": "The script works. To run it every night I need to add one line to your crontab.", "tool_calls": [
+                    {"id": "c3", "name": "run_command", "args": {"command": f'(crontab -l 2>/dev/null; echo "0 3 * * * {self.workspace}/backup-lab.sh") | crontab -',
+                                                                 "why": "Run the backup every night at 03:00."}}]}
+            return {"content": f"Done. It runs every night at 03:00, and you can run it any time with:\n\n```\n{self.workspace}/backup-lab.sh\n```", "tool_calls": []}
+        if last_user.get("images") or "screen" in text:
+            return {"content": "I can see your desktop: **Flash Station** is open and the serial log shows `Hash of data verified.` so the flash worked. "
+                               "The board is now printing `BLE: advertising`, which means the glove firmware started.", "tool_calls": []}
+        return {"content": "Hi, I'm **Vera**. I can check your system, run lab actions, write scripts in my workspace, and look at your "
+                           "screen when you press **Look**. What do you need?", "tool_calls": []}
+
+    def can_see(self):
+        return True
+
+    def status(self):
+        return {"running": True, "models": ["gemma4:12b", "gemma4:e2b"]}
+
+
+class VeraBackend:
+    def __init__(self):
+        self.fake = bool(os.environ.get("DV_FAKE"))
+        self.workspace = Path(os.environ.get("VERA_WORKSPACE") or Path.home() / "Lab" / "vera")
+        self.workspace.mkdir(parents=True, exist_ok=True)
+        self.settings = self._load_settings()
+        self.messages = []
+        self.busy = False
+        self.stop_flag = threading.Event()
+        self.pending = {}
+        self.session_allow = set()
+        self.emit = lambda *a: None
+
+    # ---- settings -----------------------------------------------------------------
+    def _load_settings(self):
+        rec, _ = recommended_model(ram_gb())
+        s = {"provider": "ollama", "model": rec, "endpoint": "", "api_key": "", "mode": "careful"}
+        try:
+            s.update(json.loads(config_path().read_text()))
+        except Exception:
+            pass
+        return s
+
+    def _save_settings(self):
+        p = config_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(self.settings, indent=2))
+        os.chmod(p, 0o600)  # it may hold an API key
+
+    def _model(self):
+        if self.fake:
+            return FakeModel(str(self.workspace))
+        return vera_models.make(self.settings)
+
+    def rpc_state(self):
+        ram = ram_gb()
+        rec, rec_note = recommended_model(ram)
+        engine = {"installed": True, "running": True, "models": []}
+        if self.fake:
+            engine.update(FakeModel("").status())
+            engine["models"] = sorted(set(engine["models"]) | {self.settings["model"]})
+        elif self.settings["provider"] == "ollama":
+            engine = {"installed": bool(shutil.which("ollama")), **vera_models.Ollama(self.settings["model"], self.settings.get("endpoint")).status()}
+        vision = None
+        try:
+            if self.fake or self.settings["provider"] != "ollama" or engine.get("running"):
+                vision = bool(self._model().can_see())
+        except Exception:
+            vision = None
+        public = {k: v for k, v in self.settings.items() if k != "api_key"}
+        public["has_key"] = bool(self.settings.get("api_key"))
+        return {"settings": public, "engine": engine, "ram_gb": ram, "recommended": rec, "recommended_note": rec_note,
+                "choices": MODEL_CHOICES, "workspace": str(self.workspace), "vision": vision, "busy": self.busy,
+                "transcript": self._transcript(), "fake": self.fake}
+
+    def rpc_save_settings(self, settings):
+        for k in ("provider", "model", "endpoint", "mode"):
+            if k in settings:
+                self.settings[k] = str(settings[k]).strip()
+        if settings.get("api_key"):
+            self.settings["api_key"] = settings["api_key"].strip()
+        if settings.get("clear_key"):
+            self.settings["api_key"] = ""
+        self._save_settings()
+        return self.rpc_state()
+
+    # ---- engine setup (Ollama) ---------------------------------------------------------
+    def rpc_install_engine(self):
+        if self.fake:
+            return {"opened": True}
+        script = ("echo 'Installing Ollama, the engine that runs Vera’s local AI.'; echo; "
+                  "curl -fsSL https://ollama.com/install.sh | sh; echo; read -rp 'Done. Press Enter to close' _")
+        subprocess.Popen(["dantevera-terminal", "--title", "Install Vera's AI engine", "-e", "bash", "-lc", script], start_new_session=True)
+        return {"opened": True}
+
+    def rpc_pull(self, model):
+        def work():
+            try:
+                if self.fake:
+                    for i in range(0, 101, 5):
+                        self.emit("pull", {"status": "downloading", "completed": i, "total": 100}); time.sleep(0.12)
+                else:
+                    vera_models.Ollama(model, self.settings.get("endpoint")).pull(model, lambda ev: self.emit("pull", ev))
+                self.emit("pull_done", {"ok": True, "model": model})
+            except Exception as e:
+                self.emit("pull_done", {"ok": False, "error": str(e)})
+        threading.Thread(target=work, daemon=True).start()
+        return {"started": True}
+
+    # ---- voice (uses DanteVera's local voice typing) -------------------------------------
+    def rpc_talk(self, start):
+        if self.fake:
+            if start:
+                return {"ready": True, "listening": True}
+            time.sleep(0.8)
+            return {"ready": True, "text": "what is using my CPU right now"}
+        if subprocess.run(["dantevera-dictate", "--ready"]).returncode != 0:
+            subprocess.Popen(["dantevera-dictate", "--setup"], start_new_session=True)
+            return {"ready": False}
+        if start:
+            subprocess.Popen(["dantevera-dictate", "--start"], start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return {"ready": True, "listening": True}
+        r = subprocess.run(["dantevera-dictate", "--stop", "--print"], capture_output=True, text=True, timeout=300)
+        return {"ready": True, "text": r.stdout.strip()}
+
+    def rpc_open_workspace(self):
+        subprocess.Popen(["thunar", str(self.workspace)], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"opened": True}
+
+    # ---- chat ------------------------------------------------------------------------------
+    def rpc_new_chat(self):
+        if self.busy:
+            self.rpc_stop()
+        self.messages = []
+        self.session_allow = set()
+        return {"ok": True}
+
+    def rpc_stop(self):
+        self.stop_flag.set()
+        for p in list(self.pending.values()):
+            p["answer"] = False
+            p["event"].set()
+        return {"stopping": True}
+
+    def rpc_approve(self, id, allow, remember=False):
+        p = self.pending.get(id)
+        if not p:
+            return {"ok": False}
+        p["answer"] = bool(allow)
+        if allow and remember and p["level"] == "ask":
+            self.session_allow.add(p["key"])
+        p["event"].set()
+        return {"ok": True}
+
+    def rpc_send(self, text, look=False):
+        if self.busy:
+            raise RuntimeError("Vera is still working on the last message")
+        msg = {"role": "user", "content": text.strip()}
+        if look:
+            shot = self._screenshot()
+            if isinstance(shot, str):
+                msg["images"] = [shot]
+        self.messages.append(msg)
+        self.busy = True
+        self.stop_flag.clear()
+        threading.Thread(target=self._run, daemon=True).start()
+        return {"ok": True, "looked": bool(msg.get("images"))}
+
+    def _transcript(self):
+        out = []
+        for m in self.messages:
+            if m["role"] == "user" and not m.get("content", "").startswith("(Screenshot"):
+                out.append({"kind": "user", "text": m["content"], "looked": bool(m.get("images"))})
+            elif m["role"] == "assistant" and m.get("content"):
+                out.append({"kind": "assistant", "text": m["content"]})
+        return out
+
+    def _context(self):
+        msgs = self.messages[-40:]
+        while msgs and msgs[0]["role"] != "user":
+            msgs = msgs[1:]
+        # keep only the most recent image, to save memory
+        last_img = max((i for i, m in enumerate(msgs) if m.get("images")), default=-1)
+        return [m if (i == last_img or not m.get("images")) else {**m, "images": []} for i, m in enumerate(msgs)]
+
+    def _run(self):
+        try:
+            model = self._model()
+            can_see = model.can_see() if hasattr(model, "can_see") else False
+            system = system_prompt(self.workspace, self.settings.get("mode"), can_see)
+            for _ in range(MAX_STEPS):
+                if self.stop_flag.is_set():
+                    break
+                self.emit("thinking", {"on": True})
+                reply = model.complete(system, self._context(), TOOLS)
+                self.emit("thinking", {"on": False})
+                self.messages.append({"role": "assistant", "content": reply["content"], "tool_calls": reply["tool_calls"]})
+                if reply["content"].strip():
+                    self.emit("assistant", {"text": reply["content"]})
+                if not reply["tool_calls"]:
+                    break
+                for call in reply["tool_calls"]:
+                    if self.stop_flag.is_set():
+                        result, image = "Stopped by the user.", None
+                    else:
+                        result, image = self._tool(call, can_see)
+                    self.messages.append({"role": "tool", "tool_call_id": call["id"], "name": call["name"], "content": result})
+                    if image:
+                        self.messages.append({"role": "user", "content": "(Screenshot of the user's screen attached.)", "images": [image]})
+            else:
+                self.emit("assistant", {"text": "_I stopped after many steps. Tell me how you'd like to continue._"})
+        except Exception as e:
+            self.emit("error", {"text": str(e)})
+        finally:
+            self.emit("thinking", {"on": False})
+            self.busy = False
+            self.emit("done", {})
+
+    # ---- tools -------------------------------------------------------------------------------
+    def _ask(self, kind, title, detail, level, key):
+        if level == "safe":
+            return True
+        if level == "ask" and (self.settings.get("mode") == "trusted" or key in self.session_allow):
+            return True
+        aid = uuid.uuid4().hex[:10]
+        ev = threading.Event()
+        self.pending[aid] = {"event": ev, "answer": False, "level": level, "key": key}
+        self.emit("approval", {"id": aid, "kind": kind, "title": title, "detail": detail, "level": level})
+        while not ev.wait(0.5):
+            if self.stop_flag.is_set():
+                break
+        answer = self.pending.pop(aid, {}).get("answer", False)
+        self.emit("approval_done", {"id": aid, "allowed": answer})
+        return answer
+
+    def _card(self, call, label, detail, level):
+        cid = call["id"]
+        self.emit("tool", {"id": cid, "name": call["name"], "label": label, "detail": detail, "level": level, "status": "running"})
+        return cid
+
+    def _finish(self, cid, status, output=""):
+        self.emit("tool_update", {"id": cid, "status": status, "output": output[-OUTPUT_LIMIT:]})
+
+    def _tool(self, call, can_see):
+        name, a = call["name"], call.get("args") or {}
+        try:
+            if name == "run_command":
+                return self._run_command(call, a), None
+            if name == "read_file":
+                path = os.path.expanduser(str(a.get("path", "")))
+                level = path_level(path, False, self.workspace)
+                cid = self._card(call, "Read a file", path, level)
+                if not self._ask("read", "Vera wants to read a private file", path, "danger" if level == "danger" else "safe", "read:" + path):
+                    self._finish(cid, "denied"); return "The user did not allow reading that file.", None
+                text = Path(path).read_text(errors="replace")
+                self._finish(cid, "done", f"{len(text)} characters")
+                return text[:20000] + ("\n…(cut)" if len(text) > 20000 else ""), None
+            if name == "write_file":
+                path = os.path.expanduser(str(a.get("path", "")))
+                if not os.path.isabs(path):
+                    path = str(self.workspace / path)
+                level = path_level(path, True, self.workspace)
+                content = str(a.get("content", ""))
+                cid = self._card(call, "Write a file", path, level)
+                if not self._ask("write", "Vera wants to write a file", f"{path}\n\n{content[:1500]}", level, "write:" + path):
+                    self._finish(cid, "denied"); return "The user did not allow writing that file.", None
+                Path(path).parent.mkdir(parents=True, exist_ok=True)
+                Path(path).write_text(content)
+                self._finish(cid, "done", f"Saved {len(content)} characters")
+                return f"Wrote {path}", None
+            if name == "list_files":
+                path = os.path.expanduser(str(a.get("path", "") or self.workspace))
+                cid = self._card(call, "Look in a folder", path, "safe")
+                entries = sorted(os.listdir(path))[:300]
+                out = "\n".join(e + ("/" if os.path.isdir(os.path.join(path, e)) else "") for e in entries) or "(empty)"
+                self._finish(cid, "done", out)
+                return out, None
+            if name == "look_at_screen":
+                cid = self._card(call, "Look at your screen", a.get("why", ""), "ask")
+                if not can_see:
+                    self._finish(cid, "failed", "This model can't see images.")
+                    return "The current model cannot see images. Suggest switching to a vision model like gemma4 in Vera's settings.", None
+                if not self._ask("screen", "Vera wants to look at your screen", a.get("why", "") or "Take one screenshot", "ask", "screen"):
+                    self._finish(cid, "denied"); return "The user did not allow a screenshot.", None
+                shot = self._screenshot()
+                if not isinstance(shot, str) or shot.startswith("ERROR"):
+                    self._finish(cid, "failed", str(shot)); return f"Screenshot failed: {shot}", None
+                self._finish(cid, "done", "Screenshot taken")
+                return "Screenshot taken; it is attached in the next message.", shot
+            if name == "lab_action":
+                label = str(a.get("label", ""))
+                conf = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "dantevera" / "actions.conf"
+                cmd = None
+                if conf.exists():
+                    for line in conf.read_text().splitlines():
+                        if "|" in line and not line.startswith("#") and line.split("|")[0].strip().lower() == label.lower():
+                            cmd = line.split("|", 1)[1].strip()
+                cid = self._card(call, "Lab action", label, "ask")
+                if not cmd:
+                    self._finish(cid, "failed", "No such lab action"); return f"There is no lab action called '{label}'.", None
+                if not self._ask("lab", f"Run the lab action “{label}”?", cmd, "ask", "lab:" + label):
+                    self._finish(cid, "denied"); return "The user did not allow it.", None
+                r = subprocess.run(["bash", "-lc", cmd], capture_output=True, text=True, timeout=60)
+                out = (r.stdout + r.stderr).strip()
+                self._finish(cid, "done" if r.returncode == 0 else "failed", out)
+                return f"exit code {r.returncode}\n{out}", None
+            return f"Unknown tool {name}", None
+        except Exception as e:
+            return f"Error: {e}", None
+
+    def _run_command(self, call, a):
+        cmd = str(a.get("command", "")).strip()
+        why = str(a.get("why", "")).strip()
+        level = command_level(cmd, str(self.workspace))
+        cid = self._card(call, why or "Run a command", cmd, level)
+        title = "Vera wants to run a risky command" if level == "danger" else "Vera wants to run a command"
+        if not self._ask("command", title, cmd + (f"\n\n{why}" if why else ""), level, "cmd:" + cmd):
+            self._finish(cid, "denied")
+            return "The user did not allow this command. Ask them or suggest another way."
+        if self.fake:
+            time.sleep(0.6)
+            out = "(added)" if "crontab" in cmd else "  PID COMMAND         %CPU\n 1021 Hyprland         4.1\n 1188 waybar           1.2\n 2201 vera             0.9\n  877 pipewire         0.4" if "ps " in cmd else ""
+            self._finish(cid, "done", out)
+            return f"exit code 0\n{out}"
+        if a.get("background"):
+            subprocess.Popen(["bash", "-lc", cmd], cwd=self.workspace, start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self._finish(cid, "done", "Started")
+            return "Started in the background."
+        try:
+            r = subprocess.run(["bash", "-lc", cmd], cwd=self.workspace, capture_output=True, text=True, timeout=180)
+            out = (r.stdout + ("\n" if r.stdout and r.stderr else "") + r.stderr).strip()
+            self._finish(cid, "done" if r.returncode == 0 else "failed", out)
+            return f"exit code {r.returncode}\n{out[-OUTPUT_LIMIT:]}"
+        except subprocess.TimeoutExpired:
+            self._finish(cid, "failed", "Timed out after 3 minutes")
+            return "The command timed out after 3 minutes."
+
+    def _screenshot(self):
+        if self.fake:
+            return base64.b64encode(b"\x89PNG demo").decode()
+        if not shutil.which("grim"):
+            return "ERROR: grim is not installed"
+        fd, path = tempfile.mkstemp(suffix=".png")
+        os.close(fd)
+        try:
+            r = subprocess.run(["grim", "-s", "0.5", path], capture_output=True, text=True, timeout=10)
+            if r.returncode != 0:
+                return "ERROR: " + r.stderr.strip()
+            return base64.b64encode(Path(path).read_bytes()).decode()
+        finally:
+            os.unlink(path)

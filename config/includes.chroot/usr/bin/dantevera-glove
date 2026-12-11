@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""DanteVera glove bridge.
+
+Your glove pairs over Bluetooth as a normal keyboard/mouse (HID). This service
+watches it and runs a command when a mapped key is tapped or held, so one
+gesture can control media, apps, or Home Assistant.
+
+Config: ~/.config/dantevera/glove.toml (falls back to /etc/dantevera/glove.toml)
+
+  dantevera-glove            run the bridge (normally started by systemd)
+  dantevera-glove --list     show input devices, to find your glove's name
+  dantevera-glove --watch    print the keys the glove sends, to build mappings
+  dantevera-glove --status   one line of JSON for the top bar (connected or not)
+"""
+import json
+import argparse
+import logging
+import os
+import select
+import subprocess
+import sys
+import time
+import tomllib
+from pathlib import Path
+
+try:
+    import evdev
+    from evdev import ecodes
+except ImportError:  # pragma: no cover
+    sys.exit("dantevera-glove needs python3-evdev (sudo apt install python3-evdev)")
+
+SYSTEM_CONFIG = Path("/etc/dantevera/glove.toml")
+USER_CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "dantevera" / "glove.toml"
+RESCAN_SECONDS = 3
+
+log = logging.getLogger("dantevera-glove")
+
+
+def config_path():
+    return USER_CONFIG if USER_CONFIG.exists() else SYSTEM_CONFIG
+
+
+def load_config(path):
+    with open(path, "rb") as f:
+        cfg = tomllib.load(f)
+    return {
+        "device": str(cfg.get("device", "Glove")),
+        "hold_ms": int(cfg.get("hold_ms", 600)),
+        "grab": bool(cfg.get("grab", False)),
+        "tap": {k.upper(): str(v) for k, v in cfg.get("tap", {}).items()},
+        "hold": {k.upper(): str(v) for k, v in cfg.get("hold", {}).items()},
+    }
+
+
+def key_name(code):
+    name = ecodes.KEY.get(code) or ecodes.BTN.get(code) or f"KEY_{code}"
+    return name[0] if isinstance(name, list) else name
+
+
+def run_command(cmd):
+    log.info("run: %s", cmd)
+    subprocess.Popen(cmd, shell=True, start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+class Mapper:
+    """Turns key down/up events into tap or hold actions.
+
+    A key with only a tap action fires the moment it is pressed. A key that
+    also has a hold action waits for release: held at least hold_ms runs the
+    hold action, shorter runs the tap action.
+    """
+
+    def __init__(self, cfg, runner=run_command, clock=time.monotonic):
+        self.cfg = cfg
+        self.runner = runner
+        self.clock = clock
+        self.down = {}
+
+    def handle(self, name, value):
+        tap = self.cfg["tap"].get(name)
+        hold = self.cfg["hold"].get(name)
+        if value == 1:  # pressed
+            if hold:
+                self.down[name] = self.clock()
+            elif tap:
+                self.runner(tap)
+        elif value == 0 and name in self.down:  # released
+            held_ms = (self.clock() - self.down.pop(name)) * 1000
+            if held_ms >= self.cfg["hold_ms"]:
+                self.runner(hold)
+            elif tap:
+                self.runner(tap)
+        # value == 2 is key auto-repeat: ignored
+
+
+def find_device(match):
+    match = match.lower()
+    for path in evdev.list_devices():
+        try:
+            dev = evdev.InputDevice(path)
+        except OSError:
+            continue
+        if match in dev.name.lower() and ecodes.EV_KEY in dev.capabilities():
+            return dev
+        dev.close()
+    return None
+
+
+def cmd_list():
+    for path in evdev.list_devices():
+        try:
+            dev = evdev.InputDevice(path)
+        except OSError as e:
+            print(f"{path}: (no access: {e.strerror})")
+            continue
+        print(f"{path}: {dev.name}")
+        dev.close()
+
+
+def cmd_watch(cfg):
+    dev = find_device(cfg["device"])
+    if not dev:
+        sys.exit(f'No device matching "{cfg["device"]}". Try --list.')
+    print(f"Watching {dev.name} ({dev.path}). Press glove buttons; Ctrl+C to stop.")
+    for event in dev.read_loop():
+        if event.type == ecodes.EV_KEY and event.value in (0, 1):
+            print(f"{key_name(event.code):<16} {'down' if event.value else 'up'}")
+
+
+def cmd_status(cfg):
+    dev = find_device(cfg["device"])
+    if dev:
+        out = {"text": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>GLOVE</span> <span foreground='#7CC38E'>●</span>", "class": "on", "tooltip": f"Glove connected: {dev.name}"}
+        dev.close()
+    else:
+        out = {"text": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>GLOVE</span> <span foreground='#3A3F46'>●</span>", "class": "off", "tooltip": "Glove not connected"}
+    print(json.dumps(out))
+
+
+def run_bridge():
+    path = config_path()
+    cfg = load_config(path)
+    mtime = path.stat().st_mtime
+    mapper = Mapper(cfg)
+    dev = None
+    log.info("config: %s, looking for device matching %r", path, cfg["device"])
+
+    while True:
+        # Reload the config whenever the file changes.
+        try:
+            new_path = config_path()
+            new_mtime = new_path.stat().st_mtime
+            if new_path != path or new_mtime != mtime:
+                path, mtime = new_path, new_mtime
+                cfg = load_config(path)
+                mapper = Mapper(cfg)
+                log.info("config reloaded from %s", path)
+                if dev:
+                    dev.close()
+                    dev = None
+        except (OSError, tomllib.TOMLDecodeError) as e:
+            log.warning("config problem, keeping previous settings: %s", e)
+
+        if dev is None:
+            dev = find_device(cfg["device"])
+            if dev is None:
+                time.sleep(RESCAN_SECONDS)
+                continue
+            log.info("connected: %s (%s)", dev.name, dev.path)
+            if cfg["grab"]:
+                dev.grab()
+
+        try:
+            ready, _, _ = select.select([dev.fd], [], [], 1.0)
+            if ready:
+                for event in dev.read():
+                    if event.type == ecodes.EV_KEY:
+                        mapper.handle(key_name(event.code), event.value)
+        except OSError:
+            log.info("glove disconnected; waiting for it to come back")
+            try:
+                dev.close()
+            except OSError:
+                pass
+            dev = None
+
+
+def main():
+    parser = argparse.ArgumentParser(description="DanteVera glove bridge")
+    parser.add_argument("--list", action="store_true", help="list input devices")
+    parser.add_argument("--watch", action="store_true", help="print keys the glove sends")
+    parser.add_argument("--status", action="store_true", help="JSON status for the top bar")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+    if args.list:
+        cmd_list()
+    elif args.watch:
+        cmd_watch(load_config(config_path()))
+    elif args.status:
+        try:
+            cmd_status(load_config(config_path()))
+        except Exception:
+            print(json.dumps({"text": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>GLOVE</span> <span foreground='#3A3F46'>●</span>", "class": "off", "tooltip": "Glove status unavailable"}))
+    else:
+        run_bridge()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

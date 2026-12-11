@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=DanteVera Lab Setup
+Comment=Install PlatformIO and set up the glove bridge
+Exec=dantevera-terminal --title "DanteVera Lab Setup" -e /usr/bin/dantevera-lab-setup
+Icon=dantevera
+Categories=Development;Electronics;
+Terminal=false

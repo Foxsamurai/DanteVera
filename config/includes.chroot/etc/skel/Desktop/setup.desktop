@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Setup
+Comment=Drivers, safety, apps and more
+Exec=dantevera-setup
+Icon=dantevera-settings

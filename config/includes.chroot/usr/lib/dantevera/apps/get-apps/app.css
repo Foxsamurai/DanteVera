@@ -1,0 +1,26 @@
+.main { flex: 1; min-height: 0; padding: 18px 24px; }
+.intro { margin: 0 0 18px; max-width: 720px; color: var(--soft); font-size: 14px; line-height: 1.55; }
+.group { margin-bottom: 22px; }
+.group .lbl.head { display: flex; align-items: center; gap: 12px; color: var(--ink); margin-bottom: 10px; }
+.group .lbl.head::after { content: ""; flex: 1; height: 6px; background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 8px); }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.app-row {
+  display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px;
+  text-align: left; text-transform: none; letter-spacing: 0; font-family: var(--sans); white-space: normal;
+  background: var(--g1); border: 1px solid var(--line); box-shadow: none; border-radius: 0;
+}
+.app-row:hover { filter: none; background: var(--g2); }
+.app-row:active { transform: none; }
+.app-row .box { width: 20px; height: 20px; border: 1px solid #5A6068; background: #0B0C0D; display: grid; place-items: center; }
+.app-row[aria-pressed=true] { border-color: var(--accent); background: #1E0C09; }
+.app-row[aria-pressed=true] .box { border-color: var(--accent); background: var(--accent); }
+.app-row[aria-pressed=true] .box::after { content: ""; width: 9px; height: 5px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
+.app-row b { display: block; font-size: 14px; font-weight: 600; color: var(--ink); }
+.app-row span.d { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.app-row .state { font-family: var(--cond); font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.app-row.installed { cursor: default; opacity: .75; }
+.app-row.installed .box { visibility: hidden; }
+.app-row.installed .state { color: var(--ok); }
+.app-row.working .state { color: var(--amber); }
+.app-row.failed .state { color: var(--accent-hi); }
+.foot { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 24px; border-top: 1px solid var(--line); background: var(--g1); }

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install DanteVera
+Comment=Install DanteVera on this computer
+Exec=dantevera-install
+TryExec=calamares
+Icon=dantevera
+Categories=System;

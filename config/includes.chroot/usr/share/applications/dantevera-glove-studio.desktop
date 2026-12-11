@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Glove Studio
+Comment=See what your glove sends and map gestures to actions
+Exec=dantevera-glove-studio
+Icon=dantevera-glove
+Categories=Utility;Electronics;

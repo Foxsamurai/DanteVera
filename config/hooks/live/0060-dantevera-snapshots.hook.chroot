@@ -1,0 +1,35 @@
+#!/bin/sh
+# Snapshots: install DanteVera on Btrfs by default so Timeshift can take instant snapshots
+# (before updates, daily, at boot) and grub-btrfs can boot into them.
+set -e
+P=/etc/calamares/modules/partition.conf
+if [ -f "$P" ]; then
+    if grep -q '^defaultFileSystemType' "$P"; then
+        sed -i 's/^defaultFileSystemType:.*/defaultFileSystemType: "btrfs"/' "$P"
+    else
+        echo 'defaultFileSystemType: "btrfs"' >> "$P"
+    fi
+    if grep -q '^availableFileSystemTypes' "$P" && ! grep '^availableFileSystemTypes' "$P" | grep -q btrfs; then
+        sed -i 's/^availableFileSystemTypes:.*/availableFileSystemTypes: ["btrfs", "ext4", "xfs"]/' "$P"
+    fi
+fi
+M=/etc/calamares/modules/mount.conf
+if [ -f "$M" ] && ! grep -q '^btrfsSubvolumes' "$M"; then
+    cat >> "$M" <<'YAML'
+
+# DanteVera: Timeshift-compatible layout
+btrfsSubvolumes:
+    - mountPoint: /
+      subvolume: /@
+    - mountPoint: /home
+      subvolume: /@home
+    - mountPoint: /var/cache
+      subvolume: /@cache
+    - mountPoint: /var/log
+      subvolume: /@log
+YAML
+fi
+chmod 0755 /usr/lib/dantevera/snapshots-setup /usr/lib/dantevera/snapshot-before-apt /usr/lib/dantevera/firewall-setup /usr/lib/dantevera/dualboot-setup
+systemctl enable dantevera-snapshots-setup.service 2>/dev/null || true
+systemctl enable dantevera-firewall-setup.service 2>/dev/null || true
+systemctl enable dantevera-dualboot.service 2>/dev/null || true

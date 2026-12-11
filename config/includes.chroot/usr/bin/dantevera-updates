@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# DanteVera updates: the arrow in the top bar shows how many are waiting.
+# Usage: dantevera-updates            update everything in a terminal (system + Flatpak apps)
+#        dantevera-updates --count    print the number of waiting updates
+#        dantevera-updates --waybar   JSON for the top bar (and a notification when new ones arrive)
+set -u
+STATE="${XDG_CACHE_HOME:-$HOME/.cache}/dantevera/updates"
+
+count() {
+    local apt=0 flat=0
+    apt=$(apt list --upgradable 2>/dev/null | grep -c upgradable)
+    if command -v flatpak >/dev/null; then
+        flat=$(timeout 60 flatpak remote-ls --updates --columns=application 2>/dev/null | grep -c .)
+    fi
+    echo "$apt $flat"
+}
+
+case "${1:-}" in
+    --count)
+        read -r a f < <(count); echo $((a + f)) ;;
+    --waybar)
+        read -r a f < <(count)
+        n=$((a + f))
+        if (( n == 0 )); then
+            echo '{"text":"","class":"none","tooltip":"Everything is up to date"}'
+        else
+            lbl="<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>UPD</span>"
+            printf '{"text":"%s %d <span foreground=\x27#F2A900\x27>●</span>","class":"available","tooltip":"%d system and %d app updates. Click to install."}\n' "$lbl" "$n" "$a" "$f"
+        fi
+        mkdir -p "$(dirname "$STATE")"
+        last=$(cat "$STATE" 2>/dev/null || echo 0)
+        if (( n > last )); then
+            notify-send -i dantevera -a "DanteVera" "Updates ready" "$n updates are waiting. Click the arrow in the top bar to install." 2>/dev/null
+        fi
+        echo "$n" > "$STATE" ;;
+    "")
+        script='
+echo "Updating DanteVera."
+if [ -f /etc/timeshift/timeshift.json ]; then echo "A snapshot is taken first, so you can undo this from Update → Snapshots."; fi
+echo
+sudo apt update && sudo apt full-upgrade
+if command -v flatpak >/dev/null; then echo; echo "Updating apps (Flatpak)…"; flatpak update -y; fi
+pkill -RTMIN+9 waybar
+echo; read -rp "All done. Press Enter to close" _'
+        dantevera-terminal --title "Update DanteVera" -e bash -lc "$script" ;;
+    *) sed -n '2,5p' "$0"; exit 1 ;;
+esac

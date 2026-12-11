@@ -1,0 +1,18 @@
+#!/bin/sh
+# Called by apt before it installs, removes or upgrades anything: take a quick Btrfs snapshot
+# so the change can be undone. At most one every 30 minutes; keeps the newest 3.
+[ -f /etc/timeshift/timeshift.json ] || exit 0
+grep -q '"btrfs_mode" : "true"' /etc/timeshift/timeshift.json || exit 0
+command -v timeshift >/dev/null || exit 0
+stamp=/var/lib/dantevera/last-apt-snapshot
+mkdir -p /var/lib/dantevera
+if [ -f "$stamp" ] && [ -n "$(find "$stamp" -mmin -30 2>/dev/null)" ]; then exit 0; fi
+touch "$stamp"
+echo "DanteVera: taking a snapshot before changing software (undo it from Update → Snapshots)…"
+timeshift --create --scripted --comments "Before software changes" --tags O >/dev/null 2>&1 || exit 0
+# Keep the 3 newest of these.
+timeshift --list --scripted 2>/dev/null | awk '$4 == "O" && /Before software changes/ {print $3}' | head -n -3 |
+while read -r name; do
+    timeshift --delete --snapshot "$name" --scripted >/dev/null 2>&1
+done
+exit 0

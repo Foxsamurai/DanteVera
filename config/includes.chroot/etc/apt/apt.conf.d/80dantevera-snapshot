@@ -1,0 +1,2 @@
+// Take a Timeshift snapshot before apt changes the system (only when snapshots are set up).
+DPkg::Pre-Invoke { "if [ -x /usr/lib/dantevera/snapshot-before-apt ]; then /usr/lib/dantevera/snapshot-before-apt || true; fi"; };

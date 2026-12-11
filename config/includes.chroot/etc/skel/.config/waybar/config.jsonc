@@ -1,0 +1,145 @@
+// DanteVera top bar · Lab Instrument: a flat strip of labeled sections.
+// Labels are drawn with Pango markup; colors match the DanteVera apps.
+{
+    "layer": "top",
+    "position": "top",
+    "height": 36,
+    "spacing": 0,
+    "modules-left": [
+        "custom/lens",
+        "hyprland/workspaces",
+        "custom/desktop",
+        "wlr/taskbar"
+    ],
+    "modules-center": [],
+    "modules-right": [
+        "custom/updates",
+        "cpu",
+        "memory",
+        "custom/glove",
+        "custom/tailscale",
+        "network",
+        "bluetooth",
+        "pulseaudio",
+        "tray",
+        "custom/notification",
+        "clock",
+        "custom/power"
+    ],
+    "custom/lens": {
+        "format": " ",
+        "tooltip-format": "DanteVera menu (Super Alt Space)",
+        "on-click": "dantevera-menu",
+        "on-click-right": "fuzzel"
+    },
+    "hyprland/workspaces": {
+        "format": "{id}",
+        "on-click": "activate",
+        "persistent-workspaces": {
+            "*": 5
+        }
+    },
+    "custom/desktop": {
+        "format": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>DESK</span>",
+        "tooltip-format": "Show the desktop (Super D)",
+        "on-click": "dantevera-desktop show"
+    },
+    "wlr/taskbar": {
+        "format": "{icon} {name}",
+        "icon-size": 16,
+        "icon-theme": "Papirus-Dark",
+        "tooltip-format": "{title}",
+        "on-click": "activate",
+        "on-click-middle": "close",
+        "on-click-right": "fullscreen",
+        "app_ids-mapping": {
+            "org.dantevera.vera": "dantevera-vera",
+            "org.dantevera.glovestudio": "dantevera-glove",
+            "org.dantevera.flashstation": "dantevera-flash"
+        }
+    },
+    "custom/updates": {
+        "exec": "dantevera-updates --waybar",
+        "return-type": "json",
+        "interval": 1800,
+        "on-click": "dantevera-updates",
+        "signal": 9
+    },
+    "cpu": {
+        "format": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>CPU</span> {usage}%",
+        "interval": 3
+    },
+    "memory": {
+        "format": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>MEM</span> {percentage}%",
+        "interval": 10,
+        "tooltip-format": "{used:0.1f} of {total:0.1f} GB used"
+    },
+    "custom/tailscale": {
+        "exec": "dantevera-quick tailscale-waybar",
+        "return-type": "json",
+        "interval": 15,
+        "signal": 10,
+        "on-click": "dantevera-quick tailscale-toggle"
+    },
+    "custom/glove": {
+        "exec": "dantevera-glove --status",
+        "return-type": "json",
+        "interval": 5,
+        "on-click": "dantevera-glove-studio"
+    },
+    "network": {
+        "format-wifi": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>NET</span> {signalStrength}%",
+        "format-ethernet": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>NET</span> ETH",
+        "format-disconnected": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>NET</span> <span foreground='#E0301E'>●</span>",
+        "tooltip-format": "{ifname}  {ipaddr}",
+        "tooltip-format-wifi": "{essid} ({signalStrength}%)  {ipaddr}",
+        "on-click": "nm-connection-editor"
+    },
+    "bluetooth": {
+        "format": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>BT</span> <span foreground='#7CC38E'>●</span>",
+        "format-disabled": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>BT</span> <span foreground='#3A3F46'>●</span>",
+        "format-off": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>BT</span> <span foreground='#3A3F46'>●</span>",
+        "format-connected": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>BT</span> <span foreground='#7CC38E'>●</span> {num_connections}",
+        "tooltip-format": "{status}",
+        "on-click": "blueman-manager"
+    },
+    "pulseaudio": {
+        "format": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>VOL</span> {volume}%",
+        "format-muted": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>VOL</span> MUTE",
+        "on-click": "pavucontrol",
+        "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+    },
+    "tray": {
+        "spacing": 10,
+        "icon-size": 15
+    },
+    "custom/notification": {
+        "exec": "dantevera-quick waybar",
+        "return-type": "json",
+        "escape": false,
+        "format": "{icon}",
+        "format-icons": {
+            "notification": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>LOG</span> <span foreground='#F2A900'>●</span>",
+            "none": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>LOG</span>",
+            "dnd-notification": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>DND</span> <span foreground='#F2A900'>●</span>",
+            "dnd-none": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>DND</span>",
+            "inhibited-notification": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>LOG</span> <span foreground='#F2A900'>●</span>",
+            "inhibited-none": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>LOG</span>",
+            "dnd-inhibited-notification": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>DND</span> <span foreground='#F2A900'>●</span>",
+            "dnd-inhibited-none": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>DND</span>"
+        },
+        "tooltip-format": "Notifications and quick settings (Super N)",
+        "on-click": "dantevera-quick panel",
+        "on-click-right": "dantevera-quick dnd"
+    },
+    "clock": {
+        "format": "<span font_family='IBM Plex Mono' weight='600'>{:%H:%M}</span>  <span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>{:%a %d %b}</span>",
+        "tooltip-format": "{:%A %d %B %Y}",
+        "on-click": "dantevera-quick panel"
+    },
+    "custom/power": {
+        "format": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>PWR</span>",
+        "tooltip-format": "Power",
+        "on-click": "dantevera-menu power"
+    }
+}

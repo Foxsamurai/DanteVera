@@ -1,0 +1,62 @@
+#!/bin/sh
+# First boot after install: if / is Btrfs, set Timeshift up for automatic snapshots.
+set -u
+command -v timeshift >/dev/null || exit 0
+[ "$(findmnt -no FSTYPE /)" = btrfs ] || exit 0   # ext4/xfs: the user can set Timeshift up from the menu
+uuid=$(findmnt -no UUID /)
+[ -n "$uuid" ] || exit 0
+# Small disks (under 200 GB, like a dual-boot laptop) keep fewer snapshots.
+size_gb=$(df -BG --output=size / | tail -1 | tr -dc 0-9)
+daily=5; boot=3; weekly=3
+if [ "${size_gb:-0}" -lt 200 ]; then daily=3; boot=2; weekly=1; fi
+mkdir -p /etc/timeshift
+cat > /etc/timeshift/timeshift.json <<JSON
+{
+  "backup_device_uuid" : "$uuid",
+  "parent_device_uuid" : "",
+  "do_first_run" : "false",
+  "btrfs_mode" : "true",
+  "include_btrfs_home_for_backup" : "false",
+  "include_btrfs_home_for_restore" : "false",
+  "stop_cron_emails" : "true",
+  "schedule_monthly" : "false",
+  "schedule_weekly" : "true",
+  "schedule_daily" : "true",
+  "schedule_hourly" : "false",
+  "schedule_boot" : "true",
+  "count_monthly" : "2",
+  "count_weekly" : "$weekly",
+  "count_daily" : "$daily",
+  "count_hourly" : "6",
+  "count_boot" : "$boot",
+  "date_format" : "%Y-%m-%d %H:%M:%S",
+  "exclude" : [],
+  "exclude-apps" : []
+}
+JSON
+cat > /etc/cron.d/timeshift-hourly <<'CRON'
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+MAILTO=""
+0 * * * * root timeshift --check --scripted
+CRON
+cat > /etc/cron.d/timeshift-boot <<'CRON'
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+MAILTO=""
+@reboot root sleep 10m && timeshift --create --scripted --tags B
+CRON
+timeshift --create --scripted --comments "Fresh DanteVera install" --tags O || true
+
+# Boot into snapshots from the GRUB menu, if grub-btrfs is installed.
+if [ -f /lib/systemd/system/grub-btrfsd.service ] || [ -f /usr/lib/systemd/system/grub-btrfsd.service ]; then
+    mkdir -p /etc/systemd/system/grub-btrfsd.service.d
+    cat > /etc/systemd/system/grub-btrfsd.service.d/timeshift.conf <<'UNIT'
+[Service]
+ExecStart=
+ExecStart=/usr/bin/grub-btrfsd --syslog --timeshift-auto
+UNIT
+    systemctl daemon-reload
+    systemctl enable --now grub-btrfsd.service || true
+    update-grub || true
+fi

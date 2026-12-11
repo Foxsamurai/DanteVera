@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Glove Studio</title>
+<link rel="stylesheet" href="../shared/dv.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <img class="logo" src="../shared/lens-mark.svg" alt="">
+    <h1>Glove Studio</h1>
+    <span id="status" class="pill"><span class="dot"></span><span>Looking for your glove…</span></span>
+    <span id="saved" class="muted small-text"></span>
+    <span class="grow"></span>
+    <button id="record"><span class="rec-dot"></span>Record gesture</button>
+    <button id="add" class="primary">+ Add gesture</button>
+  </header>
+
+  <main class="main">
+    <aside class="col side">
+      <section class="panel live">
+        <h2>Live <span class="sub" id="device-name"></span></h2>
+        <div class="glove">
+          <img src="../shared/glove.svg" alt="Your glove" class="idle">
+          <img src="../shared/glove-active.svg" alt="" class="active" aria-hidden="true">
+        </div>
+        <div class="card last">
+          <div class="muted label">Last input</div>
+          <div class="row"><span id="last-key" class="key big">—</span><span id="last-what" class="soft">Press a glove button</span></div>
+        </div>
+        <div class="bars" id="bars" aria-hidden="true"></div>
+      </section>
+
+      <section class="panel settings">
+        <h2>Settings</h2>
+        <label class="field">Glove
+          <select id="device"></select>
+        </label>
+        <label class="field">Hold time <span class="soft" id="hold-val"></span>
+          <input type="range" id="hold" min="200" max="1500" step="50">
+        </label>
+        <div class="row">
+          <div class="grow">
+            <div class="setting-title">Keep glove keys away from apps</div>
+            <div class="muted tiny">On: only Glove Studio actions react to the glove's buttons.</div>
+          </div>
+          <button id="grab" class="switch" aria-pressed="false" aria-label="Keep glove keys away from apps"><span></span></button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="panel gestures">
+      <h2>Gestures <span class="sub">Tap runs right away · Hold runs when you keep it pressed</span></h2>
+      <div class="list scroll" id="list"></div>
+      <div class="empty muted" id="empty" hidden>No gestures yet. Press <b>Record gesture</b>, then a button on your glove.</div>
+    </section>
+  </main>
+</div>
+<script src="../shared/dv.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

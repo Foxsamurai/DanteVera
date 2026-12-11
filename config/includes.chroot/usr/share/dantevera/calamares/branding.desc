@@ -1,0 +1,34 @@
+---
+componentName: dantevera
+
+welcomeStyleCalamares: true
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 960px,640px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+
+strings:
+    productName: DanteVera
+    shortProductName: DanteVera
+    version: "1.0"
+    shortVersion: "1.0"
+    versionedName: DanteVera 1.0
+    shortVersionedName: DanteVera 1.0
+    # Keep "debian": Debian's Secure Boot-signed GRUB looks for its files
+    # in the EFI "debian" folder. The boot menu still says DanteVera.
+    bootloaderEntryName: debian
+
+images:
+    productLogo: "logo.png"
+    productIcon: "logo.png"
+    productWelcome: "welcome.png"
+
+slideshow: "show.qml"
+
+style:
+    SidebarBackground: "#181A1D"
+    SidebarText: "#9AA0A8"
+    SidebarTextCurrent: "#E8E8E3"
+    SidebarBackgroundCurrent: "#2A2E33"

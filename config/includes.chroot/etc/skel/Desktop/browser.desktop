@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Firefox
+Comment=Web browser
+Exec=firefox-esr
+Icon=dantevera-browser

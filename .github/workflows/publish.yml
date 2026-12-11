@@ -1,0 +1,99 @@
+# Builds DanteVera's packages from this kit, signs them, and publishes them to the update site
+# (GitHub Pages, branch gh-pages). Runs on every change to the kit on main, or by hand (Actions tab).
+# Needs the repo secrets DV_SIGNING_KEY (and DV_SIGNING_PASSPHRASE): run ./dv-repo cloud-key once.
+name: Publish DanteVera updates
+
+on:
+  push:
+    branches: [main]
+    paths: ["config/**", "packaging/**", ".github/workflows/publish.yml"]
+  workflow_dispatch:
+    inputs:
+      note:
+        description: "What changed (shown on the update site)"
+        required: false
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the signing key is set up
+        id: key
+        env:
+          KEY: ${{ secrets.DV_SIGNING_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::warning::No signing key yet. Run ./dv-repo cloud-key on your build VM, then run this again."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Tools
+        if: steps.key.outputs.ok == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq apt-utils dpkg-dev gnupg >/dev/null
+
+      - name: Import the signing key
+        if: steps.key.outputs.ok == 'true'
+        env:
+          KEY: ${{ secrets.DV_SIGNING_KEY }}
+          PASS: ${{ secrets.DV_SIGNING_PASSPHRASE }}
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -m 700 "$GNUPGHOME"
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          printf '%s\n' "$KEY" | gpg --batch --import
+          echo "allow-loopback-pinentry" > "$GNUPGHOME/gpg-agent.conf"
+          gpgconf --kill gpg-agent
+          FPR=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
+          echo "KEY_FPR=$FPR" >> "$GITHUB_ENV"
+          gpg --export "$FPR" > packaging/dantevera-archive-keyring.gpg
+
+      - name: Build the packages
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"; repo="${GITHUB_REPOSITORY#*/}"
+          printf 'GH_USER=%s\nGH_REPO=%s\nREPO_URL=https://%s.github.io/%s\nKEY_FPR=%s\n' \
+            "$GITHUB_REPOSITORY_OWNER" "$GITHUB_REPOSITORY" "$owner" "$repo" "$KEY_FPR" > packaging/repo.conf
+          build=$(( GITHUB_RUN_NUMBER + $(cat packaging/BUILD) ))
+          echo "VER=$(cat packaging/VERSION).$build" >> "$GITHUB_ENV"
+          packaging/build-debs.sh "$build"
+
+      - name: Update the site
+        if: steps.key.outputs.ok == 'true'
+        env:
+          PASS: ${{ secrets.DV_SIGNING_PASSPHRASE }}
+          NOTE: ${{ github.event.inputs.note || github.event.head_commit.message }}
+        run: |
+          set -e
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
+            git clone -q --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" site
+          else
+            mkdir site && git -C site init -q -b gh-pages
+            git -C site remote add origin "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git"
+            touch site/.nojekyll
+          fi
+          packaging/publish-site.sh site "$VER" "$(printf '%s' "$NOTE" | head -1)"
+          cd site
+          git add -A
+          git -c user.name="DanteVera publisher" -c user.email="actions@users.noreply.github.com" commit -qm "DanteVera $VER"
+          git push -q origin gh-pages
+          echo "Published DanteVera $VER" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Turn on GitHub Pages (first time)
+        if: steps.key.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1 || \
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages" -f "source[branch]=gh-pages" -f "source[path]=/" >/dev/null 2>&1 || \
+          echo "::warning::Turn on Pages by hand: Settings → Pages → Deploy from branch → gh-pages."

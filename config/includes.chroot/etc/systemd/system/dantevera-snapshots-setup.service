@@ -1,0 +1,13 @@
+[Unit]
+Description=DanteVera: turn on automatic system snapshots (first boot after install)
+ConditionKernelCommandLine=!boot=live
+ConditionPathExists=!/etc/timeshift/timeshift.json
+After=local-fs.target
+Wants=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/dantevera/snapshots-setup
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=DanteVera
+Description=Glossy DanteVera login screen
+Author=DanteVera
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=dantevera
+Theme-API=2.0
+QtVersion=6

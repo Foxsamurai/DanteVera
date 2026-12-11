@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flash Station</title>
+<link rel="stylesheet" href="../shared/dv.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <img class="logo" src="../shared/lens-mark.svg" alt="">
+    <h1>Flash Station</h1>
+    <ol class="steps" aria-label="Steps">
+      <li id="step1"><span>1</span>Board</li><li class="line"></li>
+      <li id="step2"><span>2</span>Firmware</li><li class="line"></li>
+      <li id="step3"><span>3</span>Flash</li>
+    </ol>
+  </header>
+
+  <main class="main">
+    <div class="col left">
+      <section class="panel board">
+        <h2>Board <span class="sub"><button id="refresh" class="small">Refresh</button></span></h2>
+        <div class="board-row">
+          <div class="chip-art" aria-hidden="true"><img src="chip.svg" alt=""></div>
+          <div class="col grow">
+            <select id="port" aria-label="Board"></select>
+            <div id="board-info" class="soft info">Plug in a board with a USB cable.</div>
+            <div class="row"><button id="identify">Identify chip</button><span id="chip-pill" class="pill" hidden><span class="dot"></span><span></span></span></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="split">
+        <section class="panel firmware">
+          <h2>Firmware <span class="sub" id="fw-count"></span></h2>
+          <div class="list scroll" id="fw-list"></div>
+          <div class="row custom">
+            <input id="fw-path" class="mono grow" placeholder="…or type a path to a .bin file" aria-label="Firmware file path">
+            <button id="fw-use" class="small">Use</button>
+          </div>
+        </section>
+
+        <section class="panel flash">
+          <h2>Flash</h2>
+          <div id="ring-slot" class="ring-slot"></div>
+          <div class="row opts">
+            <label class="field grow">Offset <input id="offset" class="mono" value="0x10000"></label>
+            <label class="field grow">Speed <select id="baud"><option>921600</option><option>460800</option><option>115200</option></select></label>
+          </div>
+          <label class="row erase"><input type="checkbox" id="erase"> Erase the whole chip first</label>
+          <div class="row actions"><button id="flash" class="primary grow">Flash</button><button id="cancel" class="danger" hidden>Cancel</button></div>
+        </section>
+      </div>
+
+      <section class="panel history">
+        <h2>Recent</h2>
+        <div id="history" class="col"></div>
+      </section>
+    </div>
+
+    <section class="panel serial">
+      <h2>Serial monitor
+        <span class="sub row">
+          <select id="mon-baud" aria-label="Monitor speed"><option>115200</option><option>9600</option><option>57600</option><option>230400</option><option>921600</option></select>
+          <button id="mon" class="small">Connect</button>
+          <button id="clear" class="small">Clear</button>
+        </span>
+      </h2>
+      <div id="log" class="log grow" aria-live="polite"></div>
+      <form id="send-form" class="row send">
+        <input id="send" class="mono grow" placeholder="Send a line to the board" aria-label="Send to board">
+        <button type="submit">Send</button>
+      </form>
+    </section>
+  </main>
+</div>
+<script src="../shared/dv.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

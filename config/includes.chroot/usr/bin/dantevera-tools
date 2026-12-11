@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""DanteVera little tools, each on a shortcut.
+
+  dantevera-tools clipboard   Super+V        pick something you copied earlier
+  dantevera-tools emoji       Super+.        pick an emoji and copy/type it
+  dantevera-tools color       Super+Shift+C  click anywhere on screen to copy its color
+  dantevera-tools windows     Super+Tab      list every open window and jump to it
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unicodedata
+from pathlib import Path
+
+
+def fuzzel(prompt, lines, width=60, index=False):
+    args = ["fuzzel", "--dmenu", "--prompt", prompt + "  ", "--width", str(width), "--lines", str(min(15, max(1, len(lines))))]
+    if index:
+        args.append("--index")
+    r = subprocess.run(args, input="\n".join(lines), capture_output=True, text=True)
+    if r.returncode != 0 or not r.stdout.strip():
+        return None
+    return r.stdout.rstrip("\n")
+
+
+def notify(title, body):
+    subprocess.run(["notify-send", "-i", "dantevera", title, body], check=False)
+
+
+def copy(text):
+    subprocess.run(["wl-copy"], input=text, text=True, check=False)
+
+
+def clipboard():
+    if not shutil.which("cliphist"):
+        notify("Clipboard history", "cliphist isn't installed.")
+        return
+    hist = subprocess.run(["cliphist", "list"], capture_output=True, text=True).stdout.splitlines()
+    if not hist:
+        notify("Clipboard history", "Nothing copied yet.")
+        return
+    labels = hist + ["── Clear clipboard history"]
+    choice = fuzzel("Clipboard", labels, width=70)
+    if choice is None:
+        return
+    if choice.startswith("── Clear"):
+        subprocess.run(["cliphist", "wipe"], check=False)
+        notify("Clipboard history", "Cleared.")
+        return
+    data = subprocess.run(["cliphist", "decode"], input=choice.encode(), capture_output=True).stdout
+    subprocess.run(["wl-copy"], input=data, check=False)
+
+
+def emoji_list():
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "dantevera" / "emoji.txt"
+    if cache.exists():
+        return cache.read_text().splitlines()
+    ranges = [(0x1F300, 0x1F5FF), (0x1F600, 0x1F64F), (0x1F680, 0x1F6FF), (0x1F900, 0x1F9FF),
+              (0x1FA70, 0x1FAFF), (0x2600, 0x26FF), (0x2700, 0x27BF), (0x1F1E6, 0x1F1FF)]
+    out = []
+    for a, b in ranges:
+        for cp in range(a, b + 1):
+            ch = chr(cp)
+            name = unicodedata.name(ch, "")
+            if name:
+                out.append(f"{ch}  {name.lower()}")
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text("\n".join(out))
+    return out
+
+
+def emoji():
+    choice = fuzzel("Emoji", emoji_list(), width=46)
+    if not choice:
+        return
+    ch = choice.split("  ", 1)[0]
+    copy(ch)
+    if shutil.which("wtype"):
+        subprocess.run(["wtype", ch], check=False)
+    else:
+        notify("Emoji", f"{ch} copied. Paste it with Ctrl+V.")
+
+
+def color():
+    if shutil.which("hyprpicker"):
+        r = subprocess.run(["hyprpicker", "-f", "hex"], capture_output=True, text=True)
+        hexv = r.stdout.strip()
+    else:
+        point = subprocess.run(["slurp", "-p"], capture_output=True, text=True).stdout.strip()
+        if not point:
+            return
+        with tempfile.NamedTemporaryFile(suffix=".png") as f:
+            subprocess.run(["grim", "-g", point, f.name], check=False)
+            try:
+                from PIL import Image
+                px = Image.open(f.name).convert("RGB").getpixel((0, 0))
+            except Exception as e:
+                notify("Color picker", f"Couldn't read the color: {e}")
+                return
+        hexv = "#{:02X}{:02X}{:02X}".format(*px)
+    if hexv:
+        copy(hexv)
+        notify("Color picker", f"{hexv} copied")
+
+
+def windows():
+    try:
+        clients = json.loads(subprocess.run(["hyprctl", "clients", "-j"], capture_output=True, text=True).stdout or "[]")
+    except ValueError:
+        clients = []
+    clients = [c for c in clients if c.get("mapped", True) and c.get("workspace", {}).get("id", 0) > 0]
+    if not clients:
+        notify("Windows", "No windows are open.")
+        return
+    clients.sort(key=lambda c: (c["workspace"]["id"], c.get("focusHistoryID", 0)))
+    lines = [f"{c['workspace']['id']}   {c.get('class') or '?'}  ·  {(c.get('title') or '')[:70]}" for c in clients]
+    i = fuzzel("Go to", lines, width=80, index=True)
+    if i is None:
+        return
+    c = clients[int(i)]
+    subprocess.run(["hyprctl", "dispatch", "focuswindow", "address:" + c["address"]], check=False)
+
+
+TOOLS = {"clipboard": clipboard, "emoji": emoji, "color": color, "windows": windows}
+
+if __name__ == "__main__":
+    name = sys.argv[1] if len(sys.argv) > 1 else ""
+    if name not in TOOLS:
+        print(__doc__)
+        sys.exit(1)
+    TOOLS[name]()

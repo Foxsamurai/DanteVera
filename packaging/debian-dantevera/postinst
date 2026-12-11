@@ -1,0 +1,15 @@
+#!/bin/sh
+# DanteVera package: refresh caches and turn on DanteVera's services.
+set -e
+if [ "$1" = configure ]; then
+    command -v dconf >/dev/null && dconf update 2>/dev/null || true
+    command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -f -q /usr/share/icons/hicolor 2>/dev/null || true
+    command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/share/applications 2>/dev/null || true
+    command -v sysctl >/dev/null && sysctl -q --system >/dev/null 2>&1 || true
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+        udevadm control --reload-rules 2>/dev/null || true
+    fi
+    systemctl enable dantevera-snapshots-setup.service dantevera-firewall-setup.service dantevera-dualboot.service >/dev/null 2>&1 || true
+fi
+exit 0

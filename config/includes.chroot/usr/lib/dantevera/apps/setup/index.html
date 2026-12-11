@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DanteVera Setup</title>
+<link rel="stylesheet" href="../shared/dv.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <img class="logo" src="../shared/lens-mark.svg" alt="">
+    <h1>DanteVera Setup</h1>
+    <span class="grow"></span>
+    <span id="status-led" class="led on"></span><span id="status" class="lbl">Ready</span>
+    <button id="close" type="button" class="small">Done</button>
+  </header>
+  <main class="main scroll">
+    <section class="intro">
+      <div>
+        <h2 id="hello">Welcome to DanteVera</h2>
+        <p id="hello-text">Everything below is optional. Green means it's already taken care of. Each change opens a terminal so you can see exactly what runs.</p>
+      </div>
+      <button id="install" type="button" class="primary" hidden>Install DanteVera</button>
+    </section>
+    <div id="grid" class="grid"></div>
+  </main>
+</div>
+<script src="../shared/dv.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

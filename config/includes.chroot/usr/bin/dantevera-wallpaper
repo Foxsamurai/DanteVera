@@ -1,0 +1,16 @@
+#!/bin/sh
+# Set (and remember) the wallpaper. With no argument, restore the saved one.
+saved="${XDG_CONFIG_HOME:-$HOME/.config}/dantevera/wallpaper"
+default=/usr/share/wallpapers/DanteVera/contents/images/3840x2160.png
+img="${1:-}"
+if [ -n "$img" ]; then
+    mkdir -p "$(dirname "$saved")"
+    echo "$img" > "$saved"
+elif [ -f "$saved" ]; then
+    img=$(cat "$saved")
+fi
+[ -f "$img" ] || img="$default"
+pkill -x swaybg 2>/dev/null
+swaybg -m fill -i "$img" >/dev/null 2>&1 &
+# The desktop icons layer draws its own copy of the wallpaper.
+[ -n "${1:-}" ] && command -v dantevera-desktop >/dev/null && dantevera-desktop wallpaper "$img"

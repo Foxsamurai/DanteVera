@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Games
+Comment=Steam, Bottles, Heroic and more
+Exec=dantevera-menu games
+Icon=dantevera-games

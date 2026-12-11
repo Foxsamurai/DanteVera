@@ -1,0 +1,32 @@
+#!/bin/sh
+# Show the keyboard shortcuts (Super+K).
+fuzzel --dmenu --prompt "Shortcuts  " --width 48 --lines 28 >/dev/null 2>&1 <<'KEYS'
+Super + Alt + Space      DanteVera menu
+Super + Space            Search apps
+Super + Tab              Jump to any open window
+Super + D                Show the desktop
+Super + N                Quick settings and notifications
+Super + V                Clipboard history
+Super + Ctrl + D         Voice typing (start / stop)
+Super + .                Emoji
+Super + Shift + C        Pick a color from the screen
+Super + Return           Terminal
+Super + E                Files
+Super + B                Browser
+Super + A                Ask Vera (AI assistant)
+Super + G                Glove Studio
+Super + Shift + G        Games
+Super + Shift + F        Flash Station
+Super + W                Close window
+Super + F                Fullscreen
+Super + T                Float / tile window
+Super + J                Flip split direction
+Super + 1 … 5            Go to workspace
+Super + Shift + 1 … 5    Move window to workspace
+Super + arrows           Move focus
+Super + Shift + arrows   Move window
+Super + drag             Move / resize (left / right mouse)
+Super + Ctrl + L         Lock screen
+Print / Shift + Print    Screenshot area / whole screen
+Super + Shift + R        Start / stop screen recording
+KEYS

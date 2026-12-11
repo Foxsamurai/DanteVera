@@ -1,0 +1,8 @@
+# DanteVera: let the logged-in user use lab hardware without extra groups.
+
+# The glove's input device, so the glove bridge can read it.
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="*Glove*", TAG+="uaccess"
+
+# USB serial ports (ESP32, Arduino, 3D printers) for flashing and monitoring.
+SUBSYSTEM=="tty", KERNEL=="ttyUSB[0-9]*", TAG+="uaccess"
+SUBSYSTEM=="tty", KERNEL=="ttyACM[0-9]*", TAG+="uaccess"

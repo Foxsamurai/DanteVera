@@ -1,0 +1,413 @@
+const { el, call, on, toast } = DV;
+const $ = (id) => document.getElementById(id);
+
+let state = null;
+let busy = false;
+let waiting = false;
+let look = false;
+let working = null;
+let draft = {};
+const runs = {};
+const counts = { cmds: 0, wait: 0, shots: 0 };
+
+const SUGGESTIONS = [
+  'What is using my CPU right now?',
+  'Write a script that backs up ~/Lab every night',
+  'Is my glove connected?',
+  'Look at my screen and tell me what went wrong',
+];
+const VERBS = { run_command: 'Run', read_file: 'Read', write_file: 'Write', list_files: 'List', look_at_screen: 'Look', lab_action: 'Action' };
+const MODE_NOTES = {
+  careful: 'Looking around runs on its own. Every change asks first. sudo, deleting and disks always ask.',
+  trusted: 'Everyday changes run on their own. sudo, deleting, disks and system settings still ask.',
+};
+
+/* ---------------------------------------------------------------- state */
+const normal = (m) => (m && !m.includes(':') ? m + ':latest' : m);
+const shortPath = (p) => (p || '').replace(/^\/home\/[^/]+/, '~').replace(/^\/root/, '~');
+
+function ready() {
+  const s = state.settings, e = state.engine;
+  if (s.provider === 'ollama') return e.installed && e.running && e.models.includes(normal(s.model));
+  if (s.provider === 'anthropic') return s.has_key;
+  return !!s.model;
+}
+function where() {
+  const p = state.settings.provider;
+  return p === 'ollama' ? 'this computer' : p === 'anthropic' ? 'Claude · cloud' : 'your server';
+}
+
+async function refresh() {
+  state = await call('state');
+  const s = state.settings;
+  $('r-model').textContent = s.model || (s.provider === 'anthropic' ? 'Claude' : '—');
+  $('r-where').textContent = where();
+  const v = $('r-vision');
+  v.textContent = state.vision == null ? '—' : state.vision ? 'yes' : 'no';
+  v.className = 'mono ' + (state.vision ? 'yes' : state.vision === false ? 'no' : '');
+  $('r-ram').textContent = state.ram_gb ? state.ram_gb.toFixed(1) + ' GB' : '—';
+  $('workspace').textContent = shortPath(state.workspace);
+  document.querySelectorAll('.seg').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode)));
+  $('mode-note').textContent = MODE_NOTES[s.mode] || MODE_NOTES.careful;
+  renderSetup();
+  setBusy(state.busy);
+  return state;
+}
+
+function setStatus(text, led) {
+  $('status').textContent = text;
+  $('status-led').className = 'led' + (led ? ' ' + led : '');
+}
+
+function setBusy(b) {
+  busy = b;
+  $('send').hidden = b;
+  $('stop').hidden = !b;
+  $('lens').classList.toggle('working', b && !waiting);
+  if (!b) {
+    waiting = false;
+    if (ready()) setStatus('Ready', 'on'); else setStatus('Needs setup', 'amber');
+  }
+}
+
+function updateCounts() {
+  $('r-cmds').textContent = counts.cmds;
+  $('r-wait').textContent = counts.wait;
+  $('r-shots').textContent = counts.shots;
+}
+
+/* ---------------------------------------------------------------- setup banner */
+function renderSetup() {
+  const box = $('setup');
+  box.innerHTML = '';
+  const s = state.settings, e = state.engine;
+  let title, text, btn;
+  if (s.provider === 'ollama' && !e.installed) {
+    title = 'Install the engine';
+    text = 'Vera runs on Ollama, so your chats stay on this computer. Installing opens a terminal and asks for your password.';
+    btn = el('button', { class: 'amber', onclick: async () => { await call('install_engine'); toast('Follow the terminal, then come back'); } }, 'Install');
+  } else if (s.provider === 'ollama' && !e.running) {
+    title = 'Engine stopped';
+    text = 'Start it in a terminal with: ollama serve (or restart the computer).';
+    btn = el('button', { onclick: refresh }, 'Check again');
+  } else if (s.provider === 'ollama' && !e.models.includes(normal(s.model))) {
+    title = `Download ${s.model}`;
+    text = `This computer has ${state.ram_gb} GB of memory, so the best fit is ${state.recommended_note}.`;
+    btn = el('button', { class: 'amber', onclick: () => pull(s.model) }, 'Download');
+  } else if (s.provider === 'anthropic' && !s.has_key) {
+    title = 'Anthropic API key needed';
+    text = 'Vera will use Claude in the cloud. The key is stored only on this computer.';
+    btn = el('button', { class: 'amber', onclick: openSettings }, 'Add key');
+  }
+  box.hidden = !title;
+  if (title) box.append(el('span', { class: 'led amber' }), el('div', { class: 'grow' }, el('b', {}, title), el('span', {}, text)), btn);
+}
+
+/* ---------------------------------------------------------------- log */
+const chat = $('chat');
+function scroll() { chat.scrollTop = chat.scrollHeight; }
+
+function hello() {
+  chat.innerHTML = '';
+  chat.append(el('div', { class: 'hello' },
+    el('h2', {}, 'Vera · ready'),
+    el('p', {}, 'Ask about this computer, your lab or your code. Vera checks things with commands, writes scripts in her workspace and looks at your screen when you press Look.'),
+    el('p', {}, 'Anything that changes your system waits for your OK.'),
+    el('div', { class: 'ticks' })));
+  renderSuggestions(true);
+}
+
+function renderSuggestions(show) {
+  const box = $('suggest');
+  box.innerHTML = '';
+  if (!show) return;
+  SUGGESTIONS.forEach((t) => box.append(el('button', { type: 'button', onclick: () => { if (t.startsWith('Look')) setLook(true); send(t); } }, t)));
+}
+
+function clearHello() {
+  const h = chat.querySelector('.hello');
+  if (h) h.remove();
+  renderSuggestions(false);
+}
+
+function row(kind, who, content) {
+  clearHello();
+  const r = el('div', { class: 'row-msg ' + kind }, el('span', { class: 'lbl who' }, who), el('div', { class: 'text' }, content));
+  chat.append(r);
+  scroll();
+  return r;
+}
+
+function addUser(text, looked) {
+  row('user', 'You', [text, looked ? el('div', { class: 'looked' }, el('span', { class: 'led on' }), el('span', { class: 'lbl' }, 'Screenshot attached')) : null]);
+  if (looked) { counts.shots++; updateCounts(); }
+}
+function addAssistant(text) { row('vera', 'Vera', MD.render(text)); }
+function addError(text) { row('error', 'Error', text); }
+
+function showWorking(on) {
+  if (on && !working) {
+    working = el('div', { class: 'working' }, el('span', { class: 'led amber' }), el('span', { class: 'lbl' }, 'Working'));
+    chat.append(working);
+    setStatus('Working', 'amber');
+    scroll();
+  } else if (!on && working) {
+    working.remove();
+    working = null;
+  }
+}
+
+function addRun(t) {
+  const state = el('span', { class: 'lbl state' }, 'Running');
+  const card = el('div', { class: 'run running' },
+    el('div', { class: 'head' }, el('span', { class: 'lbl verb' }, VERBS[t.name] || 'Tool'), el('code', { title: t.detail || '' }, t.detail || t.label), el('span', { class: 'led amber' }), state),
+    t.name === 'run_command' && t.label && t.label !== 'Run a command' ? el('div', { class: 'why' }, t.label) : null);
+  runs[t.id] = card;
+  chat.append(card);
+  if (t.name === 'run_command') { counts.cmds++; updateCounts(); }
+  setStatus((VERBS[t.name] || 'Tool') + ': ' + (t.detail || t.label).slice(0, 40), 'amber');
+  scroll();
+}
+
+function updateRun(u) {
+  const card = runs[u.id];
+  if (!card) return;
+  card.className = 'run ' + u.status;
+  card.querySelector('.state').textContent = { done: 'Done', failed: 'Failed', denied: 'Not allowed' }[u.status] || u.status;
+  card.querySelector('.led').className = 'led ' + (u.status === 'done' ? 'on' : 'red');
+  if (u.output) {
+    const lines = u.output.split('\n').length;
+    card.append(el('details', { open: lines <= 8 }, el('summary', { class: 'lbl' }, `Output · ${lines} line${lines === 1 ? '' : 's'}`), el('pre', {}, u.output)));
+  }
+  scroll();
+}
+
+function addApproval(a) {
+  const danger = a.level === 'danger';
+  waiting = true;
+  counts.wait++; updateCounts();
+  const answer = async (allow, remember) => {
+    card.querySelectorAll('button').forEach((b) => (b.disabled = true));
+    await call('approve', { id: a.id, allow, remember });
+  };
+  const card = el('div', { class: 'approval' + (danger ? ' danger' : ''), id: 'ap-' + a.id, role: 'alertdialog', 'aria-label': a.title },
+    el('div', { class: 'bar-head' }, el('b', {}, danger ? 'Risky · always asks' : 'Needs approval'), el('span', {}, { command: 'command', write: 'file', read: 'private file', screen: 'screen', lab: 'lab action' }[a.kind] || a.kind)),
+    el('div', { class: 'what' }, a.detail),
+    danger ? el('div', { class: 'warn' }, 'This can change your system or delete data. Allow it only if you understand it.') : null,
+    el('div', { class: 'keys' },
+      el('button', { class: danger ? 'primary' : 'amber', onclick: () => answer(true, false) }, danger ? 'Allow once' : 'Allow'),
+      danger ? null : el('button', { onclick: () => answer(true, true), title: 'Don’t ask again for this exact thing in this chat' }, 'Allow for this chat'),
+      el('button', { onclick: () => answer(false, false) }, 'Deny')),
+    el('div', { class: 'result lbl' }));
+  chat.append(card);
+  setStatus('Waiting for you', 'amber');
+  $('lens').classList.remove('working');
+  scroll();
+  card.querySelector('.keys button').focus({ preventScroll: true });
+}
+
+function resolveApproval(d) {
+  const card = $('ap-' + d.id);
+  if (!card) return;
+  waiting = false;
+  counts.wait = Math.max(0, counts.wait - 1); updateCounts();
+  card.classList.add('resolved');
+  const r = card.querySelector('.result');
+  r.textContent = d.allowed ? 'Allowed' : 'Denied';
+  r.style.color = d.allowed ? 'var(--ok)' : 'var(--accent-hi)';
+  if (busy) { setStatus('Working', 'amber'); $('lens').classList.add('working'); }
+}
+
+/* ---------------------------------------------------------------- sending */
+function setLook(v) {
+  look = v;
+  $('look').setAttribute('aria-pressed', String(v));
+}
+
+async function send(text) {
+  text = (text ?? $('input').value).trim();
+  if (!text || busy) return;
+  if (!ready()) { toast('Finish setting Vera up first'); openSettings(); return; }
+  $('input').value = '';
+  autosize();
+  setBusy(true);
+  try {
+    const r = await call('send', { text, look });
+    addUser(text, r.looked);
+    if (look && !r.looked) addError('Couldn’t take a screenshot, so Vera didn’t see your screen.');
+  } catch (e) {
+    addError(e.message);
+    setBusy(false);
+  }
+  setLook(false);
+}
+
+on('thinking', (d) => showWorking(d.on));
+on('assistant', (d) => { showWorking(false); addAssistant(d.text); });
+on('tool', (t) => { showWorking(false); addRun(t); });
+on('tool_update', updateRun);
+on('approval', (a) => { showWorking(false); addApproval(a); });
+on('approval_done', resolveApproval);
+on('error', (d) => addError(friendly(d.text)));
+on('done', () => { showWorking(false); setBusy(false); $('input').focus(); });
+
+function friendly(t) {
+  if (/Couldn't reach/.test(t)) return t + ' Is the engine running? Check Change model.';
+  if (/not found/.test(t) && /model/.test(t)) return 'That model isn’t downloaded yet. Open Change model to download it.';
+  return t;
+}
+
+/* ---------------------------------------------------------------- composer */
+const input = $('input');
+function autosize() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 160) + 'px'; }
+input.addEventListener('input', autosize);
+input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+$('composer').addEventListener('submit', (e) => { e.preventDefault(); send(); });
+$('look').addEventListener('click', () => setLook(!look));
+
+/* ---------------------------------------------------------------- talk (voice typing) */
+let talking = false;
+$('talk').addEventListener('click', async () => {
+  const btn = $('talk');
+  if (!talking) {
+    const r = await call('talk', { start: true });
+    if (!r.ready) { toast('Setting up voice typing first: follow the terminal'); return; }
+    talking = true;
+    btn.setAttribute('aria-pressed', 'true');
+    btn.lastChild.textContent = 'Stop';
+    setStatus('Listening', 'red');
+  } else {
+    talking = false;
+    btn.setAttribute('aria-pressed', 'false');
+    btn.lastChild.textContent = 'Talk';
+    setStatus('Writing it down', 'amber');
+    const r = await call('talk', { start: false });
+    setBusy(busy);
+    if (r.text) { input.value = (input.value ? input.value + ' ' : '') + r.text; autosize(); input.focus(); }
+    else toast('Didn’t catch that');
+  }
+});
+$('stop').addEventListener('click', async () => { await call('stop'); setStatus('Stopping', 'amber'); });
+$('new-chat').addEventListener('click', async () => {
+  await call('new_chat');
+  Object.keys(runs).forEach((k) => delete runs[k]);
+  counts.cmds = counts.wait = counts.shots = 0; updateCounts();
+  hello();
+  setBusy(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('drawer').hidden) closeSettings();
+  else if (e.key === 'Escape' && busy) $('stop').click();
+});
+
+/* ---------------------------------------------------------------- permission switch */
+document.querySelectorAll('.seg').forEach((b) => b.addEventListener('click', async () => {
+  if (b.dataset.mode === state.settings.mode) return;
+  await call('save_settings', { settings: { mode: b.dataset.mode } });
+  await refresh();
+  toast(b.dataset.mode === 'trusted' ? 'Trusted: everyday changes run on their own' : 'Careful: every change asks first');
+}));
+$('workspace').addEventListener('click', () => call('open_workspace'));
+
+/* ---------------------------------------------------------------- model drawer */
+function openSettings() {
+  const s = state.settings;
+  draft = { provider: s.provider, model: s.model, endpoint: s.endpoint || '' };
+  $('provider').value = s.provider;
+  $('endpoint').value = s.endpoint || '';
+  $('api-key').value = '';
+  $('drawer').hidden = false;
+  renderDrawer();
+}
+function closeSettings() { $('drawer').hidden = true; }
+
+function renderDrawer() {
+  const p = draft.provider;
+  $('ollama-box').hidden = p !== 'ollama';
+  $('remote-box').hidden = p === 'ollama';
+  if (p === 'ollama') {
+    const e = state.engine;
+    $('engine').textContent = !e.installed ? 'The engine (Ollama) isn’t installed yet.'
+      : !e.running ? 'The engine is installed but not running.'
+      : `Engine running · ${e.models.length} model${e.models.length === 1 ? '' : 's'} downloaded · ${state.ram_gb} GB memory`;
+    const box = $('choices');
+    box.innerHTML = '';
+    const pick = (id) => { draft.model = id; $('ollama-model').value = ''; renderDrawer(); };
+    state.choices.forEach((c) => {
+      const have = e.models.includes(c.id);
+      box.append(el('button', { type: 'button', class: 'choice' + (draft.model === c.id ? ' selected' : ''), onclick: () => pick(c.id) },
+        el('div', { class: 'grow' }, el('b', {}, c.label + (c.id === state.recommended ? '  · best fit' : '')), el('span', {}, c.note)),
+        el('span', { class: 'tag' + (have ? '' : ' get') }, have ? 'Ready' : 'Download')));
+    });
+    e.models.filter((m) => !state.choices.some((c) => c.id === m)).forEach((m) => {
+      box.append(el('button', { type: 'button', class: 'choice' + (draft.model === m ? ' selected' : ''), onclick: () => pick(m) },
+        el('div', { class: 'grow' }, el('b', {}, m), el('span', {}, 'downloaded')), el('span', { class: 'tag' }, 'Ready')));
+    });
+  } else {
+    $('endpoint').placeholder = p === 'anthropic' ? 'https://api.anthropic.com' : 'http://127.0.0.1:8080/v1';
+    $('remote-model').placeholder = p === 'anthropic' ? 'claude-sonnet-5-5' : 'model name';
+    $('remote-model').value = state.settings.provider === p ? draft.model : '';
+    $('key-note').textContent = state.settings.has_key ? 'A key is saved. Leave blank to keep it.' : (p === 'anthropic' ? 'Needed for Claude.' : 'Only if your server needs one.');
+  }
+}
+
+$('provider').addEventListener('change', (e) => {
+  draft.provider = e.target.value;
+  draft.model = draft.provider === 'ollama' ? state.recommended : draft.provider === 'anthropic' ? 'claude-sonnet-5-5' : '';
+  renderDrawer();
+});
+$('ollama-model').addEventListener('input', (e) => { if (e.target.value.trim()) draft.model = e.target.value.trim(); });
+$('open-settings').addEventListener('click', openSettings);
+$('close-settings').addEventListener('click', closeSettings);
+
+$('save-settings').addEventListener('click', async () => {
+  const s = { provider: draft.provider };
+  if (draft.provider === 'ollama') {
+    s.model = draft.model;
+    s.endpoint = '';
+  } else {
+    s.model = $('remote-model').value.trim() || draft.model || $('remote-model').placeholder;
+    s.endpoint = $('endpoint').value.trim();
+    if ($('api-key').value.trim()) s.api_key = $('api-key').value.trim();
+  }
+  await call('save_settings', { settings: s });
+  await refresh();
+  closeSettings();
+  toast('Saved');
+  if (s.provider === 'ollama' && state.engine.running && !state.engine.models.includes(normal(s.model))) pull(s.model);
+});
+
+/* ---------------------------------------------------------------- model download */
+function pull(model) {
+  if ($('drawer').hidden) openSettings();
+  $('pull').hidden = false;
+  $('pull-title').textContent = 'Downloading ' + model;
+  $('pull-bar').style.width = '0%';
+  $('pull-pct').textContent = '0%';
+  $('pull-status').textContent = 'starting';
+  setStatus('Downloading ' + model, 'amber');
+  call('pull', { model });
+}
+on('pull', (ev) => {
+  if (ev.total) {
+    const pct = Math.round((ev.completed || 0) * 100 / ev.total);
+    $('pull-bar').style.width = pct + '%';
+    $('pull-pct').textContent = pct + '%';
+  }
+  $('pull-status').textContent = ev.status || '';
+});
+on('pull_done', async (d) => {
+  $('pull-status').textContent = d.ok ? 'done · Vera is ready' : 'failed: ' + d.error;
+  if (d.ok) { $('pull-bar').style.width = '100%'; $('pull-pct').textContent = '100%'; toast(d.model + ' ready'); }
+  await refresh();
+  if (!$('drawer').hidden) renderDrawer();
+});
+
+/* ---------------------------------------------------------------- start */
+(async () => {
+  await refresh();
+  if (state.transcript.length) state.transcript.forEach((m) => (m.kind === 'user' ? addUser(m.text, m.looked) : addAssistant(m.text)));
+  else hello();
+  updateCounts();
+  input.focus();
+})();

@@ -1,0 +1,80 @@
+/* DanteVera Waybar · Lab Instrument: flat matte strip, hairline sections, engraved labels. */
+@import "theme.css";
+
+* {
+    font-family: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    border: none;
+    border-radius: 0;
+    min-height: 0;
+}
+
+window#waybar {
+    background: #181A1D;
+    border-bottom: 1px solid #34393F;
+    color: #E8E8E3;
+}
+
+tooltip {
+    background: #181A1D;
+    border: 1px solid #34393F;
+    border-radius: 2px;
+}
+tooltip label { font-family: "IBM Plex Mono", monospace; font-weight: 400; color: #E8E8E3; }
+
+#custom-lens {
+    background-image: url("/usr/share/icons/hicolor/scalable/apps/dantevera-lens-mark.svg");
+    background-size: 20px 20px;
+    background-repeat: no-repeat;
+    background-position: center;
+    min-width: 44px;
+    border-right: 1px solid #34393F;
+}
+#custom-lens:hover { background-color: #202327; }
+
+#workspaces { padding: 0 8px; }
+#workspaces button {
+    font-family: "IBM Plex Mono", monospace;
+    padding: 0 8px;
+    margin: 6px 2px;
+    color: #9AA0A8;
+    background: transparent;
+    border: 1px solid #34393F;
+    border-radius: 2px;
+}
+#workspaces button.empty { color: #5B6270; border-color: #24272B; }
+#workspaces button.active {
+    color: #E8E8E3;
+    background: linear-gradient(180deg, #3A3F46 0%, #2A2E33 45%, #24272B 100%);
+    border-color: #4A5058;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -2px 0 @accent;
+}
+#workspaces button.urgent { border-color: #F2A900; }
+#workspaces button:hover { background: #202327; }
+
+#custom-desktop { padding: 0 12px; border-left: 1px solid #34393F; border-right: 1px solid #34393F; }
+#custom-desktop:hover { background: #202327; }
+
+#taskbar button {
+    padding: 0 12px;
+    color: #B4B8BC;
+    background: transparent;
+    border-right: 1px solid #34393F;
+    border-bottom: 2px solid transparent;
+}
+#taskbar button:hover { background: #202327; }
+#taskbar button.active { color: #E8E8E3; background: #202327; border-bottom: 2px solid @accent; }
+
+#custom-updates, #custom-tailscale, #cpu, #memory, #custom-glove, #network, #bluetooth, #pulseaudio, #tray, #custom-notification, #clock, #custom-power {
+    padding: 0 12px;
+    border-left: 1px solid #34393F;
+    color: #E8E8E3;
+}
+#cpu, #memory, #network, #pulseaudio { font-family: "IBM Plex Mono", monospace; font-weight: 500; }
+#custom-updates.none, #custom-tailscale.none { padding: 0; margin: 0; border: none; font-size: 0; }
+#custom-notification { background: #202327; }
+#custom-notification:hover, #custom-power:hover, #clock:hover { background: #2A2E33; }
+#clock { padding: 0 14px; }
+#custom-power { color: @accent_hi; }
+#pulseaudio.muted { color: #9AA0A8; }

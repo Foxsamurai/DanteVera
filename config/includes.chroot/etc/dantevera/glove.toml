@@ -1,0 +1,37 @@
+# DanteVera glove bridge settings
+#
+# Easiest way to change these: Glove Studio (Super+G).
+# Your own copy lives in ~/.config/dantevera/glove.toml and is picked up automatically.
+#
+# Tip: F13-F24 are ideal keys for the glove to send, because no normal keyboard
+# uses them, so they never clash with typing.
+
+# Part of the glove's Bluetooth name (case doesn't matter).
+device = "Glove"
+
+# How long (milliseconds) a press must last to count as a hold.
+hold_ms = 600
+
+# true = only these actions react to the glove's keys; apps don't see them.
+grab = false
+
+order = ["KEY_F13", "KEY_F14", "KEY_F15", "KEY_F16", "KEY_F17"]
+
+[names]
+KEY_F13 = "Fist"
+KEY_F14 = "Swipe right"
+KEY_F15 = "Swipe left"
+KEY_F16 = "Two-finger tap"
+KEY_F17 = "Palm up"
+
+[tap]
+KEY_F13 = "playerctl play-pause"
+KEY_F14 = "playerctl next"
+KEY_F15 = "playerctl previous"
+KEY_F16 = "alacritty"
+KEY_F17 = "dantevera-menu"
+
+[hold]
+KEY_F13 = "playerctl stop"
+KEY_F16 = "thunar"
+KEY_F17 = "dantevera-menu lab"

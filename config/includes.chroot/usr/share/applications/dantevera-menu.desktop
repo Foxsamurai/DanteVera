@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=DanteVera Menu
+Comment=Apps, lab actions, capture, style, setup and power
+Exec=dantevera-menu
+Icon=dantevera
+Categories=System;

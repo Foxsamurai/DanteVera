@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""Flash Station: flash ESP32 firmware and watch the serial output.
+Add --serve to open it in a browser instead of its own window."""
+import os
+import sys
+
+sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
+from dvapps.webapp import run  # noqa: E402
+from dvapps.flash import FlashBackend  # noqa: E402
+
+run("flash-station", FlashBackend, "Flash Station", size=(1320, 860))

@@ -1,0 +1,42 @@
+#!/bin/sh
+# DanteVera dual boot helper. Runs at every boot (it's quick):
+#  - once: look for Windows, add it to the boot menu, and keep the clock in step with Windows
+#  - always: mount a partition labelled "Shared" (exFAT or NTFS) at /mnt/Shared for everyone
+[ -d /run/live ] && exit 0
+STATE=/var/lib/dantevera
+mkdir -p "$STATE"
+
+if [ ! -f "$STATE/dualboot-checked" ]; then
+    entry=""
+    if command -v os-prober >/dev/null; then
+        entry=$(os-prober 2>/dev/null | grep -i windows | head -1)
+    fi
+    if [ -n "$entry" ]; then
+        echo "$entry" > "$STATE/windows"
+        # Windows keeps the hardware clock in local time; do the same so the clock doesn't jump.
+        timedatectl set-local-rtc 1 --adjust-system-clock 2>/dev/null || true
+        command -v update-grub >/dev/null && update-grub >/dev/null 2>&1 || true
+    fi
+    touch "$STATE/dualboot-checked"
+fi
+
+dev=""
+for label in Shared SHARED shared DVSHARED; do
+    dev=$(blkid -L "$label" 2>/dev/null) && [ -n "$dev" ] && break
+done
+[ -n "$dev" ] || exit 0
+uuid=$(blkid -s UUID -o value "$dev")
+fstype=$(blkid -s TYPE -o value "$dev")
+uid=$(getent passwd 1000 | cut -d: -f3); uid=${uid:-1000}
+gid=$(getent passwd 1000 | cut -d: -f4); gid=${gid:-1000}
+case "$fstype" in
+    exfat) opts="uid=$uid,gid=$gid,fmask=0022,dmask=0022,nofail,x-systemd.device-timeout=5" ;;
+    ntfs|ntfs3) fstype=ntfs3; opts="uid=$uid,gid=$gid,fmask=0022,dmask=0022,windows_names,nofail,x-systemd.device-timeout=5" ;;
+    *) exit 0 ;;   # Windows can't read other formats, so it isn't really shared
+esac
+mkdir -p /mnt/Shared
+if ! grep -q "UUID=$uuid" /etc/fstab; then
+    printf '\n# DanteVera: Shared partition (Windows and DanteVera)\nUUID=%s /mnt/Shared %s %s 0 0\n' "$uuid" "$fstype" "$opts" >> /etc/fstab
+    systemctl daemon-reload 2>/dev/null || true
+fi
+mountpoint -q /mnt/Shared || mount /mnt/Shared 2>/dev/null || true

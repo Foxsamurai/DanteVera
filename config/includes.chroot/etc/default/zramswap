@@ -1,0 +1,4 @@
+# DanteVera: compressed memory swap (lets more programs stay open on the same RAM)
+ALGO=zstd
+PERCENT=50
+PRIORITY=100

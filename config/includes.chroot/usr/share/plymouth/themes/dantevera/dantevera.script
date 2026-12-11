@@ -1,0 +1,83 @@
+# DanteVera boot splash · Lab Instrument: flat lens mark, wordmark, a blinking status LED and a progress line.
+
+Window.SetBackgroundTopColor(0.067, 0.075, 0.082);
+Window.SetBackgroundBottomColor(0.067, 0.075, 0.082);
+
+cx = Window.GetX() + Window.GetWidth() / 2;
+cy = Window.GetY() + Window.GetHeight() / 2 - 60;
+
+glow.image = Image("glow.png");
+glow.sprite = Sprite(glow.image);
+glow.sprite.SetX(cx - 176 - glow.image.GetWidth() / 2);   # LED sits left of the progress line
+glow.sprite.SetY(cy + 241 - glow.image.GetHeight() / 2);
+glow.sprite.SetZ(1);
+
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetX(cx - logo.image.GetWidth() / 2);
+logo.sprite.SetY(cy - logo.image.GetHeight() / 2);
+logo.sprite.SetZ(2);
+
+word.image = Image("wordmark.png");
+word.sprite = Sprite(word.image);
+word.sprite.SetX(cx - word.image.GetWidth() / 2);
+word.sprite.SetY(cy + logo.image.GetHeight() / 2 + 20);
+word.sprite.SetZ(2);
+
+# Progress line under the wordmark
+bar_w = 320;
+bar_y = cy + logo.image.GetHeight() / 2 + 130;
+track.image = Image("bar-track.png").Scale(bar_w, 3);
+track.sprite = Sprite(track.image);
+track.sprite.SetX(cx - bar_w / 2);
+track.sprite.SetY(bar_y);
+track.sprite.SetZ(2);
+fill.image = Image("bar-fill.png");
+fill.sprite = Sprite();
+fill.sprite.SetX(cx - bar_w / 2);
+fill.sprite.SetY(bar_y);
+fill.sprite.SetZ(3);
+
+fun progress_callback(duration, progress) {
+    w = Math.Int(global.bar_w * progress);
+    if (w < 1) w = 1;
+    global.fill.sprite.SetImage(global.fill.image.Scale(w, 3));
+}
+Plymouth.SetBootProgressFunction(progress_callback);
+
+# Blink the status LED (on/off, like real hardware)
+global.t = 0;
+fun refresh_callback() {
+    global.t = global.t + 1;
+    if (Math.Int(global.t / 25) % 2 == 0) global.glow.sprite.SetOpacity(1); else global.glow.sprite.SetOpacity(0.15);
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# ---- Password prompt (needed for encrypted disks) ----
+prompt.sprite = Sprite();
+prompt.sprite.SetZ(10);
+fun display_password_callback(text, bullets) {
+    stars = "";
+    for (i = 0; i < bullets; i++) stars = stars + "*";
+    img = Image.Text(text + "  " + stars, 0.91, 0.91, 0.89);
+    global.prompt.sprite.SetImage(img);
+    global.prompt.sprite.SetX(global.cx - img.GetWidth() / 2);
+    global.prompt.sprite.SetY(global.bar_y + 40);
+    global.prompt.sprite.SetOpacity(1);
+}
+fun display_normal_callback() {
+    global.prompt.sprite.SetOpacity(0);
+}
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+Plymouth.SetDisplayNormalFunction(display_normal_callback);
+
+# ---- Boot messages ----
+msg.sprite = Sprite();
+msg.sprite.SetZ(10);
+fun message_callback(text) {
+    img = Image.Text(text, 0.79, 0.81, 0.84);
+    global.msg.sprite.SetImage(img);
+    global.msg.sprite.SetX(global.cx - img.GetWidth() / 2);
+    global.msg.sprite.SetY(Window.GetY() + Window.GetHeight() - 60);
+}
+Plymouth.SetMessageFunction(message_callback);

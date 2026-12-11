@@ -1,0 +1,125 @@
+{
+  "$schema": "/etc/xdg/swaync/configSchema.json",
+  "positionX": "right",
+  "positionY": "top",
+  "layer": "overlay",
+  "control-center-layer": "top",
+  "layer-shell": true,
+  "cssPriority": "user",
+  "control-center-margin-top": 46,
+  "control-center-margin-bottom": 14,
+  "control-center-margin-right": 10,
+  "notification-window-width": 380,
+  "control-center-width": 420,
+  "fit-to-screen": true,
+  "notification-icon-size": 44,
+  "notification-body-image-height": 160,
+  "notification-body-image-width": 200,
+  "timeout": 6,
+  "timeout-low": 4,
+  "timeout-critical": 0,
+  "keyboard-shortcuts": true,
+  "image-visibility": "when-available",
+  "transition-time": 180,
+  "hide-on-clear": false,
+  "hide-on-action": true,
+  "widgets": [
+    "label",
+    "buttons-grid",
+    "volume",
+    "backlight",
+    "mpris",
+    "title",
+    "dnd",
+    "notifications"
+  ],
+  "widget-config": {
+    "label": {
+      "max-lines": 1,
+      "text": "CONTROL"
+    },
+    "title": {
+      "text": "LOG",
+      "clear-all-button": true,
+      "button-text": "CLEAR"
+    },
+    "dnd": {
+      "text": "DO NOT DISTURB"
+    },
+    "mpris": {
+      "image-size": 64,
+      "image-radius": 14
+    },
+    "volume": {
+      "label": "VOL",
+      "show-per-app": false
+    },
+    "backlight": {
+      "label": "BRT"
+    },
+    "buttons-grid": {
+      "actions": [
+        {
+          "label": "WI-FI",
+          "type": "toggle",
+          "command": "dantevera-quick wifi-set",
+          "update-command": "dantevera-quick wifi-state"
+        },
+        {
+          "label": "BLUETOOTH",
+          "type": "toggle",
+          "command": "dantevera-quick bt-set",
+          "update-command": "dantevera-quick bt-state"
+        },
+        {
+          "label": "MIC",
+          "type": "toggle",
+          "command": "dantevera-quick mic-set",
+          "update-command": "dantevera-quick mic-state"
+        },
+        {
+          "label": "NIGHT",
+          "type": "toggle",
+          "command": "dantevera-quick nightlight-set",
+          "update-command": "dantevera-quick nightlight-state"
+        },
+        {
+          "label": "AWAKE",
+          "type": "toggle",
+          "command": "dantevera-quick awake-set",
+          "update-command": "dantevera-quick awake-state"
+        },
+        {
+          "label": "AIRPLANE",
+          "type": "toggle",
+          "command": "dantevera-quick airplane-set",
+          "update-command": "dantevera-quick airplane-state"
+        },
+        {
+          "label": "DICTATE",
+          "command": "dantevera-quick run dantevera-dictate"
+        },
+        {
+          "label": "CAPTURE",
+          "command": "dantevera-quick run dantevera-capture region"
+        },
+        {
+          "label": "STYLE",
+          "command": "dantevera-quick run dantevera-menu style"
+        },
+        {
+          "label": "VERA",
+          "command": "dantevera-quick run dantevera-vera"
+        },
+        {
+          "label": "POWER",
+          "command": "dantevera-quick run dantevera-menu power"
+        },
+        {
+          "label": "SETUP",
+          "command": "dantevera-quick run dantevera-setup"
+        }
+      ]
+    }
+  }
+}

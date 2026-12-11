@@ -1,0 +1,44 @@
+# DanteVera terminal · Lab Instrument
+[window]
+opacity = 0.97
+padding = { x = 14, y = 12 }
+decorations = "None"
+
+[font]
+normal = { family = "IBM Plex Mono" }
+size = 11
+
+[cursor]
+style = { shape = "Block", blinking = "On" }
+
+[colors.primary]
+background = "#111315"
+foreground = "#E8E8E3"
+
+[colors.cursor]
+text = "#111315"
+cursor = "#E0301E"
+
+[colors.selection]
+text = "#E8E8E3"
+background = "#34393F"
+
+[colors.normal]
+black = "#202327"
+red = "#E0301E"
+green = "#7CC38E"
+yellow = "#F2A900"
+blue = "#7FA7C9"
+magenta = "#C98AA0"
+cyan = "#8FC1C0"
+white = "#B4B8BC"
+
+[colors.bright]
+black = "#5B6270"
+red = "#FF6A55"
+green = "#A8E0B5"
+yellow = "#FFC23A"
+blue = "#A9C6DF"
+magenta = "#E0B0C2"
+cyan = "#B8DCDB"
+white = "#E8E8E3"

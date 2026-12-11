@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# DanteVera update source.
+#
+# Normal setup (GitHub publishes for you):
+#   ./dv-repo cloud-key        one time, on your build VM: make the signing key and give it to GitHub
+#                              as an encrypted secret. After that, every change to the kit on GitHub
+#                              is built, signed and published automatically.
+#   ./dv-repo status           show the update source and the newest published version
+#   ./dv-repo export-key       save a backup of your signing key (keep it offline!)
+#   ./dv-repo publish-now      ask GitHub to publish again right now
+set -euo pipefail
+KIT="$(cd "$(dirname "$0")" && pwd)"
+PKG="$KIT/packaging"
+CONF="$PKG/repo.conf"
+
+say() { printf '\n\033[1;31m==>\033[0m \033[1m%s\033[0m\n' "$*"; }
+die() { printf '\033[1;31mError:\033[0m %s\n' "$*" >&2; exit 1; }
+need() {
+    local miss=()
+    for c in "$@"; do command -v "${c%%:*}" >/dev/null || miss+=("${c#*:}"); done
+    (( ${#miss[@]} )) || return 0
+    say "Installing tools: ${miss[*]}"
+    sudo apt update && sudo apt install -y "${miss[@]}"
+}
+# shellcheck disable=SC1090
+load() { [[ -f "$CONF" ]] || die "packaging/repo.conf is missing."; . "$CONF"; }
+email() { echo "updates@${GH_USER,,}.github.io"; }
+fpr() { gpg --list-secret-keys --with-colons "$(email)" 2>/dev/null | awk -F: '/^fpr/ {print $10; exit}'; }
+login() {
+    gh auth status >/dev/null 2>&1 && return 0
+    say "Sign in to GitHub (choose GitHub.com, HTTPS, then log in with a web browser)"
+    gh auth login
+}
+
+cmd_cloud_key() {
+    load
+    need gh:gh gpg:gnupg
+    login
+    say "Making your update-signing key"
+    local pass pass2 f
+    f=$(fpr)
+    if [[ -z "$f" ]]; then
+        echo "Choose a passphrase for the key (you won't need to type it again: GitHub keeps it as a secret)."
+        read -rsp "Passphrase: " pass; echo
+        read -rsp "Again: " pass2; echo
+        [[ -n "$pass" && "$pass" == "$pass2" ]] || die "The passphrases didn't match."
+        gpg --batch --pinentry-mode loopback --passphrase "$pass" \
+            --quick-generate-key "DanteVera Updates ($GH_USER) <$(email)>" ed25519 sign 10y
+        f=$(fpr)
+    else
+        echo "Using your existing key $f."
+        read -rsp "Its passphrase: " pass; echo
+    fi
+    say "Giving the key to GitHub as encrypted secrets of $GH_REPO"
+    gpg --batch --pinentry-mode loopback --passphrase "$pass" --export-secret-keys --armor "$f" \
+        | gh secret set DV_SIGNING_KEY --repo "$GH_REPO"
+    printf '%s' "$pass" | gh secret set DV_SIGNING_PASSPHRASE --repo "$GH_REPO"
+    gpg --export "$f" > "$PKG/dantevera-archive-keyring.gpg"
+    cmd_export_key
+    say "Publishing the first version"
+    gh workflow run publish.yml --repo "$GH_REPO" -f note="First release" || true
+    echo
+    echo "Done. Watch it build: https://github.com/$GH_REPO/actions"
+    echo "In a few minutes your update site is live at $REPO_URL"
+    echo "Then build a new ISO (./build.sh). PCs installed from it get every update GitHub publishes."
+}
+
+cmd_export_key() {
+    load
+    local f out="$HOME/dantevera-signing-key-BACKUP.asc"
+    f=$(fpr); [[ -n "$f" ]] || die "No signing key on this computer."
+    gpg --export-secret-keys --armor "$f" > "$out"
+    chmod 600 "$out"
+    echo
+    echo "Backup of your signing key: $out"
+    echo "Copy it to a USB stick or a password manager, then delete it here. Anyone with it (and the"
+    echo "passphrase) could sign DanteVera updates."
+}
+
+cmd_status() {
+    load
+    echo "GitHub repo:   https://github.com/$GH_REPO"
+    echo "Update site:   $REPO_URL"
+    echo "Builds:        https://github.com/$GH_REPO/actions"
+    if command -v curl >/dev/null; then
+        echo "Latest:        $(curl -fsSL "$REPO_URL/CHANGES.txt" 2>/dev/null | tail -1 || echo 'nothing published yet')"
+    fi
+}
+
+cmd_publish_now() {
+    load; need gh:gh; login
+    gh workflow run publish.yml --repo "$GH_REPO" -f note="${1:-Republish}"
+    echo "Started: https://github.com/$GH_REPO/actions"
+}
+
+case "${1:-}" in
+    cloud-key) cmd_cloud_key ;;
+    export-key) cmd_export_key ;;
+    status) cmd_status ;;
+    publish-now) shift; cmd_publish_now "$@" ;;
+    *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

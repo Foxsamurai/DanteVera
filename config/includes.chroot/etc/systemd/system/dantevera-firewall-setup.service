@@ -1,0 +1,12 @@
+[Unit]
+Description=DanteVera: turn on the firewall (first boot)
+ConditionPathExists=!/var/lib/dantevera/firewall-done
+After=network-pre.target
+Before=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/dantevera/firewall-setup
+
+[Install]
+WantedBy=multi-user.target

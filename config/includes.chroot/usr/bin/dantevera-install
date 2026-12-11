@@ -1,0 +1,7 @@
+#!/bin/sh
+# Start the installer from the live session (runs as root inside Hyprland).
+if [ ! -d /run/live ]; then
+    notify-send -i dantevera "DanteVera" "DanteVera is already installed on this computer."
+    exit 0
+fi
+exec sudo -E env QT_QPA_PLATFORM=wayland XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" WAYLAND_DISPLAY="$WAYLAND_DISPLAY" calamares "$@"

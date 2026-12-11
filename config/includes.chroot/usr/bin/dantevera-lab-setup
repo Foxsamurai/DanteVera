@@ -1,0 +1,27 @@
+#!/bin/sh
+# DanteVera Lab Setup: per-user tools that don't come as Debian packages.
+set -e
+
+echo "== DanteVera Lab Setup =="
+
+echo "-> Installing PlatformIO (ESP32/Arduino build tool) for $(id -un)..."
+pipx install platformio || pipx upgrade platformio
+pipx ensurepath >/dev/null
+
+mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/dantevera"
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/dantevera/glove.toml"
+if [ ! -e "$cfg" ]; then
+	cp /etc/dantevera/glove.toml "$cfg"
+	echo "-> Created your glove config: $cfg"
+fi
+
+
+echo
+echo "Done. Open a new terminal so 'pio' is on your PATH."
+echo "Find your glove's name:   dantevera-glove --list"
+echo "See what it sends:        dantevera-glove --watch"
+echo "Edit gesture actions:     $cfg  (or Super+G)"
+echo "The glove bridge starts automatically with the desktop."
+echo
+printf "Press Enter to close."
+read -r _

@@ -1,0 +1,230 @@
+# ---- Live system essentials ----
+live-boot
+live-config
+live-config-systemd
+systemd-sysv
+
+# ---- Desktop: Hyprland (from trixie-backports) ----
+hyprland
+hyprlock
+hypridle
+hyprpolkitagent
+hyprland-guiutils
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+xwayland
+polkitd
+dbus-user-session
+xdg-user-dirs
+
+# ---- Desktop shell pieces ----
+sddm
+xserver-xorg
+waybar
+fuzzel
+mako-notifier
+swaybg
+grim
+slurp
+wl-clipboard
+wf-recorder
+brightnessctl
+playerctl
+libnotify-bin
+network-manager
+network-manager-gnome
+blueman
+pavucontrol
+wdisplays
+qt6-wayland
+qtwayland5
+dconf-cli
+
+# ---- Sound ----
+pipewire-audio
+wireplumber
+pipewire-pulse
+
+# ---- Apps ----
+python3-gi
+gir1.2-gtk-4.0
+gir1.2-webkit-6.0
+alacritty
+foot
+thunar
+thunar-archive-plugin
+file-roller
+mousepad
+imv
+mpv
+evince
+firefox-esr
+
+# ---- Look ----
+fonts-inter
+fonts-ibm-plex
+fonts-jetbrains-mono
+fonts-font-awesome
+fonts-noto
+fonts-noto-color-emoji
+papirus-icon-theme
+gnome-themes-extra
+adwaita-icon-theme
+
+# ---- Boot splash ----
+plymouth
+plymouth-themes
+
+# ---- Installer ----
+calamares
+calamares-settings-debian
+
+# ---- Hardware support (real PCs, Wi-Fi, Bluetooth for the glove) ----
+bluez
+firmware-linux-free
+firmware-misc-nonfree
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-intel-sound
+intel-microcode
+amd64-microcode
+mesa-vulkan-drivers
+libgl1-mesa-dri
+
+# ---- Lab toolkit: electronics, ESP32, 3D printing ----
+git
+curl
+wget
+build-essential
+cmake
+python3
+python3-pip
+python3-venv
+pipx
+python3-serial
+python3-evdev
+esptool
+picocom
+minicom
+openscad
+prusa-slicer
+mosquitto-clients
+htop
+fastfetch
+
+# Vera's engine installer (Ollama) needs these
+zstd
+pciutils
+
+# Windows programs and games
+wine
+wine64
+fonts-wine
+winetricks
+cabextract
+gamemode
+mangohud
+vulkan-tools
+mesa-vulkan-drivers
+libvulkan1
+flatpak
+
+# Modern desktop: desktop icons, quick settings, clipboard/emoji/color tools, night light
+pcmanfm-qt
+qt6ct
+sway-notification-center
+cliphist
+wtype
+hyprpicker
+hyprsunset
+wlsunset
+python3-pil
+kdeconnect
+
+# Snapshots and safe updates
+timeshift
+btrfs-progs
+grub-btrfs
+inotify-tools
+cron
+
+# Drives, phones and files
+udisks2
+gvfs
+gvfs-backends
+gvfs-fuse
+thunar-volman
+7zip
+unrar
+gnome-disk-utility
+baobab
+cifs-utils
+avahi-daemon
+libnss-mdns
+
+# Media
+ffmpeg
+gstreamer1.0-plugins-good
+gstreamer1.0-plugins-bad
+gstreamer1.0-plugins-ugly
+gstreamer1.0-libav
+fonts-noto-core
+fonts-noto-color-emoji
+guvcview
+
+# Printing and scanning
+cups
+cups-browsed
+system-config-printer
+printer-driver-gutenprint
+hplip
+ipp-usb
+sane-utils
+sane-airscan
+simple-scan
+
+# System
+zram-tools
+power-profiles-daemon
+fwupd
+gnome-system-monitor
+
+# Lab and making
+platformio
+pulseview
+sigrok-cli
+inkscape
+adb
+fastboot
+
+# Drivers and kernel
+nvidia-detect
+mokutil
+dkms
+
+# Safety: firewall, automatic security updates, fingerprint login
+ufw
+gufw
+unattended-upgrades
+fprintd
+libpam-fprintd
+
+# Gaming extras
+steam-devices
+gamescope
+ratbagd
+
+# Apps, remote access
+gnome-software
+gnome-software-plugin-flatpak
+wayvnc
+remmina
+remmina-plugin-vnc
+remmina-plugin-rdp
+pipewire-bin
+
+# Dual boot with Windows
+os-prober
+ntfs-3g
+exfatprogs

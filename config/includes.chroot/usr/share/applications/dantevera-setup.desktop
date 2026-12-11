@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DanteVera Setup
+GenericName=Welcome and system setup
+Comment=Drivers, firewall, snapshots, apps, Tailscale and voice typing
+Exec=dantevera-setup
+Icon=dantevera-settings
+Categories=Settings;System;
+Keywords=welcome;drivers;nvidia;firewall;kernel;tailscale;remote;fingerprint;dictation;

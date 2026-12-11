@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vera</title>
+<link rel="stylesheet" href="../shared/dv.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <svg class="lens" id="lens" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" fill="none" stroke="#9AA0A8" stroke-width="1.5"/>
+      <path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke="#9AA0A8" stroke-width="1.5"/>
+      <circle cx="12" cy="12" r="5.5" fill="#111315" stroke="#E0301E" stroke-width="1.5"/>
+      <circle class="core" cx="12" cy="12" r="2.6" fill="#E0301E"/>
+    </svg>
+    <h1>Vera</h1>
+    <span id="status-led" class="led"></span>
+    <span id="status" class="lbl status">Starting</span>
+    <span class="grow"></span>
+    <button id="new-chat" class="small">New chat</button>
+  </header>
+
+  <div class="body">
+    <main class="main">
+      <div id="setup" class="setup" hidden></div>
+      <div id="chat" class="chat scroll" aria-live="polite"></div>
+      <div id="suggest" class="suggest"></div>
+      <form id="composer" class="composer">
+        <div class="row">
+          <button type="button" id="talk" class="talk" aria-pressed="false" title="Talk instead of typing (voice typing runs on this computer)" data-icon="mic">Talk</button>
+          <button type="button" id="look" class="look" aria-pressed="false" title="Attach a screenshot of your screen to this message" data-icon="look">Look</button>
+          <label class="prompt">
+            <span class="caret" aria-hidden="true">›</span>
+            <textarea id="input" rows="1" aria-label="Message Vera" placeholder="Ask Vera, or describe what you need…"></textarea>
+          </label>
+          <button type="submit" id="send" class="primary">Send</button>
+          <button type="button" id="stop" class="amber" hidden>Stop</button>
+        </div>
+        <div class="hints"><span class="lbl">Enter · send</span><span class="lbl">Shift Enter · new line</span><span class="lbl">Talk · speak your message</span><span class="lbl">Look · attach screen</span></div>
+      </form>
+    </main>
+
+    <aside class="side" aria-label="Vera status">
+      <section>
+        <div class="lbl head">Engine</div>
+        <div class="readout"><span class="lbl">Model</span><span id="r-model" class="mono">—</span></div>
+        <div class="readout"><span class="lbl">Runs on</span><span id="r-where" class="mono">—</span></div>
+        <div class="readout"><span class="lbl">Sees screen</span><span id="r-vision" class="mono">—</span></div>
+        <div class="readout"><span class="lbl">Memory</span><span id="r-ram" class="mono">—</span></div>
+        <button id="open-settings" class="small wide">Change model</button>
+      </section>
+      <section>
+        <div class="lbl head">Permission</div>
+        <div class="segment" role="group" aria-label="Permission mode">
+          <button type="button" class="seg" data-mode="careful" aria-pressed="true">Careful</button>
+          <button type="button" class="seg" data-mode="trusted" aria-pressed="false">Trusted</button>
+        </div>
+        <p id="mode-note" class="note"></p>
+      </section>
+      <section>
+        <div class="lbl head">Workspace</div>
+        <button id="workspace" class="link mono">~/Lab/vera</button>
+      </section>
+      <section class="bottom">
+        <div class="lbl head">This chat</div>
+        <div class="readout"><span class="lbl">Commands</span><span id="r-cmds" class="mono">0</span></div>
+        <div class="readout"><span class="lbl">Waiting</span><span id="r-wait" class="mono">0</span></div>
+        <div class="readout"><span class="lbl">Screenshots</span><span id="r-shots" class="mono">0</span></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<aside id="drawer" class="drawer panel screws" hidden aria-label="Model settings">
+  <h2>Model <span class="sub"><button id="close-settings" class="small">Done</button></span></h2>
+  <div class="col">
+    <label class="field">Where Vera runs
+      <select id="provider">
+        <option value="ollama">This computer (Ollama) · private, offline</option>
+        <option value="openai">Another server (OpenAI-compatible)</option>
+        <option value="anthropic">Claude (Anthropic API key) · cloud</option>
+      </select>
+    </label>
+
+    <div id="ollama-box" class="col">
+      <div id="engine" class="card engine"></div>
+      <div class="lbl">Model</div>
+      <div id="choices" class="choices"></div>
+      <label class="field">Any other Ollama model
+        <input id="ollama-model" placeholder="gemma4:12b">
+      </label>
+      <div id="pull" class="card" hidden>
+        <div class="row"><span id="pull-title" class="lbl">Downloading</span><span class="grow"></span><span id="pull-pct" class="mono">0%</span></div>
+        <div class="bar"><i id="pull-bar"></i></div>
+        <span id="pull-status" class="mono small-text muted"></span>
+      </div>
+    </div>
+
+    <div id="remote-box" class="col" hidden>
+      <label class="field">Server address <input id="endpoint" placeholder="http://127.0.0.1:8080/v1"></label>
+      <label class="field">Model <input id="remote-model" placeholder="model name"></label>
+      <label class="field">API key <input id="api-key" type="password" placeholder="saved only on this computer"></label>
+      <span id="key-note" class="small-text muted"></span>
+    </div>
+
+    <div class="row"><span class="grow"></span><button id="save-settings" class="primary">Save</button></div>
+  </div>
+</aside>
+
+<script src="../shared/dv.js"></script>
+<script src="../shared/dvicons.js"></script>
+<script src="md.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

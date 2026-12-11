@@ -1,0 +1,19 @@
+#!/bin/sh
+# DanteVera (live session only): log the live user straight into Hyprland.
+# Runs at live boot, so the installed system never gets this file.
+user="dante"
+for arg in $(cat /proc/cmdline); do
+    case "$arg" in
+        live-config.username=*|username=*) user="${arg#*=}" ;;
+    esac
+done
+mkdir -p /etc/sddm.conf.d
+cat > /etc/sddm.conf.d/zz-dantevera-live.conf <<CONF
+[Autologin]
+User=$user
+Session=hyprland.desktop
+Relogin=false
+CONF
+if [ -f /etc/sddm.conf ] && grep -q '^Session=' /etc/sddm.conf; then
+    sed -i 's/^Session=.*/Session=hyprland.desktop/' /etc/sddm.conf
+fi

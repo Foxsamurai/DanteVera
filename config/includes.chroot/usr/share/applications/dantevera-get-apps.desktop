@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Get apps
+GenericName=App checklist
+Comment=Install Discord, Spotify, VS Code, KiCad, Steam and more with one click
+Exec=dantevera-get-apps
+Icon=dantevera-update
+Categories=System;PackageManager;
+Keywords=install;apps;discord;spotify;steam;vscode;kicad;

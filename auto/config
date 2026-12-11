@@ -1,0 +1,17 @@
+#!/bin/sh
+# DanteVera live-build configuration (Debian 13 "trixie", amd64, KDE Plasma)
+set -e
+
+lb config noauto \
+	--distribution trixie \
+	--architecture amd64 \
+	--archive-areas "main contrib non-free non-free-firmware" \
+	--debian-installer none \
+	--firmware-binary true \
+	--firmware-chroot true \
+	--iso-application "DanteVera" \
+	--iso-publisher "DanteVera" \
+	--iso-volume "DanteVera 1.0" \
+	--image-name "DanteVera-1.0" \
+	--bootappend-live "boot=live components quiet splash live-config.username=dante live-config.hostname=dantevera live-config.user-fullname=Dante live-config.locales=en_US.UTF-8 live-config.user-default-groups=audio,cdrom,dip,floppy,video,plugdev,netdev,bluetooth,dialout,sudo,lpadmin,scanner" \
+	"${@}"

@@ -1,0 +1,1 @@
+Files under /etc in the dantevera package are conffiles: if you edit one, apt asks before replacing it.

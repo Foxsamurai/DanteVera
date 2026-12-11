@@ -1,0 +1,4 @@
+// Refresh package lists daily so DanteVera can tell you about updates, and install
+// security updates automatically (a snapshot is taken first). Turn off in DanteVera Setup.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";

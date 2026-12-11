@@ -1,0 +1,11 @@
+#!/bin/sh
+# Block incoming connections, allow outgoing. Keep KDE Connect (phone link) and
+# local printer/device discovery working. Runs once; change it later in DanteVera Setup.
+command -v ufw >/dev/null || exit 0
+ufw default deny incoming
+ufw default allow outgoing
+ufw allow 1714:1764/tcp comment 'KDE Connect'
+ufw allow 1714:1764/udp comment 'KDE Connect'
+ufw allow 5353/udp comment 'mDNS (printers, devices)'
+ufw --force enable
+mkdir -p /var/lib/dantevera && touch /var/lib/dantevera/firewall-done

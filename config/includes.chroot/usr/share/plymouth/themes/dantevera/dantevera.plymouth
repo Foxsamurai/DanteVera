@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=DanteVera
+Description=DanteVera boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/dantevera
+ScriptFile=/usr/share/plymouth/themes/dantevera/dantevera.script

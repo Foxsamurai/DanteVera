@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Vera
+GenericName=AI assistant
+Comment=Ask Vera to check, fix and build things on your computer
+Exec=dantevera-vera
+Icon=dantevera-vera
+Categories=Utility;Development;
+Keywords=ai;assistant;chat;help;vera;

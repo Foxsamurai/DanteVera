@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Switch the DanteVera accent theme everywhere: window glow, top bar, launcher, notifications, lock screen.
+# Usage: dantevera-theme <signal-red|amber-forge|ice-lab> [--no-reload]
+#        dantevera-theme --list
+set -euo pipefail
+THEMES="${DV_THEMES:-/usr/share/dantevera/themes}"
+TPL="${DV_TEMPLATES:-/usr/share/dantevera/templates}"
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+
+name="${1:---list}"
+if [[ "$name" == "--list" ]]; then
+    ls "$THEMES"
+    exit 0
+fi
+[[ -f "$THEMES/$name" ]] || { echo "No theme '$name'. Choose from: $(ls "$THEMES" | tr '\n' ' ')" >&2; exit 1; }
+
+# shellcheck disable=SC1090
+. "$THEMES/$name"
+
+render() {
+    sed -e "s/@ACCENT@/$ACCENT/g" -e "s/@ACCENT_HI@/$ACCENT_HI/g" \
+        -e "s/@ACCENT_LO@/$ACCENT_LO/g" -e "s/@ACCENT_SOFT@/$ACCENT_SOFT/g" "$TPL/$1" > "$2"
+}
+
+mkdir -p "$CFG/swaync" "$CFG/hypr" "$CFG/waybar" "$CFG/fuzzel" "$CFG/mako" "$CFG/dantevera"
+render hypr-theme.conf "$CFG/hypr/dantevera-theme.conf"
+render waybar-theme.css "$CFG/waybar/theme.css"
+render fuzzel.ini "$CFG/fuzzel/fuzzel.ini"
+render mako "$CFG/mako/config"
+render swaync-theme.css "$CFG/swaync/theme.css"
+echo "$name" > "$CFG/dantevera/theme"
+
+if [[ "${2:-}" != "--no-reload" ]]; then
+    hyprctl reload >/dev/null 2>&1 || true
+    pkill -SIGUSR2 -x waybar 2>/dev/null || true
+    makoctl reload 2>/dev/null || true
+    swaync-client -rs >/dev/null 2>&1 || true
+    notify-send -i dantevera "DanteVera" "Theme: $NAME" 2>/dev/null || true
+fi

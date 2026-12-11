@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Bring your settings up to date after a DanteVera update. Runs at login.
+# Each file in /usr/share/dantevera/migrations runs once per user, in name order.
+# A migration can call: dv_refresh PATH   (PATH relative to your home folder, e.g. .config/waybar/style.css)
+#   - your copy is a DanteVera default you never edited  -> replaced with the new default
+#   - you edited it                                      -> kept; the new default is saved next to it as PATH.dantevera-new
+set -u
+MIG=/usr/share/dantevera/migrations
+SKEL=/usr/share/dantevera/skel
+HIST=/usr/share/dantevera/defaults-history
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/dantevera"
+DONE="$STATE/migrations-done"
+mkdir -p "$STATE"; touch "$DONE"
+KEPT="$STATE/migrate-kept.tmp"; : > "$KEPT"
+
+dv_refresh() {
+    local rel="$1" mine="$HOME/$1" new="$SKEL/$1"
+    [[ -f "$new" ]] || return 0
+    if [[ ! -f "$mine" ]]; then mkdir -p "$(dirname "$mine")"; cp "$new" "$mine"; return 0; fi
+    cmp -s "$mine" "$new" && return 0
+    local h; h=$(sha256sum "$mine" | cut -d' ' -f1)
+    if grep -qx "$h" "$HIST/$rel.sha256" 2>/dev/null; then
+        cp "$new" "$mine"
+    else
+        cp "$new" "$mine.dantevera-new"
+        echo "$rel" >> "$KEPT"
+    fi
+}
+export -f dv_refresh 2>/dev/null || true
+
+shopt -s nullglob
+ran=0
+for m in "$MIG"/*.sh; do
+    id=$(basename "$m" .sh)
+    grep -qx "$id" "$DONE" && continue
+    # shellcheck disable=SC1090
+    if ( set -e; . "$m" ); then echo "$id" >> "$DONE"; ran=$((ran + 1)); fi
+done
+if (( ran )); then
+    hyprctl reload >/dev/null 2>&1 || true
+    pkill -SIGUSR2 waybar 2>/dev/null || true
+    swaync-client -rs >/dev/null 2>&1 || true
+    msg="Your settings were updated for the new DanteVera version."
+    n=$(wc -l < "$KEPT")
+    (( n )) && msg+=" You had changed $n of the files, so yours were kept and the new versions saved next to them as .dantevera-new."
+    notify-send -i dantevera "DanteVera updated" "$msg" 2>/dev/null || true
+fi
+rm -f "$KEPT"

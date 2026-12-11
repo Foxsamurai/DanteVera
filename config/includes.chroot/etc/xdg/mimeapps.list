@@ -1,0 +1,6 @@
+[Default Applications]
+application/x-ms-dos-executable=dantevera-windows-run.desktop
+application/x-msdownload=dantevera-windows-run.desktop
+application/x-msi=dantevera-windows-run.desktop
+application/x-ms-shortcut=dantevera-windows-run.desktop
+application/vnd.microsoft.portable-executable=dantevera-windows-run.desktop

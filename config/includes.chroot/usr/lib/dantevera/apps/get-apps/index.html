@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Get apps</title>
+<link rel="stylesheet" href="../shared/dv.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <img class="logo" src="../shared/lens-mark.svg" alt="">
+    <h1>Get apps</h1>
+    <span class="lbl">Optional · installs from Flathub</span>
+    <span class="grow"></span>
+    <span id="status-led" class="led on"></span><span id="status" class="lbl">Ready</span>
+  </header>
+  <main class="main scroll">
+    <p class="intro">Tick what you want and press Install. A terminal opens so you can watch. Everything here can be removed later, and you can come back any time from the menu (Setup → Get apps).</p>
+    <div id="groups"></div>
+  </main>
+  <footer class="foot">
+    <span id="count" class="lbl">Nothing ticked</span>
+    <span class="grow"></span>
+    <button id="later" type="button">Not now</button>
+    <button id="install" type="button" class="primary" disabled>Install</button>
+  </footer>
+</div>
+<script src="../shared/dv.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Voice typing, on this computer (Whisper; nothing leaves the PC).
+# Super+Ctrl+D: press to start talking, press again to type what you said.
+# Usage: dantevera-dictate             toggle: start, or stop and type the text
+#        dantevera-dictate --start | --stop [--print] | --status | --ready | --setup
+set -u
+RUN="${XDG_RUNTIME_DIR:-/tmp}/dantevera-dictate"
+VENV="${XDG_DATA_HOME:-$HOME/.local/share}/dantevera/whisper"
+PIDF="$RUN.pid"
+WAV="$RUN.wav"
+
+ready() { [[ -x "$VENV/bin/python" ]] && "$VENV/bin/python" -c "import faster_whisper" 2>/dev/null; }
+recording() { [[ -f "$PIDF" ]] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
+note() { notify-send -i dantevera -h string:x-canonical-private-synchronous:dictate "Dictation" "$1" 2>/dev/null; }
+
+setup() {
+    exec dantevera-terminal --title "Set up dictation" -e bash -lc "
+echo 'Setting up voice typing (Whisper, runs on this computer).'
+echo 'This downloads about 200 MB now, and the speech model (75-500 MB) the first time you talk.'
+echo
+python3 -m venv '$VENV' && '$VENV/bin/pip' install --upgrade pip faster-whisper && echo && echo 'Done. Press Super+Ctrl+D and start talking.'
+echo; read -rp 'Press Enter to close' _"
+}
+
+start() {
+    if ! ready; then
+        note "Voice typing isn't set up yet. Opening setup…"
+        setup
+    fi
+    recording && return 0
+    rm -f "$WAV"
+    pw-record --rate 16000 --channels 1 --format s16 "$WAV" >/dev/null 2>&1 &
+    echo $! > "$PIDF"
+    note "Listening… press Super+Ctrl+D again when you're done."
+}
+
+stop() { # stop [--print]
+    recording || { [[ "${1:-}" == --print ]] && echo ""; return 1; }
+    kill -INT "$(cat "$PIDF")" 2>/dev/null
+    rm -f "$PIDF"
+    sleep 0.4
+    note "Writing it down…"
+    local ram text
+    ram=$(awk '/MemTotal/ {print int($2/1048576)}' /proc/meminfo)
+    model=base.en; (( ram >= 12 )) && model=small.en
+    text=$("$VENV/bin/python" /usr/lib/dantevera/transcribe.py "$WAV" "$model" 2>/dev/null)
+    rm -f "$WAV"
+    if [[ "${1:-}" == --print ]]; then printf '%s\n' "$text"; return 0; fi
+    if [[ -z "$text" ]]; then note "I didn't catch anything."; return 1; fi
+    printf '%s' "$text" | wl-copy
+    if command -v wtype >/dev/null; then wtype -- "$text"; note "Typed. (Also copied.)"; else note "Copied. Paste with Ctrl+V."; fi
+}
+
+case "${1:-}" in
+    --start) start ;;
+    --stop) stop "${2:-}" ;;
+    --status) recording && echo recording || echo idle ;;
+    --ready) ready ;;
+    --setup) setup ;;
+    "") if recording; then stop; else start; fi ;;
+    *) sed -n '2,6p' "$0"; exit 1 ;;
+esac

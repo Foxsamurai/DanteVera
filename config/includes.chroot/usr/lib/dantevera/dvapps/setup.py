@@ -1,0 +1,260 @@
+"""DanteVera Setup: the welcome screen and one place for drivers, safety, remote access and
+personal setup. Every change runs in a terminal you can watch (and asks for your password
+when it needs one). DV_FAKE=1 shows a demo machine."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import threading
+from pathlib import Path
+
+HOME = Path.home()
+CFG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
+PERIODIC = Path("/etc/apt/apt.conf.d/20dantevera-periodic")
+
+NVIDIA_HYPR = """
+# Added by DanteVera Setup for the NVIDIA driver
+env = LIBVA_DRIVER_NAME,nvidia
+env = __GLX_VENDOR_LIBRARY_NAME,nvidia
+env = NVD_BACKEND,direct
+cursor {
+    no_hardware_cursors = true
+}
+"""
+
+
+def sh(cmd, timeout=10):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, shell=isinstance(cmd, str))
+        return r.returncode, r.stdout.strip()
+    except Exception:
+        return 1, ""
+
+
+def read(path):
+    try:
+        return Path(path).read_text()
+    except OSError:
+        return ""
+
+
+def gpu_info():
+    code, out = sh(["lspci", "-nn"])
+    gpus = [l.split(": ", 1)[-1] for l in out.splitlines() if re.search(r"VGA|3D controller|Display controller", l)]
+    vendor = "other"
+    text = " ".join(gpus).lower()
+    if "nvidia" in text:
+        vendor = "nvidia"
+    elif "amd" in text or "ati " in text or "radeon" in text:
+        vendor = "amd"
+    elif "intel" in text:
+        vendor = "intel"
+    elif "vmware" in text or "virtualbox" in text or "qxl" in text or "virtio" in text:
+        vendor = "vm"
+    return vendor, gpus
+
+
+def nvidia_recommendation():
+    code, out = sh(["nvidia-detect"], timeout=20)
+    m = re.search(r"recommended to install the\s+(\S+)", out)
+    return m.group(1) if m else "nvidia-driver"
+
+
+class SetupBackend:
+    def __init__(self):
+        self.fake = bool(os.environ.get("DV_FAKE"))
+        self.emit = lambda *a: None
+        self.busy = None
+
+    # ---------------------------------------------------------------- checks
+    def rpc_state(self):
+        return self._fake_state() if self.fake else self._state()
+
+    def _state(self):
+        live = Path("/run/live").exists()
+        vendor, gpus = gpu_info()
+        nvidia_loaded = Path("/sys/module/nvidia").exists()
+        kernel = os.uname().release
+        ts = read("/etc/timeshift/timeshift.json")
+        snapshots = '"btrfs_mode" : "true"' in ts
+        fw = "ENABLED=yes" in read("/etc/ufw/ufw.conf")
+        auto = 'Unattended-Upgrade "1"' in read(PERIODIC)
+        tailscale = shutil.which("tailscale") is not None
+        ts_on = tailscale and sh(["tailscale", "status"], 5)[0] == 0
+        remote = sh(["pgrep", "-u", str(os.getuid()), "-x", "wayvnc"])[0] == 0
+        dictation = (DATA / "dantevera/whisper/bin/python").exists()
+        _c, sb = sh(["mokutil", "--sb-state"])
+        fp_out = sh(["fprintd-list", os.environ.get("USER", "")], 5)[1].lower() if shutil.which("fprintd-list") else ""
+        fp_enrolled = "finger" in fp_out and "no fingers" not in fp_out
+        return {
+            "live": live,
+            "gpu": {"vendor": vendor, "names": gpus, "nvidia_loaded": nvidia_loaded,
+                    "nvidia_package": nvidia_recommendation() if vendor == "nvidia" and not nvidia_loaded else None},
+            "kernel": kernel, "secure_boot": "enabled" in sb.lower(),
+            "snapshots": snapshots, "firewall": fw, "auto_updates": auto,
+            "tailscale": {"installed": tailscale, "on": ts_on}, "remote": remote,
+            "dictation": dictation, "fingerprint": fp_enrolled,
+            "vera": shutil.which("ollama") is not None,
+            "gaming_tweaks": Path("/etc/sysctl.d/80-dantevera-gaming.conf").exists(),
+            "windows": read("/var/lib/dantevera/windows").strip(),
+            "shared": os.path.ismount("/mnt/Shared"),
+            "busy": self.busy,
+        }
+
+    def _fake_state(self):
+        st = getattr(self, "_fs", None)
+        if st is None:
+            st = self._fs = {
+                "live": False,
+                "gpu": {"vendor": "nvidia", "names": ["NVIDIA Corporation GA104 [GeForce RTX 3070]"], "nvidia_loaded": False, "nvidia_package": "nvidia-driver"},
+                "kernel": "6.12.48+deb13-amd64", "secure_boot": True,
+                "snapshots": True, "firewall": True, "auto_updates": True,
+                "tailscale": {"installed": False, "on": False}, "remote": False,
+                "dictation": False, "fingerprint": False, "vera": True, "gaming_tweaks": True, "busy": None,
+                "windows": "/dev/nvme0n1p1@/EFI/Microsoft/Boot/bootmgfw.efi:Windows Boot Manager:Windows:efi", "shared": True,
+            }
+        return dict(st, busy=self.busy)
+
+    # ---------------------------------------------------------------- actions
+    def _terminal(self, key, title, script, after=None):
+        if self.busy:
+            raise RuntimeError("Another setup step is still running")
+        self.busy = key
+
+        def work():
+            try:
+                if self.fake:
+                    import time
+                    time.sleep(1.2)
+                    if after:
+                        after()
+                else:
+                    full = script + "\necho; read -rp 'Press Enter to close' _"
+                    subprocess.run(["dantevera-terminal", "--title", title, "-e", "bash", "-lc", full])
+                    if after:
+                        after()
+            finally:
+                self.busy = None
+                self.emit("changed", {"key": key})
+        threading.Thread(target=work, daemon=True).start()
+        return {"started": True}
+
+    def _launch(self, *cmd):
+        if not self.fake:
+            subprocess.Popen(list(cmd), start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"opened": True}
+
+    def rpc_action(self, key):
+        fs = getattr(self, "_fs", None)
+
+        def fake_set(**kw):
+            if fs is not None:
+                fs.update(kw)
+
+        if key == "install":
+            return self._launch("dantevera-install")
+        if key == "nvidia":
+            pkg = nvidia_recommendation() if not self.fake else "nvidia-driver"
+            script = f"""set -e
+echo "Installing the NVIDIA driver ({pkg}). This builds a kernel module, so it takes a few minutes."
+if mokutil --sb-state 2>/dev/null | grep -qi enabled; then
+  echo
+  echo "Secure Boot is on. You'll be asked to make a one-time password (MOK)."
+  echo "After restarting, a blue screen appears: choose 'Enroll MOK', then type that password."
+fi
+echo
+sudo apt update
+sudo apt install -y linux-headers-amd64 {pkg} firmware-misc-nonfree
+sudo dpkg --add-architecture i386 2>/dev/null || true
+sudo apt install -y nvidia-driver-libs:i386 || echo "(32-bit driver parts skipped)"
+echo 'options nvidia-drm modeset=1 fbdev=1' | sudo tee /etc/modprobe.d/dantevera-nvidia.conf >/dev/null
+echo
+echo "Done. Restart the computer to start using the NVIDIA driver."
+"""
+
+            def after():
+                conf = CFG / "hypr/custom.conf"
+                text = read(conf)
+                if "LIBVA_DRIVER_NAME,nvidia" not in text:
+                    conf.parent.mkdir(parents=True, exist_ok=True)
+                    with open(conf, "a") as f:
+                        f.write(NVIDIA_HYPR)
+                fake_set(gpu=dict(fs["gpu"], nvidia_loaded=True, nvidia_package=None) if fs else None)
+            return self._terminal(key, "NVIDIA driver", script, after)
+        if key == "windows":
+            script = r"""entry=$(grep -m1 -oP "menuentry '\K[^']*Windows[^']*" /boot/grub/grub.cfg)
+if [ -z "$entry" ]; then echo "Windows isn't in the boot menu yet. Updating it…"; sudo update-grub; entry=$(grep -m1 -oP "menuentry '\K[^']*Windows[^']*" /boot/grub/grub.cfg); fi
+[ -n "$entry" ] || { echo "Couldn't find Windows on this computer."; exit 1; }
+echo "Restarting into: $entry (next start only; after that DanteVera is the default again)"
+sudo grub-reboot "$entry" && sleep 2 && systemctl reboot
+"""
+            return self._terminal(key, "Restart into Windows", script)
+        if key == "shared":
+            return self._launch("thunar", "/mnt/Shared")
+        if key == "kernel":
+            script = """echo "Installing the newest kernel from Debian backports (better support for new hardware)."
+echo "Your current kernel stays installed: pick it from the boot menu under 'Advanced options' if needed."
+echo
+sudo apt update && sudo apt install -y -t trixie-backports linux-image-amd64 linux-headers-amd64 && echo && echo "Done. Restart to use it."
+"""
+            return self._terminal(key, "Newer kernel", script)
+        if key == "firewall":
+            on = self.rpc_state()["firewall"]
+            script = "sudo ufw disable && echo 'Firewall off.'" if on else "sudo /usr/lib/dantevera/firewall-setup && echo 'Firewall on.'"
+            return self._terminal(key, "Firewall", script, lambda: fake_set(firewall=not on))
+        if key == "auto_updates":
+            on = self.rpc_state()["auto_updates"]
+            val = "0" if on else "1"
+            script = (f"sudo sed -i 's/Unattended-Upgrade \"[01]\"/Unattended-Upgrade \"{val}\"/' {PERIODIC} && "
+                      f"echo 'Automatic security updates {'off' if on else 'on'}.'")
+            return self._terminal(key, "Automatic updates", script, lambda: fake_set(auto_updates=not on))
+        if key == "tailscale":
+            st = self.rpc_state()["tailscale"]
+            if not st["installed"]:
+                script = """echo "Installing Tailscale from tailscale.com (their official installer)."
+echo "It adds Tailscale's own package source, so it updates with the rest of DanteVera."
+echo
+curl -fsSL https://tailscale.com/install.sh | sh && echo && echo "Now sign in: a link appears below. Open it on any device." && sudo tailscale up
+"""
+                return self._terminal(key, "Tailscale", script, lambda: fake_set(tailscale={"installed": True, "on": True}))
+            script = "sudo tailscale down && echo 'Tailscale off.'" if st["on"] else "sudo tailscale up"
+            return self._terminal(key, "Tailscale", script, lambda: fake_set(tailscale={"installed": True, "on": not st["on"]}))
+        if key == "remote":
+            if self.fake:
+                fake_set(remote=not fs["remote"])
+                self.emit("changed", {"key": key})
+                return {"ok": True}
+            subprocess.run(["dantevera-quick", "remote"])
+            self.emit("changed", {"key": key})
+            return {"ok": True}
+        if key == "fingerprint":
+            script = """echo "Touch your fingerprint reader when asked, several times."
+fprintd-enroll && echo && echo "Done. You can now use your finger for sudo and the login screen."
+"""
+            return self._terminal(key, "Fingerprint", script, lambda: fake_set(fingerprint=True))
+        if key == "dictation":
+            if self.fake:
+                fake_set(dictation=True)
+                self.emit("changed", {"key": key})
+                return {"ok": True}
+            return self._launch("dantevera-dictate", "--setup")
+        simple = {
+            "getapps": ("dantevera-get-apps",), "store": ("gnome-software",), "snapshots": ("timeshift-launcher",),
+            "theme": ("dantevera-menu", "style"), "vera": ("dantevera-vera",), "phone": ("kdeconnect-app",),
+            "keys": ("dantevera-keys",), "remmina": ("remmina",), "glove": ("dantevera-glove-studio",),
+            "printers": ("system-config-printer",), "displays": ("wdisplays",), "power": ("dantevera-menu", "setup"),
+        }
+        if key in simple:
+            return self._launch(*simple[key])
+        raise RuntimeError("Unknown step: " + key)
+
+    def rpc_done(self):
+        d = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "dantevera"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "welcome-shown").touch()
+        return {"ok": True}
+
+    def rpc_raw(self):  # for debugging from the page's console
+        return json.dumps(self.rpc_state())

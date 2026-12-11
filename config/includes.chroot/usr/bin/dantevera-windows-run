@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Run a Windows program with Wine, after asking. Used when you open an .exe or .msi.
+# Usage: dantevera-windows-run FILE
+set -u
+file="${1:-}"
+[[ -f "$file" ]] || { notify-send -i dantevera "Windows program" "File not found: $file"; exit 1; }
+name=$(basename "$file")
+choice=$(printf '%s\n' "Run it" "Cancel" |
+    fuzzel --dmenu --prompt "Run Windows program \"$name\"?  " --lines 2 --width 52 2>/dev/null) || exit 0
+[[ "$choice" == "Run it" ]] || exit 0
+notify-send -i dantevera "Windows program" "Starting $name… (the first run sets Wine up, give it a minute)"
+cd "$(dirname "$file")" || exit 1
+run=(wine)
+command -v gamemoderun >/dev/null && run=(gamemoderun wine)
+case "${file,,}" in
+    *.msi) exec "${run[@]}" msiexec /i "$file" ;;
+    *)     exec "${run[@]}" "$file" ;;
+esac

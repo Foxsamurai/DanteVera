@@ -1,0 +1,11 @@
+[Unit]
+Description=DanteVera: find Windows and mount the Shared partition
+After=local-fs.target
+ConditionKernelCommandLine=!boot=live
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/dantevera/dualboot-setup
+
+[Install]
+WantedBy=multi-user.target

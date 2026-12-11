@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# DanteVera menu (Super+Alt+Space, or click the lens in the top bar).
+# Sections: Ask Vera, Apps, Games, Lab, Capture, Style, Setup, Update, Install (live only), Power.
+# Usage: dantevera-menu [vera|apps|games|lab|capture|style|setup|update|power]
+set -u
+
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+THEMES="${DV_THEMES:-/usr/share/dantevera/themes}"
+
+
+# Show a list in fuzzel and print the chosen line.
+pick() {
+    local prompt="$1"; shift
+    printf '%s\n' "$@" | fuzzel --dmenu --prompt "$prompt  " --lines "$#" --width 34 2>/dev/null
+}
+
+term() { dantevera-terminal --title "$1" -e bash -lc "$2; echo; read -rp 'Press Enter to close'"; }
+
+apps()    { fuzzel; }
+
+lab() {
+    local file="$CFG/dantevera/actions.conf" labels=() line choice cmd
+    if [[ ! -f "$file" ]]; then
+        notify-send -i dantevera "Lab" "No actions yet. Add them to $file"
+        return
+    fi
+    while IFS= read -r line; do
+        [[ -z "$line" || "$line" == \#* || "$line" != *"|"* ]] && continue
+        labels+=("$(echo "${line%%|*}" | xargs)")
+    done < "$file"
+    labels+=("Edit lab actions…")
+    choice=$(pick "Lab" "${labels[@]}") || return
+    if [[ "$choice" == "Edit lab actions…" ]]; then mousepad "$file" & return; fi
+    cmd=$(grep -m1 -F "$choice" "$file" | cut -d'|' -f2-)
+    [[ -n "$cmd" ]] && bash -c "$cmd" &
+}
+
+# Flatpak apps from Flathub: run if installed, otherwise offer to install in a terminal.
+flatapp() {
+    local id="$1" name="$2"
+    if flatpak info "$id" >/dev/null 2>&1; then
+        flatpak run "$id" &
+    else
+        term "Install $name" "echo 'Installing $name from Flathub…'; flatpak install -y --user flathub $id && echo && echo '$name is installed. Open it again from the Games menu.'" &
+    fi
+}
+
+games() {
+    local c q steam="Steam" exe files=() gm=""
+    command -v gamemoderun >/dev/null && gm=gamemoderun
+    command -v steam >/dev/null || steam="Install Steam"
+    c=$(pick "Games" "$steam" "Bottles (Windows apps and games)" "Heroic (Epic, GOG, Amazon)" "Lutris (all launchers)" \
+        "Will it run? (check a game)" "Run a Windows program…" "Wine settings" "Winetricks (extra Windows parts)" "Game performance overlay: how to") || return
+    case "$c" in
+        "Steam") $gm steam &>/dev/null & ;;
+        "Install Steam") term "Install Steam" "echo 'Steam will show its license. Read it and choose whether to agree.'; echo; sudo apt update && sudo apt install steam-installer && echo && echo 'Done. Open Steam from the Games menu.'" & ;;
+        "Bottles"*) flatapp com.usebottles.bottles Bottles ;;
+        "Heroic"*) flatapp com.heroicgameslauncher.hgl Heroic ;;
+        "Lutris"*) flatapp net.lutris.Lutris Lutris ;;
+        "Run a Windows program"*)
+            exe=$(find "$HOME/Downloads" "$HOME/Desktop" "$HOME/Games" -maxdepth 3 -type f \( -iname '*.exe' -o -iname '*.msi' \) 2>/dev/null | sort)
+            if [[ -z "$exe" ]]; then
+                notify-send -i dantevera "Windows programs" "Put the .exe in ~/Downloads (or double-click it in Files)."
+                return
+            fi
+            mapfile -t files <<< "$exe"
+            c=$(pick "Run" "${files[@]}") || return
+            dantevera-windows-run "$c" & ;;
+        "Will it run?"*)
+            c=$(fuzzel --dmenu --prompt "Game name:  " --lines 0 --width 40 </dev/null 2>/dev/null) || return
+            [[ -n "$c" ]] || return
+            q=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$c")
+            firefox-esr "https://www.protondb.com/search?q=$q" "https://www.gamingonlinux.com/anticheat/" &>/dev/null &
+            notify-send -i dantevera "Will it run?" "ProtonDB shows player reports; the second tab shows if its anti-cheat allows Linux." ;;
+        "Wine settings") winecfg &>/dev/null & ;;
+        "Winetricks"*) winetricks --gui &>/dev/null & ;;
+        "Game performance"*) notify-send -i dantevera "Performance overlay" "In Steam: right-click a game → Properties → Launch options: mangohud gamemoderun %command%" ;;
+    esac
+}
+
+capture() {
+    local c
+    c=$(pick "Capture" "Screenshot an area" "Screenshot the whole screen" "Record the screen (start or stop)") || return
+    case "$c" in
+        "Screenshot an area") dantevera-capture region ;;
+        "Screenshot the whole screen") dantevera-capture screen ;;
+        "Record"*) dantevera-capture record ;;
+    esac
+}
+
+style() {
+    local opts=() f n c
+    for f in "$THEMES"/*; do
+        # shellcheck disable=SC1090,SC2153
+        n=$(. "$f"; echo "$NAME")
+        opts+=("Theme: $n")
+    done
+    opts+=("Change wallpaper…" "Edit Hyprland settings…")
+    c=$(pick "Style" "${opts[@]}") || return
+    case "$c" in
+        "Theme: "*)
+            for f in "$THEMES"/*; do
+                # shellcheck disable=SC1090
+        n=$(. "$f"; echo "$NAME")
+                [[ "Theme: $n" == "$c" ]] && dantevera-theme "$(basename "$f")"
+            done ;;
+        "Change wallpaper…") wallpaper ;;
+        "Edit Hyprland settings…") mousepad "$CFG/hypr/custom.conf" & ;;
+    esac
+}
+
+wallpaper() {
+    local files=() c
+    mapfile -t files < <(find /usr/share/wallpapers "$HOME/Pictures/Wallpapers" -maxdepth 4 -type f \
+        \( -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' -o -name '*.webp' \) 2>/dev/null | sort)
+    if (( ${#files[@]} == 0 )); then
+        notify-send -i dantevera "Wallpaper" "Put pictures in ~/Pictures/Wallpapers"
+        return
+    fi
+    c=$(pick "Wallpaper" "${files[@]}") || return
+    dantevera-wallpaper "$c"
+}
+
+setup() {
+    local c
+    c=$(pick "Setup" "Wi-Fi and network" "Bluetooth" "Sound" "Displays" "DanteVera Setup" "Vera (AI assistant)" "Get apps" "Power mode" "Phone (KDE Connect)" "Desktop icons" "Glove Studio" "Flash Station" "Keyboard shortcuts" "Lab Setup (PlatformIO)") || return
+    case "$c" in
+        "Wi-Fi and network") nm-connection-editor & ;;
+        "Bluetooth") blueman-manager & ;;
+        "Sound") pavucontrol & ;;
+        "Displays") wdisplays & ;;
+        "Vera"*) dantevera-vera & ;;
+        "DanteVera Setup") dantevera-setup & ;;
+        "Get apps") dantevera-get-apps & ;;
+        "Power mode")
+            c=$(pick "Power mode" "Performance" "Balanced" "Battery saver") || return
+            case "$c" in
+                Performance) powerprofilesctl set performance ;;
+                Balanced) powerprofilesctl set balanced ;;
+                "Battery saver") powerprofilesctl set power-saver ;;
+            esac && notify-send -i dantevera "Power mode" "$c" ;;
+        "Phone"*) kdeconnect-app &>/dev/null & ;;
+        "Desktop icons") pcmanfm-qt --profile=dantevera --desktop-pref=general &>/dev/null & ;;
+        "Glove Studio") dantevera-glove-studio & ;;
+        "Flash Station") dantevera-flash-station & ;;
+        "Keyboard shortcuts") dantevera-keys ;;
+        "Lab Setup"*) dantevera-terminal --title "DanteVera Lab Setup" -e dantevera-lab-setup & ;;
+    esac
+}
+
+update() {
+    local c
+    c=$(pick "Update" "Update everything" "Snapshots (undo changes)" "Flash firmware (Flash Station)") || return
+    case "$c" in
+        "Update everything") dantevera-updates & ;;
+        "Snapshots"*) timeshift-launcher &>/dev/null & ;;
+        "Flash firmware"*) dantevera-flash-station & ;;
+    esac
+}
+
+power() {
+    local c
+    c=$(pick "Power" "Lock" "Sleep" "Log out" "Restart" "Shut down") || return
+    case "$c" in
+        "Lock") loginctl lock-session ;;
+        "Sleep") systemctl suspend ;;
+        "Log out") hyprctl dispatch exit ;;
+        "Restart") systemctl reboot ;;
+        "Shut down") systemctl poweroff ;;
+    esac
+}
+
+main() {
+    local items=("Ask Vera" "Apps" "Games" "Lab" "Capture" "Style" "Setup" "Update")
+    [[ -d /run/live ]] && items+=("Install DanteVera")
+    items+=("Power")
+    local c
+    c=$(pick "DanteVera" "${items[@]}") || return
+    case "$c" in
+        *"Ask Vera") dantevera-vera & ;; *Apps) apps ;; *Games) games ;; *Lab) lab ;; *Capture) capture ;; *Style) style ;;
+        *Setup) setup ;; *Update) update ;; *Install*) dantevera-install & ;; *Power) power ;;
+    esac
+}
+
+case "${1:-}" in
+    vera) dantevera-vera & ;;
+    apps|games|lab|capture|style|setup|update|power) "$1" ;;
+    *) main ;;
+esac

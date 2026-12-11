@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Quick settings and notifications (Super+N, or the bell in the top bar).
+# Usage: dantevera-quick start | panel | dnd | waybar | run CMD...
+#        dantevera-quick nightlight | nightlight-restore
+#        dantevera-quick {wifi,bt,mic,nightlight,awake,airplane}-{state,set}
+# The *-set commands read SWAYNC_TOGGLE_STATE (true/false) from the quick settings panel,
+# or toggle when it is not set.
+set -u
+USER="${USER:-$(id -un)}"
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}/dantevera"
+NIGHT_TEMP=4000
+
+have() { command -v "$1" >/dev/null 2>&1; }
+want() { # want CURRENT_STATE → prints true/false for the new state
+    if [[ -n "${SWAYNC_TOGGLE_STATE:-}" ]]; then echo "$SWAYNC_TOGGLE_STATE"
+    elif [[ "$1" == true ]]; then echo false; else echo true; fi
+}
+
+wifi_state() { [[ "$(nmcli radio wifi 2>/dev/null)" == enabled ]] && echo true || echo false; }
+bt_state() { bluetoothctl show 2>/dev/null | grep -q "Powered: yes" && echo true || echo false; }
+mic_state() { wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q MUTED && echo false || echo true; }
+night_state() {
+    if pgrep -u "$USER" -x hyprsunset >/dev/null || pgrep -u "$USER" -x wlsunset >/dev/null; then echo true; else echo false; fi
+}
+awake_state() { pgrep -u "$USER" -x hypridle >/dev/null && echo false || echo true; }
+airplane_state() { [[ "$(nmcli radio all 2>/dev/null | awk 'NR==2{print $2}')" == disabled ]] && echo true || echo false; }
+
+night_on() {
+    pkill -u "$USER" -x hyprsunset; pkill -u "$USER" -x wlsunset
+    if have hyprsunset; then
+        setsid hyprsunset -t "$NIGHT_TEMP" >/dev/null 2>&1 &
+    elif have wlsunset; then
+        # Night from 00:00 to 23:59, i.e. warm all the time while switched on.
+        setsid wlsunset -t "$NIGHT_TEMP" -T $((NIGHT_TEMP + 1)) -S 23:59 -s 00:00 >/dev/null 2>&1 &
+    else
+        notify-send -i dantevera "Night light" "No night light program is installed."; return 1
+    fi
+    mkdir -p "$CFG"; touch "$CFG/nightlight"
+}
+night_off() { pkill -u "$USER" -x hyprsunset; pkill -u "$USER" -x wlsunset; rm -f "$CFG/nightlight"; }
+
+case "${1:-}" in
+    start)
+        if have swaync; then exec swaync; else exec mako; fi ;;
+    panel)
+        if have swaync-client; then swaync-client -t -sw >/dev/null
+        else makoctl restore 2>/dev/null; dantevera-menu setup; fi ;;
+    dnd)
+        if have swaync-client; then swaync-client -d -sw >/dev/null
+        else makoctl mode -t do-not-disturb >/dev/null 2>&1; fi ;;
+    waybar)
+        if have swaync-client; then exec swaync-client -swb; fi
+        echo '{"text":"","alt":"none","tooltip":"Notifications","class":"none"}' ;;
+    run)
+        shift
+        swaync-client -cp >/dev/null 2>&1
+        setsid "$@" >/dev/null 2>&1 & ;;
+
+    wifi-state) wifi_state ;;
+    wifi-set)
+        if [[ "$(want "$(wifi_state)")" == true ]]; then nmcli radio wifi on; else nmcli radio wifi off; fi ;;
+    bt-state) bt_state ;;
+    bt-set)
+        if [[ "$(want "$(bt_state)")" == true ]]; then rfkill unblock bluetooth 2>/dev/null; bluetoothctl power on >/dev/null
+        else bluetoothctl power off >/dev/null; fi ;;
+    mic-state) mic_state ;;
+    mic-set)
+        if [[ "$(want "$(mic_state)")" == true ]]; then wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0; else wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1; fi ;;
+    nightlight-state) night_state ;;
+    nightlight-set|nightlight)
+        if [[ "$(want "$(night_state)")" == true ]]; then night_on; else night_off; fi ;;
+    nightlight-restore) if [[ -f "$CFG/nightlight" ]]; then night_on; fi ;;
+    awake-state) awake_state ;;
+    awake-set)
+        if [[ "$(want "$(awake_state)")" == true ]]; then
+            pkill -u "$USER" -x hypridle; notify-send -i dantevera "Stay awake" "The screen won't dim or lock until you turn this off."
+        else setsid hypridle >/dev/null 2>&1 & fi ;;
+    tailscale-waybar)
+        lbl="<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>VPN</span>"
+        if ! command -v tailscale >/dev/null; then echo '{"text":"","class":"none"}'; exit 0; fi
+        st=$(tailscale status --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("BackendState",""))' 2>/dev/null)
+        if [[ "$st" == Running ]]; then
+            ip=$(tailscale ip -4 2>/dev/null | head -1)
+            printf '{"text":"%s <span foreground=\x27#7CC38E\x27>●</span>","class":"on","tooltip":"Tailscale on · %s"}\n' "$lbl" "$ip"
+        else
+            printf '{"text":"%s <span foreground=\x27#3A3F46\x27>●</span>","class":"off","tooltip":"Tailscale off. Click to turn on."}\n' "$lbl"
+        fi
+        exit 0 ;;
+    tailscale-toggle)
+        if tailscale status >/dev/null 2>&1; then dantevera-terminal --title Tailscale -e bash -lc "sudo tailscale down; sleep 1"
+        else dantevera-terminal --title Tailscale -e bash -lc "sudo tailscale up; echo; read -rp 'Press Enter to close' _"; fi
+        pkill -RTMIN+10 waybar ;;
+    remote-state) pgrep -u "$USER" -x wayvnc >/dev/null && echo true || echo false ;;
+    remote-set|remote)
+        if pgrep -u "$USER" -x wayvnc >/dev/null; then
+            pkill -u "$USER" -x wayvnc; notify-send -i dantevera "Remote desktop" "Off."
+        else
+            ip=$(tailscale ip -4 2>/dev/null | head -1)
+            if [[ -z "$ip" ]]; then
+                notify-send -i dantevera "Remote desktop" "Turn on Tailscale first. Remote desktop only listens on your private Tailscale network."
+                exit 1
+            fi
+            setsid wayvnc "$ip" 5900 >/dev/null 2>&1 &
+            notify-send -i dantevera "Remote desktop" "On. Connect from your Tailscale devices to $ip:5900 (VNC)."
+        fi ;;
+    airplane-state) airplane_state ;;
+    airplane-set)
+        if [[ "$(want "$(airplane_state)")" == true ]]; then nmcli radio all off; bluetoothctl power off >/dev/null 2>&1
+        else nmcli radio all on; fi ;;
+    *) sed -n '2,7p' "$0"; exit 1 ;;
+esac
+exit 0

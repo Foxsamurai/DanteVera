@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Flash Station
+Comment=Flash ESP32 firmware and watch the serial output
+Exec=dantevera-flash-station
+Icon=dantevera-flash
+Categories=Development;Electronics;

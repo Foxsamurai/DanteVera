@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""Get apps: tick the big optional apps you want (Discord, Spotify, VS Code, KiCad, Steam…).
+--first-run opens it once after installing DanteVera, then never again on its own.
+Add --serve to open it in a browser instead of its own window."""
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
+from dvapps.getapps import state_dir  # noqa: E402
+
+if "--first-run" in sys.argv:
+    sys.argv.remove("--first-run")
+    if Path("/run/live").exists() or (state_dir() / "get-apps-shown").exists():
+        sys.exit(0)
+    (state_dir() / "get-apps-shown").touch()
+
+from dvapps.webapp import run  # noqa: E402
+from dvapps.getapps import GetAppsBackend  # noqa: E402
+
+run("get-apps", GetAppsBackend, "Get apps", size=(1000, 760))

@@ -1,0 +1,222 @@
+"""Vera's model providers. Each takes the same conversation and returns the same shape,
+so the model is interchangeable:
+
+  ollama     - local models through Ollama (default; private, offline)
+  openai     - any OpenAI-compatible server (llama.cpp server, LM Studio, vLLM, OpenAI…)
+  anthropic  - Claude through an API key (cloud)
+
+Conversation messages (provider-neutral):
+  {"role": "user", "content": str, "images": [base64 png, ...]}
+  {"role": "assistant", "content": str, "tool_calls": [{"id", "name", "args": dict}]}
+  {"role": "tool", "tool_call_id": str, "name": str, "content": str}
+
+complete() returns {"content": str, "tool_calls": [{"id", "name", "args"}]}.
+"""
+import json
+import urllib.error
+import urllib.request
+import uuid
+
+TIMEOUT = 600  # small local models on a CPU can be slow
+
+
+class ModelError(RuntimeError):
+    pass
+
+
+def _post(url, payload, headers=None):
+    data = json.dumps(payload).encode()
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", **(headers or {})})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        body = e.read().decode(errors="replace")[:400]
+        raise ModelError(f"{e.code} from the model server: {body}")
+    except urllib.error.URLError as e:
+        raise ModelError(f"Couldn't reach the model server at {url}: {e.reason}")
+
+
+def _get(url, timeout=5):
+    with urllib.request.urlopen(url, timeout=timeout) as r:
+        return json.loads(r.read())
+
+
+def _new_id():
+    return "call_" + uuid.uuid4().hex[:12]
+
+
+# ----------------------------------------------------------------------------- Ollama
+class Ollama:
+    name = "ollama"
+
+    def __init__(self, model, endpoint="http://127.0.0.1:11434", **_):
+        self.model = model
+        self.base = (endpoint or "http://127.0.0.1:11434").rstrip("/")
+
+    def complete(self, system, messages, tools):
+        msgs = [{"role": "system", "content": system}]
+        for m in messages:
+            if m["role"] == "user":
+                x = {"role": "user", "content": m.get("content", "")}
+                if m.get("images"):
+                    x["images"] = m["images"]
+                msgs.append(x)
+            elif m["role"] == "assistant":
+                x = {"role": "assistant", "content": m.get("content", "")}
+                if m.get("tool_calls"):
+                    x["tool_calls"] = [{"function": {"name": c["name"], "arguments": c["args"]}} for c in m["tool_calls"]]
+                msgs.append(x)
+            elif m["role"] == "tool":
+                msgs.append({"role": "tool", "content": m["content"], "tool_name": m.get("name", "")})
+        payload = {"model": self.model, "messages": msgs, "stream": False, "options": {"num_ctx": 16384}}
+        if tools:
+            payload["tools"] = [{"type": "function", "function": t} for t in tools]
+        r = _post(self.base + "/api/chat", payload)
+        msg = r.get("message", {})
+        calls = []
+        for c in msg.get("tool_calls") or []:
+            fn = c.get("function", {})
+            args = fn.get("arguments") or {}
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except ValueError:
+                    args = {}
+            calls.append({"id": _new_id(), "name": fn.get("name", ""), "args": args})
+        return {"content": msg.get("content", "") or "", "tool_calls": calls}
+
+    # ---- engine helpers (used by Vera's setup panel)
+    def status(self):
+        try:
+            tags = _get(self.base + "/api/tags")
+            return {"running": True, "models": sorted(m["name"] for m in tags.get("models", []))}
+        except Exception:
+            return {"running": False, "models": []}
+
+    def can_see(self):
+        try:
+            info = json.loads(urllib.request.urlopen(urllib.request.Request(
+                self.base + "/api/show", data=json.dumps({"model": self.model}).encode(),
+                headers={"Content-Type": "application/json"}), timeout=10).read())
+            caps = info.get("capabilities")
+            if caps is not None:
+                return "vision" in caps
+        except Exception:
+            pass
+        return any(k in self.model.lower() for k in ("gemma3", "gemma4", "vl", "llava", "vision", "moondream", "minicpm-v"))
+
+    def pull(self, model, on_progress):
+        req = urllib.request.Request(self.base + "/api/pull", data=json.dumps({"model": model, "stream": True}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=None) as r:
+            for line in r:
+                if not line.strip():
+                    continue
+                ev = json.loads(line)
+                if ev.get("error"):
+                    raise ModelError(ev["error"])
+                on_progress(ev)
+
+
+# ----------------------------------------------------------------------------- OpenAI-compatible
+class OpenAICompat:
+    name = "openai"
+
+    def __init__(self, model, endpoint="http://127.0.0.1:8080/v1", api_key="", **_):
+        self.model = model
+        self.base = (endpoint or "http://127.0.0.1:8080/v1").rstrip("/")
+        self.key = api_key
+
+    def complete(self, system, messages, tools):
+        msgs = [{"role": "system", "content": system}]
+        for m in messages:
+            if m["role"] == "user":
+                if m.get("images"):
+                    parts = [{"type": "text", "text": m.get("content", "")}]
+                    parts += [{"type": "image_url", "image_url": {"url": "data:image/png;base64," + b}} for b in m["images"]]
+                    msgs.append({"role": "user", "content": parts})
+                else:
+                    msgs.append({"role": "user", "content": m.get("content", "")})
+            elif m["role"] == "assistant":
+                x = {"role": "assistant", "content": m.get("content", "") or None}
+                if m.get("tool_calls"):
+                    x["tool_calls"] = [{"id": c["id"], "type": "function",
+                                        "function": {"name": c["name"], "arguments": json.dumps(c["args"])}} for c in m["tool_calls"]]
+                msgs.append(x)
+            elif m["role"] == "tool":
+                msgs.append({"role": "tool", "tool_call_id": m["tool_call_id"], "content": m["content"]})
+        payload = {"model": self.model, "messages": msgs}
+        if tools:
+            payload["tools"] = [{"type": "function", "function": t} for t in tools]
+        headers = {"Authorization": "Bearer " + self.key} if self.key else {}
+        r = _post(self.base + "/chat/completions", payload, headers)
+        msg = (r.get("choices") or [{}])[0].get("message", {})
+        calls = []
+        for c in msg.get("tool_calls") or []:
+            fn = c.get("function", {})
+            try:
+                args = json.loads(fn.get("arguments") or "{}")
+            except ValueError:
+                args = {}
+            calls.append({"id": c.get("id") or _new_id(), "name": fn.get("name", ""), "args": args})
+        return {"content": msg.get("content") or "", "tool_calls": calls}
+
+    def can_see(self):
+        return True
+
+
+# ----------------------------------------------------------------------------- Anthropic
+class Anthropic:
+    name = "anthropic"
+
+    def __init__(self, model, api_key="", endpoint="https://api.anthropic.com", **_):
+        self.model = model or "claude-sonnet-5-5"
+        self.key = api_key
+        self.base = (endpoint or "https://api.anthropic.com").rstrip("/")
+
+    def complete(self, system, messages, tools):
+        if not self.key:
+            raise ModelError("Add your Anthropic API key in Vera's settings first.")
+        out = []
+
+        def add(role, blocks):
+            if out and out[-1]["role"] == role:
+                out[-1]["content"].extend(blocks)
+            else:
+                out.append({"role": role, "content": list(blocks)})
+
+        for m in messages:
+            if m["role"] == "user":
+                blocks = [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": b}} for b in m.get("images", [])]
+                if m.get("content"):
+                    blocks.append({"type": "text", "text": m["content"]})
+                add("user", blocks or [{"type": "text", "text": "(empty)"}])
+            elif m["role"] == "assistant":
+                blocks = [{"type": "text", "text": m["content"]}] if m.get("content") else []
+                blocks += [{"type": "tool_use", "id": c["id"], "name": c["name"], "input": c["args"]} for c in m.get("tool_calls", [])]
+                add("assistant", blocks or [{"type": "text", "text": "…"}])
+            elif m["role"] == "tool":
+                add("user", [{"type": "tool_result", "tool_use_id": m["tool_call_id"], "content": m["content"]}])
+        payload = {"model": self.model, "max_tokens": 4096, "system": system, "messages": out}
+        if tools:
+            payload["tools"] = [{"name": t["name"], "description": t["description"], "input_schema": t["parameters"]} for t in tools]
+        r = _post(self.base + "/v1/messages", payload, {"x-api-key": self.key, "anthropic-version": "2023-06-01"})
+        text, calls = [], []
+        for b in r.get("content", []):
+            if b.get("type") == "text":
+                text.append(b.get("text", ""))
+            elif b.get("type") == "tool_use":
+                calls.append({"id": b["id"], "name": b["name"], "args": b.get("input") or {}})
+        return {"content": "\n".join(text), "tool_calls": calls}
+
+    def can_see(self):
+        return True
+
+
+PROVIDERS = {"ollama": Ollama, "openai": OpenAICompat, "anthropic": Anthropic}
+
+
+def make(settings):
+    cls = PROVIDERS.get(settings.get("provider"), Ollama)
+    return cls(model=settings.get("model", ""), endpoint=settings.get("endpoint", ""), api_key=settings.get("api_key", ""))

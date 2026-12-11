@@ -1,0 +1,27 @@
+#!/bin/sh
+# Windows programs and games: 32-bit support for Wine and Steam, Flathub for Bottles/Heroic/Lutris.
+set -e
+export DEBIAN_FRONTEND=noninteractive
+
+dpkg --add-architecture i386
+apt-get update
+
+# 32-bit pieces. Installed one by one so a single missing package can't stop the build.
+for p in wine32:i386 libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386 libvulkan1:i386 \
+         libgamemode0:i386 libgamemodeauto0:i386 mangohud:i386 libpulse0:i386; do
+    apt-get install -y --no-install-recommends "$p" || echo "DanteVera: skipped $p"
+done
+apt-get clean
+
+# Flathub, for Bottles, Heroic and Lutris (installed from the Games menu when you want them).
+if command -v flatpak >/dev/null; then
+    flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
+fi
+
+# Don't let Windows programs start straight from a double-click: DanteVera asks first.
+for f in /usr/share/applications/wine.desktop /usr/share/applications/wine*.desktop; do
+    [ -f "$f" ] || continue
+    sed -i '/^MimeType=/d' "$f"
+    grep -q '^NoDisplay=' "$f" || echo 'NoDisplay=true' >> "$f"
+done
+update-desktop-database /usr/share/applications 2>/dev/null || true
