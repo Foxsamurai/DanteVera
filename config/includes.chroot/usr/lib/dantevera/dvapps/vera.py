@@ -211,11 +211,16 @@ class VeraBackend:
         elif self.settings["provider"] == "ollama":
             engine = {"installed": bool(shutil.which("ollama")), **vera_models.Ollama(self.settings["model"], self.settings.get("endpoint")).status()}
         vision = None
-        try:
-            if self.fake or self.settings["provider"] != "ollama" or engine.get("running"):
-                vision = bool(self._model().can_see())
-        except Exception:
-            vision = None
+        key = (self.settings["provider"], self.settings["model"])
+        cache = self.__dict__.setdefault("_vision_cache", {})
+        if key in cache:
+            vision = cache[key]
+        else:
+            try:
+                if self.fake or self.settings["provider"] != "ollama" or engine.get("running"):
+                    vision = cache[key] = bool(self._model().can_see())
+            except Exception:
+                vision = None
         public = {k: v for k, v in self.settings.items() if k != "api_key"}
         public["has_key"] = bool(self.settings.get("api_key"))
         return {"settings": public, "engine": engine, "ram_gb": ram, "recommended": rec, "recommended_note": rec_note,

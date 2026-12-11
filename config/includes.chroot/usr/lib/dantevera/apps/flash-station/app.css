@@ -43,3 +43,7 @@
 .serial .sub select { min-height: 30px; font-size: 12px; padding: 0 8px; }
 .serial .log { flex: 1; min-height: 0; }
 #mon.live { color: #0B0C0D; border-color: #A8E0B5; background: linear-gradient(180deg, #A8E0B5, var(--ok) 55%, #4E9A62); }
+
+/* Motion */
+.fw { transition: border-color 120ms ease-out, background 120ms ease-out; }
+.steps li span { transition: background 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out; }

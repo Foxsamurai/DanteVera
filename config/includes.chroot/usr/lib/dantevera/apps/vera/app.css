@@ -122,3 +122,13 @@
 .small-text { font-size: 12px; line-height: 1.5; margin: 0; }
 .bar { height: 6px; background: #0B0C0D; border: 1px solid var(--line); margin: 8px 0 6px; }
 .bar i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .2s; }
+
+/* Motion: new log lines rise in; approvals drop in; the drawer slides from the edge */
+.row-msg, .run, .working, .hello { animation: dv-rise 200ms var(--settle) both; }
+.approval { animation: dv-rise 240ms var(--settle) both; }
+.approval .bar-head { animation: dv-led-on 320ms ease-out; }
+.drawer:not([hidden]) { animation: dv-slide-in 220ms var(--settle) both; }
+.run .head .led { transition: background 120ms; }
+.segment .seg { transition: color 120ms ease-out, background 120ms ease-out, transform 160ms var(--settle); }
+.suggest button { animation: dv-rise 220ms var(--settle) both; }
+.suggest button:nth-child(2) { animation-delay: 40ms; } .suggest button:nth-child(3) { animation-delay: 80ms; } .suggest button:nth-child(4) { animation-delay: 120ms; }

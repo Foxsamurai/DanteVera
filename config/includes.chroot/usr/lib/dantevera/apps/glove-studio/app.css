@@ -42,3 +42,7 @@
 .action .which { font-family: var(--cond); font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .14em; }
 .action select, .action input { width: 100%; min-height: 34px; }
 .tools { display: flex; gap: 6px; }
+
+/* Motion */
+body:not(.settled) .gesture { animation: dv-rise 200ms var(--settle) both; }
+.glove img { transition: opacity 90ms ease-out; }

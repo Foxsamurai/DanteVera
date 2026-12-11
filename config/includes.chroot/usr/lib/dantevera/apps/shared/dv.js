@@ -94,3 +94,6 @@ const DV = (() => {
 
   return { call, on, el, toast, ring, native: !!native };
 })();
+
+// Entrance animations play once; after that the page is 'settled' (see dv.css).
+window.addEventListener('load', () => setTimeout(() => document.body.classList.add('settled'), 700));

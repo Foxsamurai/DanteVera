@@ -89,3 +89,14 @@ scale slider {
 }
 .close-button:hover { background: @accent; color: #FFFFFF; }
 .control-center-list-placeholder { color: #5B6270; font-family: "IBM Plex Mono", monospace; }
+
+/* Tactile feedback */
+.widget-buttons-grid > flowbox > flowboxchild > button,
+.notification-action, .close-button, .widget-title > button {
+  transition: background-color 120ms ease-out, color 120ms ease-out, box-shadow 90ms ease-out, border-color 120ms ease-out;
+}
+.widget-buttons-grid > flowbox > flowboxchild > button:active,
+.notification-action:active, .close-button:active, .widget-title > button:active {
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.65);
+  background: #0B0C0D;
+}

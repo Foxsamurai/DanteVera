@@ -22,6 +22,11 @@
   --sans: "IBM Plex Sans", "Inter", system-ui, sans-serif;
   --cond: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
   --mono: "IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace;
+  /* Motion: arrive fast and settle (tiny overshoot), leave faster. Only transform and opacity move,
+     so it stays smooth even without a graphics card. */
+  --settle: cubic-bezier(.25, 1.12, .45, 1);
+  --snap: cubic-bezier(.2, 1, .3, 1);
+  --drop: cubic-bezier(.55, 0, 1, .45);
 }
 
 * { box-sizing: border-box; }
@@ -98,10 +103,10 @@ button, .btn {
   background: linear-gradient(180deg, #3A3F46 0%, var(--g3) 45%, #24272B 100%);
   border: 1px solid #454B53; border-bottom-color: #15171A;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 2px 0 #0B0C0D;
-  transition: transform .06s ease, filter .12s ease;
+  transition: transform 160ms var(--settle), box-shadow 160ms var(--settle), filter 120ms ease-out;
 }
 button:hover { filter: brightness(1.12); }
-button:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 0 #0B0C0D; }
+button:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 0 #0B0C0D; transition-duration: 50ms; }
 button:disabled { opacity: .45; cursor: default; filter: none; transform: none; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 button.primary {
@@ -155,7 +160,7 @@ label.field input, label.field select { text-transform: none; letter-spacing: 0;
 
 /* Toggle: two-position slide switch */
 .switch { width: 44px; height: 24px; min-height: 0; border-radius: 2px; padding: 3px; border: 1px solid var(--line); background: #0B0C0D; display: flex; box-shadow: inset 0 2px 4px rgba(0, 0, 0, .5); }
-.switch span { width: 18px; height: 16px; border-radius: 1px; background: linear-gradient(180deg, #5A6068, #2A2E33); transition: transform .12s ease; }
+.switch span { width: 18px; height: 16px; border-radius: 1px; background: linear-gradient(180deg, #5A6068, #2A2E33); transition: transform 180ms var(--settle); }
 .switch.on { border-color: #3F8A52; }
 .switch.on span { transform: translateX(18px); background: linear-gradient(180deg, #A8E0B5, var(--ok)); }
 
@@ -163,7 +168,7 @@ label.field input, label.field select { text-transform: none; letter-spacing: 0;
 .ring { position: relative; display: inline-grid; place-items: center; }
 .ring svg { transform: rotate(-90deg); }
 .ring .track { fill: none; stroke: #0B0C0D; }
-.ring .bar { fill: none; stroke: var(--ink); stroke-linecap: butt; transition: stroke-dasharray .25s ease; }
+.ring .bar { fill: none; stroke: var(--ink); stroke-linecap: butt; transition: stroke-dasharray 300ms var(--snap); }
 .ring .label { position: absolute; display: flex; flex-direction: column; align-items: center; }
 .ring .label b { font-family: var(--mono); font-size: 32px; font-weight: 500; line-height: 1; }
 .ring .label span { font-family: var(--cond); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .14em; margin-top: 6px; }
@@ -192,7 +197,7 @@ label.field input, label.field select { text-transform: none; letter-spacing: 0;
   position: fixed; right: 18px; bottom: 18px; padding: 10px 14px; font-family: var(--mono); font-size: 12px;
   background: var(--g1); border: 1px solid var(--line); border-left: 0; box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
   display: flex; align-items: center; gap: 10px;
-  transform: translateY(20px); opacity: 0; transition: all .18s ease; pointer-events: none;
+  transform: translateY(14px); opacity: 0; transition: transform 200ms var(--settle), opacity 140ms var(--snap); pointer-events: none;
 }
 .toast::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 6px rgba(124, 195, 142, .7); }
 .toast.show { transform: none; opacity: 1; }
@@ -200,3 +205,25 @@ label.field input, label.field select { text-transform: none; letter-spacing: 0;
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--g3); border: 2px solid var(--g0); }
+
+/* ---- Motion ---- */
+@keyframes dv-rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes dv-slide-in { from { opacity: 0; transform: translateX(24px); } }
+@keyframes dv-led-on { 0% { filter: brightness(.4); } 35% { filter: brightness(1.9); } 100% { filter: brightness(1); } }
+@keyframes dv-press { 0% { transform: translateY(2px); } 100% { transform: none; } }
+
+/* Entrance motion plays once when a window opens (dv.js marks the page settled after that),
+   so re-drawn lists don't flicker. */
+body:not(.settled) .panel, .rise { animation: dv-rise 220ms var(--settle) both; }
+.panel:nth-child(2) { animation-delay: 30ms; }
+.panel:nth-child(3) { animation-delay: 60ms; }
+.panel:nth-child(4) { animation-delay: 90ms; }
+.panel:nth-child(5) { animation-delay: 120ms; }
+.panel:nth-child(6) { animation-delay: 150ms; }
+.led.on, .led.red, .led.amber, .pill.on .dot, .pill.hot .dot { animation: dv-led-on 260ms ease-out; }
+.card.selected, .selected { animation: dv-press 160ms var(--settle); }
+input, select, textarea { transition: border-color 120ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

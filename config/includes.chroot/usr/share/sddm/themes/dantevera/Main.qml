@@ -68,8 +68,10 @@ Rectangle {
         width: 440
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.left: parent.left
+        x: 0
         color: root.g1
+        // Slides in from the left edge and settles (a tiny overshoot, like a drawer clicking shut).
+        NumberAnimation on x { from: -440; to: 0; duration: 340; easing.type: Easing.OutBack; easing.overshoot: 0.6 }
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: root.line }
 
         // screws
@@ -126,6 +128,8 @@ Rectangle {
         Column {
             id: form
             x: 48
+            opacity: 0
+            NumberAnimation on opacity { from: 0; to: 1; duration: 260; easing.type: Easing.OutCubic }
             width: panel.width - 96
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 40

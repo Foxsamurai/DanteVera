@@ -78,3 +78,12 @@ tooltip label { font-family: "IBM Plex Mono", monospace; font-weight: 400; color
 #clock { padding: 0 14px; }
 #custom-power { color: @accent_hi; }
 #pulseaudio.muted { color: #9AA0A8; }
+
+/* Tactile feedback: quick color changes, keys sink when pressed */
+#workspaces button, #taskbar button, #custom-desktop, #custom-notification, #custom-power, #clock, #custom-lens {
+    transition: background-color 120ms ease-out, color 120ms ease-out, box-shadow 90ms ease-out;
+}
+#workspaces button:active, #taskbar button:active, #custom-desktop:active, #custom-notification:active, #custom-power:active {
+    background: #0B0C0D;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+}

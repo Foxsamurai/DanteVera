@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Match the desktop's effects to the hardware. Runs at login.
+# In a virtual machine, or with no graphics card, blur and shadows are turned off (they're the
+# expensive part); the motion stays, since it only moves things and is cheap.
+# DV_EFFECTS=full or DV_EFFECTS=light in ~/.config/hypr/custom.conf (env = DV_EFFECTS,light) overrides.
+set -u
+mode="${DV_EFFECTS:-auto}"
+if [[ "$mode" == auto ]]; then
+    mode=full
+    if systemd-detect-virt --vm -q 2>/dev/null || ! ls /dev/dri/renderD* >/dev/null 2>&1; then
+        mode=light
+    fi
+fi
+if [[ "$mode" == light ]]; then
+    hyprctl --batch "keyword decoration:blur:enabled false ; keyword decoration:shadow:enabled false" >/dev/null 2>&1
+fi
+echo "$mode" > "${XDG_RUNTIME_DIR:-/tmp}/dantevera-effects"

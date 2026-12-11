@@ -40,6 +40,17 @@ cp -a "$SRC/etc/skel/." "$P/usr/share/dantevera/skel/"
     mkdir -p "$(dirname "$hist")"
     grep -qx "$h" "$hist" 2>/dev/null || echo "$h" >> "$hist"
 done
+# Also every earlier version of each default from the kit's git history (what older ISOs shipped).
+if git -C "$KIT" rev-parse --git-dir >/dev/null 2>&1; then
+    (cd "$P/usr/share/dantevera/skel" && find . -type f -print0) | while IFS= read -r -d '' f; do
+        rel="${f#./}"
+        hist="$HERE/defaults-history/$rel.sha256"
+        git -C "$KIT" log --format=%H -- "config/includes.chroot/etc/skel/$rel" 2>/dev/null | while read -r c; do
+            h=$(git -C "$KIT" show "$c:config/includes.chroot/etc/skel/$rel" 2>/dev/null | sed 's/\r$//' | sha256sum | cut -d' ' -f1)
+            grep -qx "$h" "$hist" 2>/dev/null || echo "$h" >> "$hist"
+        done
+    done
+fi
 mkdir -p "$P/usr/share/dantevera/defaults-history"
 cp -a "$HERE/defaults-history/." "$P/usr/share/dantevera/defaults-history/"
 # Text files: Unix line endings. Scripts: executable.

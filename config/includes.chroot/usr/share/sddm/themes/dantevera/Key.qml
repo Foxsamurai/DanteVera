@@ -16,7 +16,10 @@ Rectangle {
     }
     Rectangle { x: 1; y: 1; width: parent.width - 2; height: 1; color: key.red ? "#59FFFFFF" : "#24FFFFFF" }
     Rectangle { x: 0; y: parent.height; width: parent.width; height: 2; color: "#0B0C0D"; visible: !area.pressed }
-    transform: Translate { y: area.pressed ? 2 : 0 }
+    transform: Translate {
+        y: area.pressed ? 2 : 0
+        Behavior on y { NumberAnimation { duration: area.pressed ? 40 : 160; easing.type: Easing.OutBack; easing.overshoot: 2 } }
+    }
     Text {
         anchors.centerIn: parent
         text: key.label

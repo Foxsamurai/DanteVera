@@ -18,3 +18,8 @@
 .item button { min-height: 34px; font-size: 11px; }
 .item button.working { color: #1A1300; border-color: #FFD36E; background: linear-gradient(180deg, #FFC23A 0%, var(--amber) 50%, #C98A00 100%); }
 @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+/* Motion */
+body:not(.settled) .intro { animation: dv-rise 220ms var(--settle) both; }
+.item .read { transition: color 160ms ease-out; }
+.settled .item .led { animation: none; }

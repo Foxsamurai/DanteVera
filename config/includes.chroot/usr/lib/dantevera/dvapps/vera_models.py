@@ -42,6 +42,16 @@ def _get(url, timeout=5):
         return json.loads(r.read())
 
 
+def _ram_gb():
+    try:
+        for line in open("/proc/meminfo"):
+            if line.startswith("MemTotal:"):
+                return int(line.split()[1]) / 1048576
+    except OSError:
+        pass
+    return 16
+
+
 def _new_id():
     return "call_" + uuid.uuid4().hex[:12]
 
@@ -69,7 +79,9 @@ class Ollama:
                 msgs.append(x)
             elif m["role"] == "tool":
                 msgs.append({"role": "tool", "content": m["content"], "tool_name": m.get("name", "")})
-        payload = {"model": self.model, "messages": msgs, "stream": False, "options": {"num_ctx": 16384}}
+        payload = {"model": self.model, "messages": msgs, "stream": False, "options": {"num_ctx": 16384},
+                   # On smaller machines, give the model's memory back sooner after a chat.
+                   "keep_alive": "3m" if _ram_gb() < 16 else "10m"}
         if tools:
             payload["tools"] = [{"type": "function", "function": t} for t in tools]
         r = _post(self.base + "/api/chat", payload)
