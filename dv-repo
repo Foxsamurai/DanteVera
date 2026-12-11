@@ -25,7 +25,7 @@ need() {
 # shellcheck disable=SC1090
 load() { [[ -f "$CONF" ]] || die "packaging/repo.conf is missing."; . "$CONF"; }
 email() { echo "updates@${GH_USER,,}.github.io"; }
-fpr() { gpg --list-secret-keys --with-colons "$(email)" 2>/dev/null | awk -F: '/^fpr/ {print $10; exit}'; }
+fpr() { { gpg --list-secret-keys --with-colons "$(email)" 2>/dev/null || true; } | awk -F: '/^fpr/ {print $10; exit}'; }
 login() {
     gh auth status >/dev/null 2>&1 && return 0
     say "Sign in to GitHub (choose GitHub.com, HTTPS, then log in with a web browser)"
