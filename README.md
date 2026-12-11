@@ -200,8 +200,8 @@ add icons, edit `tools/dv_icons.py` and run `python3 tools/make-icons.py`.
 
 ## Updates for installed PCs (GitHub)
 
-This kit lives at **github.com/Foxsamurai/dantevera**. Whenever the kit changes there, GitHub builds
-DanteVera's packages, signs them and publishes them to **foxsamurai.github.io/dantevera**. Every
+This kit lives at **github.com/Foxsamurai/DanteVera**. Whenever the kit changes there, GitHub builds
+DanteVera's packages, signs them and publishes them to **foxsamurai.github.io/DanteVera**. Every
 installed DanteVera checks that site, so updates show up in the update arrow like any other update.
 
 One time, on your build VM (in this kit folder):
