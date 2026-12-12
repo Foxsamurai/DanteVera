@@ -38,3 +38,4 @@
 2026-12-12 1.0.41 Publishing: each workflow queues separately and retries pushes to the site
 2026-12-12 1.0.42 ISO: bake in title bars and DXVK from the update site; thermald and video acceleration
 2026-12-12 1.0.43 Restart into Windows: use the firmware's one-time boot first, boot menu as fallback, never close silently
+2026-12-12 1.0.44 Install .deb apps and run AppImages by double-click; Office-compatible fonts, RAR, thumbnails, printers; Start A-Z fix; power screen layout
