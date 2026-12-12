@@ -41,6 +41,7 @@ def usable(m):
     if m.get("transform", 0) % 2:
         w, h = h, w
     left, top, right, bottom = (m.get("reserved") or [0, 0, 0, 0])[:4]
+    top += desk.titlebar_height()  # the title bar sits above the window: keep it below the taskbar
     return m["x"] + left + GAP, m["y"] + top + GAP, w - left - right - 2 * GAP, h - top - bottom - 2 * GAP
 
 
@@ -152,10 +153,12 @@ def place_zone(c, rect):
     if not m:
         return
     x, y, w, h = usable(m)
+    tb = desk.titlebar_height()  # each window's title bar must fit inside its own zone
+    y, h = y - tb, h + tb
     l, t, r, b = rect
-    px, py = x + w * l + (GAP / 2 if l > 0 else 0), y + h * t + (GAP / 2 if t > 0 else 0)
+    px, py = x + w * l + (GAP / 2 if l > 0 else 0), y + h * t + tb + (GAP / 2 if t > 0 else 0)
     pw = w * (r - l) - (GAP / 2 if l > 0 else 0) - (GAP / 2 if r < 1 else 0)
-    ph = h * (b - t) - (GAP / 2 if t > 0 else 0) - (GAP / 2 if b < 1 else 0)
+    ph = h * (b - t) - tb - (GAP / 2 if t > 0 else 0) - (GAP / 2 if b < 1 else 0)
     place(c, px, py, pw, ph)
 
 
@@ -315,6 +318,23 @@ def make_floating(addr):
     desk.hypr(f"dispatch focuswindow address:{addr}")
 
 
+NO_FOCUS = ("org.dantevera.snap",)  # the layout picker appears without taking the keyboard
+
+
+def focus_new(addr):
+    """A window that just opened (a rename box, a save dialog, an app) gets the keyboard, so you
+    can start typing right away, like Windows."""
+    c = next((c for c in desk.hypr_json("clients") or [] if c["address"] == addr), None)
+    if not c or c["workspace"]["id"] < 0 or c.get("class") in NO_FOCUS:
+        return
+    a = active()
+    if a and a["address"] == addr:
+        return
+    desk.hypr(f"dispatch focuswindow address:{addr}")
+    if c.get("floating"):
+        desk.hypr(f"dispatch alterzorder top,address:{addr}")
+
+
 RUNNING = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dantevera-windows")
 
 
@@ -373,6 +393,7 @@ def handle(line):
                     max_on(c)
                     return
             keep_on_screen(addr)
+            focus_new(addr)
     except Exception as e:  # never let one odd event stop the daemon
         print("dantevera-wm:", e, file=sys.stderr)
 

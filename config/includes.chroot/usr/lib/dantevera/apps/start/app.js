@@ -91,6 +91,7 @@ function menu(e, a) {
     item('Open', () => launch(a)),
     item(pinned('start') ? 'Unpin from Start' : 'Pin to Start', async () => { pins = await call('pin', { id: a.id, where: 'start', on: !pinned('start') }); renderTiles(); }),
     item(pinned('taskbar') ? 'Unpin from taskbar' : 'Pin to taskbar', async () => { pins = await call('pin', { id: a.id, where: 'taskbar', on: !pinned('taskbar') }); toast(pinned('taskbar') ? 'Pinned to the taskbar' : 'Removed from the taskbar'); }),
+    item('Add to desktop', async () => { await call('add_desktop', { id: a.id }); toast('Shortcut added to the desktop'); }),
   );
   if (pinned('start') && pins.start.indexOf(a.id) > 0) c.append(item('Move to the front', async () => { pins = await call('move_pin', { id: a.id, to: 0 }); renderTiles(); }));
   c.hidden = false;

@@ -111,6 +111,22 @@ class StartBackend:
             raise ValueError("Bad page")
         return self._run("dantevera-settings", page)
 
+    def rpc_add_desktop(self, id):
+        """Right-click an app → Add to desktop: a shortcut icon on the desktop, like Windows."""
+        if self.fake:
+            return {"ok": True}
+        a = next((a for a in desktopapps.apps() if a["id"] == id), None)
+        if not a or "/" in id:
+            raise ValueError("Unknown app")
+        import shutil
+        desk_dir = Path(xdg_dir("DESKTOP"))
+        desk_dir.mkdir(parents=True, exist_ok=True)
+        dest = desk_dir / id
+        shutil.copyfile(a["path"], dest)
+        dest.chmod(0o755)  # desktop icons only start trusted, executable launchers
+        subprocess.run(["gio", "set", str(dest), "metadata::trust", "true"], capture_output=True, timeout=5)
+        return {"ok": True}
+
     def rpc_launch(self, id):
         if not self.fake:
             desktopapps.launch(id)

@@ -35,8 +35,20 @@ BAR_H = 36
 HYPRBARS = "/usr/lib/dantevera/hyprbars/hyprbars.so"
 
 
+TITLEBAR_H = 30
+
+
 def hyprbars_installed():
     return os.path.exists(HYPRBARS)
+
+
+def titlebar_height():
+    """Height of DanteVera's title bar above each window (0 when they're off). It's drawn above the
+    window's own area, so maximizing and snapping leave room for it below the taskbar."""
+    try:
+        return TITLEBAR_H if load()["titlebars"] and hyprbars_installed() else 0
+    except Exception:
+        return 0
 
 
 def _hyprpm_built():
@@ -220,7 +232,7 @@ def desktop_conf(s, monitors):
                 f"plugin = {HYPRBARS}" if hyprbars_installed() else "exec-once = hyprpm reload -n",
                 "plugin {",
                 "    hyprbars {",
-                "        bar_height = 30",
+                f"        bar_height = {TITLEBAR_H}",
                 "        bar_color = rgb(181A1D)",
                 "        col.text = rgb(E8E8E3)",
                 "        bar_text_font = IBM Plex Sans",
