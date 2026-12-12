@@ -1,20 +1,5 @@
 Package: dantevera-archive-keyring
 Architecture: all
-Version: 1.0.14
-Priority: optional
-Section: misc
-Maintainer: DanteVera <dantevera@localhost>
-Filename: pool/main/dantevera-archive-keyring_1.0.14_all.deb
-Size: 1146
-MD5sum: 327c125c8ddf9e20c6145268342fbda7
-SHA1: 919885438117cf8686edbaa80557c10db04fdab5
-SHA256: 24a2afc4abc9b4beca2fbba7a8bd21bbdffa4175f695de81655d45230d77a31d
-SHA512: 2b6d8d7e6424f0992456a12005a043376cb788af3e8d4cc97741c96190b59925c550e5408f71f77e5d6877ff10c826b3018763ae69737d25d4e71733590d9603
-Description: DanteVera update source and signing key
- Lets apt download DanteVera updates from https://foxsamurai.github.io/DanteVera and checks they were signed by you.
-
-Package: dantevera-archive-keyring
-Architecture: all
 Version: 1.0.15
 Priority: optional
 Section: misc
@@ -43,24 +28,20 @@ SHA512: 88defbe75befa4001f8f8781a9ce3650f33506df92e088b5cec955f5c56205d0c02679a3
 Description: DanteVera update source and signing key
  Lets apt download DanteVera updates from https://foxsamurai.github.io/DanteVera and checks they were signed by you.
 
-Package: dantevera
+Package: dantevera-archive-keyring
 Architecture: all
-Version: 1.0.14
+Version: 1.0.17
 Priority: optional
 Section: misc
 Maintainer: DanteVera <dantevera@localhost>
-Installed-Size: 3680
-Depends: python3, bash, python3-gi, gir1.2-gtk-4.0, gir1.2-webkit-6.0
-Recommends: dantevera-archive-keyring
-Filename: pool/main/dantevera_1.0.14_all.deb
-Size: 1532188
-MD5sum: 6d1d686571455f9347d853dce15fadfc
-SHA1: d4dc689a407d94375895e46d5b63c31a6fb0c2c2
-SHA256: 8190b54646b6643dd2a0c42dbd8871ad06ef4ee539d86a4f7acd4e68a16dafdd
-SHA512: 1901fef2e0b3787a092bfa35ad41a3134291b5dd30bb17e6cd46ab9798aa898270e050944d9a2b563917b71cd5db18d63ba645a9b4c639a2231ca0e26680eca0
-Description: DanteVera desktop, apps and Vera
- Everything DanteVera adds to Debian: the Lab Instrument desktop, Vera, Glove Studio,
- Flash Station, Setup, Get apps, the menu, themes, icons and system services.
+Filename: pool/main/dantevera-archive-keyring_1.0.17_all.deb
+Size: 1146
+MD5sum: c018c23236cef169743845dc1b47fd3b
+SHA1: 2befa3a5f56f7120a7f99b3fed52c141ee46bc25
+SHA256: a44a0c740bab1eefc65ed5d68408262841d16d0335d3e9510c7abe89aad9b8bd
+SHA512: cd67e00ea1df60d924ee264243f6ff37f5dfda459f635387a0117afc1a43f3a3b92b9a85c58c16919e078bee91f7e9b903126eba839679139b1e22b2fd4fcecc
+Description: DanteVera update source and signing key
+ Lets apt download DanteVera updates from https://foxsamurai.github.io/DanteVera and checks they were signed by you.
 
 Package: dantevera
 Architecture: all
@@ -96,6 +77,25 @@ MD5sum: 8edb20171a66e07be0ef95071d967051
 SHA1: 0f47e819183c13d8a18d03b65a3c6b009f1ecdc5
 SHA256: 4a079f603cd9036c28a80818c9b37869d59010d55a199c87c3c91894f19e0730
 SHA512: 3ec6c832969f58af6a2e441bcffa14e3b30964085eeeb92aa94e13e718c779406ba3796b34aec95d52038e6f3e678093187f4c5189d8eb1cf4d851e5cf63f3f8
+Description: DanteVera desktop, apps and Vera
+ Everything DanteVera adds to Debian: the Lab Instrument desktop, Vera, Glove Studio,
+ Flash Station, Setup, Get apps, the menu, themes, icons and system services.
+
+Package: dantevera
+Architecture: all
+Version: 1.0.17
+Priority: optional
+Section: misc
+Maintainer: DanteVera <dantevera@localhost>
+Installed-Size: 3684
+Depends: python3, bash, python3-gi, gir1.2-gtk-4.0, gir1.2-webkit-6.0
+Recommends: dantevera-archive-keyring, xfce4-terminal, zenity, xdg-utils, gsettings-desktop-schemas, libglib2.0-bin, rfkill, usb-modeswitch, iw, deja-dup, network-manager-config-connectivity-debian, gnupg
+Filename: pool/main/dantevera_1.0.17_all.deb
+Size: 1532492
+MD5sum: 180a079e715739e3483de4758ab0b8f6
+SHA1: 6e440b140879e2c72bcccfef44549f0b79b36531
+SHA256: 2ce55ff508ca4f434997b0572d963355777a38d766cf5a24dfebe9fb7990fae7
+SHA512: 95497e9000a862b1306cf5deac150f2dfa81b724ef2a0e06ed0ca374f40e014a1cf81eeb7b3f7535b40140510bd840f0db0c5eea96cd203807e439384ecb3aa5
 Description: DanteVera desktop, apps and Vera
  Everything DanteVera adds to Debian: the Lab Instrument desktop, Vera, Glove Studio,
  Flash Station, Setup, Get apps, the menu, themes, icons and system services.
