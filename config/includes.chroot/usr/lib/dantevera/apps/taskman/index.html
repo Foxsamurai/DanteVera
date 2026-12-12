@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Task Manager</title>
+<link rel="stylesheet" href="../shared/dv.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <img class="logo" src="../shared/lens-mark.svg" alt="">
+    <h1>Task Manager</h1>
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="procs" class="on">Processes</button>
+      <button type="button" role="tab" data-tab="perf">Performance</button>
+      <button type="button" role="tab" data-tab="startup">Startup apps</button>
+    </nav>
+    <span class="grow"></span>
+    <label class="find"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+      <input id="q" type="search" placeholder="Search" aria-label="Search processes"></label>
+    <button type="button" id="end" class="primary" disabled>End task</button>
+  </header>
+  <main class="main">
+    <section id="procs" class="tab scroll">
+      <table class="grid-table">
+        <thead><tr><th class="nm">Name</th><th class="num">CPU</th><th class="num">Memory</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+    <section id="perf" class="tab perf" hidden>
+      <div class="side" id="side"></div>
+      <div class="detail">
+        <div class="dhead"><h2 id="d-title">CPU</h2><span class="lbl" id="d-sub"></span></div>
+        <canvas id="chart" width="900" height="320" aria-label="Usage over the last minute"></canvas>
+        <div class="facts" id="facts"></div>
+      </div>
+    </section>
+    <section id="startup" class="tab scroll" hidden>
+      <p class="intro">Apps that start by themselves when you sign in. Turning one off makes signing in faster; you can still open it any time.</p>
+      <div id="st-rows"></div>
+    </section>
+  </main>
+</div>
+<script src="../shared/dv.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

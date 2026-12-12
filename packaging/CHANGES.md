@@ -1,5 +1,11 @@
 # DanteVera changes
 
+## Update 11 · Task Manager
+- Task Manager (Ctrl + Shift + Esc, or Start): your apps and background processes with CPU and memory,
+  End task (closes it, and forces it after 3 seconds if it's frozen), live CPU / memory / disk / network
+  graphs, and Startup apps you can turn on or off
+- Apps you set to start on login (Discord, Steam…) now actually start when you sign in
+
 ## Update 10 · maximize like Windows
 - Maximized windows (Firefox!) no longer sit behind everything and keep the keyboard: maximize now
   makes an ordinary big window, so clicking another window brings it forward and gives it the keyboard.

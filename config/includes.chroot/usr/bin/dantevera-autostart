@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Start the apps you chose to start when you sign in (~/.config/autostart, e.g. Discord or
+Steam's "start on login"). Turn them on or off in Task Manager → Startup apps."""
+import os
+import sys
+import time
+from pathlib import Path
+
+auto = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart"
+if not auto.is_dir():
+    sys.exit(0)
+try:
+    import gi
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio
+except (ImportError, ValueError):
+    sys.exit(0)
+time.sleep(3)  # let the desktop settle first
+for f in sorted(auto.glob("*.desktop")):
+    info = Gio.DesktopAppInfo.new_from_filename(str(f))
+    if info is None or info.get_boolean("Hidden") or info.get_string("X-GNOME-Autostart-enabled") == "false":
+        continue
+    only = (info.get_string("OnlyShowIn") or "").split(";")
+    if [x for x in only if x] and "Hyprland" not in only:
+        continue
+    try:
+        info.launch([], None)
+    except Exception as e:
+        print(f"dantevera-autostart: {f.name}: {e}", file=sys.stderr)

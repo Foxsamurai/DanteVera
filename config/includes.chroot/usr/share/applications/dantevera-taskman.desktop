@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+GenericName=Task Manager
+Comment=See what's using the computer, end a frozen app, choose startup apps
+Exec=dantevera-taskman
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;
+Keywords=task manager;processes;kill;end task;frozen;not responding;cpu;memory;performance;startup;
