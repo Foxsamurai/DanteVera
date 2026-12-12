@@ -134,6 +134,13 @@ class PanelBackend:
         return {"ok": True}
 
 
+def _read_windows():
+    try:
+        return open("/var/lib/dantevera/windows").read().strip()
+    except OSError:
+        return ""
+
+
 class PowerBackend:
     def __init__(self):
         self.fake = bool(os.environ.get("DV_FAKE"))
@@ -145,9 +152,15 @@ class PowerBackend:
         if not self.fake:
             _, n = run(["cat", os.path.expanduser("~/.cache/dantevera/updates")])
             updates = int(n) if re.fullmatch(r"\d+", n or "") else 0
-        return {"user": user, "updates": updates if not self.fake else 2}
+        windows = self.fake or bool(_read_windows())
+        return {"user": user, "updates": updates if not self.fake else 2, "windows": windows}
 
     def rpc_do(self, action):
+        if action == "windows":  # restart straight into Windows, once (asks for your password)
+            if not self.fake:
+                from .setup import SetupBackend
+                SetupBackend().rpc_action("windows")
+            return {"ok": True}
         cmds = {"lock": ["hyprlock"], "sleep": ["systemctl", "suspend"], "logout": ["hyprctl", "dispatch", "exit"],
                 "restart": ["systemctl", "reboot"], "shutdown": ["systemctl", "poweroff"],
                 "update-restart": ["dantevera-terminal", "--title", "Update and restart", "-e", "bash", "-lc",

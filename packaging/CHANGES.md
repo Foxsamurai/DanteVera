@@ -7,6 +7,7 @@
 - If a PC's update source is missing, the taskbar shows UPD ! and Settings → Update turns it back on in one click
 - The login screen starts in DanteVera's desktop even when other desktops are installed
 - Settings → Background lists DanteVera's pictures first
+- Power screen (Super + X): Restart into Windows, on dual-boot PCs
 
 ## Update 6 · Wi-Fi in quick settings, backups
 - Quick settings: the arrow on the Wi-Fi tile lists networks right there; tap one, type the password, done
