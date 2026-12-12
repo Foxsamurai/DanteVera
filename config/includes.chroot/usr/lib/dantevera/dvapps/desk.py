@@ -166,8 +166,9 @@ def desktop_conf(s, monitors):
                 "input {",
                 "    follow_mouse = 2",
                 "}",
+] + ([] if s["titlebars"] else [
                 "# Title bars with minimize, maximize and close on GTK apps (Files, Terminal…)",
-                "env = GTK_CSD,1", ""]
+                "env = GTK_CSD,1"]) + [""]
     top = s["taskbar"] == "top"
     y = BAR_H + 6
     out += ["# The Start menu",
@@ -200,7 +201,9 @@ def desktop_conf(s, monitors):
                 "        hyprbars-button = rgb(2A2E33), 16, –, dantevera-wm minimize, rgb(E8E8E3)",
                 "    }",
                 "}",
-                "windowrule = hyprbars:no_bar on, match:class org.dantevera.(start|panel|power)", ""]
+                "windowrule = hyprbars:no_bar on, match:class org.dantevera.(start|panel|power)",
+                "# Firefox draws its own title bar (with tabs); don't add a second one",
+                "windowrule = hyprbars:no_bar on, match:class firefox.*", ""]
         if s["mode"] == "tiled":
             out += ["windowrule = hyprbars:no_bar on, match:float false", ""]
     return "\n".join(out)
