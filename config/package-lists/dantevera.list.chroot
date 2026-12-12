@@ -228,3 +228,9 @@ pipewire-bin
 os-prober
 ntfs-3g
 exfatprogs
+
+# Boot loader packages the installer needs, carried on the ISO so installing works offline
+grub-efi-amd64
+grub-efi-amd64-signed
+shim-signed
+efibootmgr
