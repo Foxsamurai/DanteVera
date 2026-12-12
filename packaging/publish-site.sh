@@ -2,6 +2,8 @@
 # Put packaging/out/*.deb into an update site folder, rebuild its index and sign it.
 # Used by ./dv-repo publish (on your VM) and by the GitHub publishing job.
 # Usage: packaging/publish-site.sh SITE_DIR VERSION "what changed"
+#        packaging/publish-site.sh SITE_DIR --reindex "what changed"   (packages already put in pool/main,
+#                                                                       e.g. the title bars built by hyprbars.yml)
 #   Needs packaging/repo.conf (REPO_URL, KEY_FPR). If PASS is set, it's the key's passphrase.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -11,12 +13,14 @@ SITE="$(cd "$1" && pwd)"; VER="$2"; NOTE="${3:-Update}"
 
 pool="$SITE/pool/main"
 mkdir -p "$pool"
-cp "$HERE"/out/*.deb "$pool/"
-for name in dantevera dantevera-archive-keyring; do   # keep the 3 newest versions of each
+if [[ "$VER" != --reindex ]]; then
+    cp "$HERE"/out/*.deb "$pool/"
+    cp "$HERE/out/dantevera-archive-keyring_${VER}_all.deb" "$SITE/dantevera-archive-keyring.deb"
+    cp "$HERE/dantevera-archive-keyring.gpg" "$SITE/dantevera-archive-keyring.gpg"
+fi
+for name in dantevera dantevera-archive-keyring dantevera-hyprbars; do   # keep the 3 newest versions of each
     find "$pool" -name "${name}_*.deb" | sort -V | head -n -3 | xargs -r rm -f
 done
-cp "$HERE/out/dantevera-archive-keyring_${VER}_all.deb" "$SITE/dantevera-archive-keyring.deb"
-cp "$HERE/dantevera-archive-keyring.gpg" "$SITE/dantevera-archive-keyring.gpg"
 
 cd "$SITE"
 for arch in all amd64; do
@@ -42,6 +46,7 @@ sign --clearsign -o dists/stable/InRelease dists/stable/Release
 sign -abs -o dists/stable/Release.gpg dists/stable/Release
 
 echo "$(date -u +%F) $VER $NOTE" >> CHANGES.txt
+[[ "$VER" == --reindex ]] && VER="$(sed -n 's/^Version: //p' dists/stable/main/binary-all/Packages | sort -V | tail -1)"
 cat > index.html <<HTML
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>DanteVera updates</title>
 <style>body{margin:0;background:#111315;color:#E8E8E3;font:15px/1.6 "IBM Plex Sans",system-ui,sans-serif}

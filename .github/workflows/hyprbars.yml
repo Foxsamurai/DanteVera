@@ -1,0 +1,158 @@
+# Title bars (the hyprbars plugin), built for exactly the Hyprland that Debian ships, and published as
+# the package dantevera-hyprbars. Runs every day: when Debian updates Hyprland, new matching title bars
+# are built and published by themselves. The package requires that exact Hyprland version, so a PC only
+# moves to a new Hyprland once matching title bars exist (they update together).
+name: Build title bars for Hyprland
+
+on:
+  schedule:
+    - cron: "41 10 * * *"   # daily
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild even if this Hyprland version already has title bars"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: [".github/workflows/hyprbars.yml", "packaging/publish-site.sh"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish          # never at the same time as the main publisher
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    outputs:
+      built: ${{ steps.check.outputs.build }}
+      upstream: ${{ steps.ver.outputs.upstream }}
+    steps:
+      - name: Debian trixie with backports
+        run: |
+          echo "deb http://deb.debian.org/debian trixie-backports main" > /etc/apt/sources.list.d/backports.list
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates curl git build-essential pkg-config >/dev/null
+          apt-get install -y -qq --no-install-recommends -t trixie-backports hyprland hyprland-dev >/dev/null
+
+      - name: Which Hyprland
+        id: ver
+        run: |
+          full=$(dpkg-query -W -f='${Version}' hyprland)
+          upstream=${full%%+*}; upstream=${upstream%%-*}
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "upstream=$upstream" >> "$GITHUB_OUTPUT"
+          echo "Debian's Hyprland: $full (upstream $upstream)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Already built for it?
+        id: check
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"; repo="${GITHUB_REPOSITORY#*/}"
+          idx=$(curl -fsSL "https://$owner.github.io/$repo/dists/stable/main/binary-amd64/Packages" || true)
+          if [ "${{ github.event.inputs.force }}" != true ] && printf '%s\n' "$idx" | grep -qF "hyprland (= ${{ steps.ver.outputs.full }})"; then
+            echo "build=false" >> "$GITHUB_OUTPUT"; echo "Title bars for this Hyprland are already published." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: The matching plugin source
+        if: steps.check.outputs.build == 'true'
+        run: |
+          up=${{ steps.ver.outputs.upstream }}
+          git clone -q https://github.com/hyprwm/hyprland-plugins plugins
+          hl=$(git ls-remote https://github.com/hyprwm/Hyprland "refs/tags/v$up^{}" | cut -f1)
+          [ -n "$hl" ] || hl=$(git ls-remote https://github.com/hyprwm/Hyprland "refs/tags/v$up" | cut -f1)
+          pin=$(grep -o "\"$hl\", *\"[0-9a-f]*\"" plugins/hyprpm.toml | sed 's/.*, *"\([0-9a-f]*\)"/\1/' | head -1)
+          if [ -n "$pin" ]; then
+            git -C plugins checkout -q "$pin"; echo "Plugins pinned for Hyprland $up: $pin" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::No pin for Hyprland $up ($hl) in hyprpm.toml; trying the newest plugins"
+          fi
+
+      - name: Build hyprbars
+        if: steps.check.outputs.build == 'true'
+        run: |
+          cd plugins/hyprbars
+          # Install whatever development files its build asks pkg-config for
+          pkgs=$(grep -o 'pkg-config --cflags[^)`]*' Makefile CMakeLists.txt meson.build 2>/dev/null | sed 's/.*--cflags//' | tr ' ' '\n' | grep -v '^-' | sort -u | tr '\n' ' ')
+          echo "pkg-config wants: $pkgs"
+          apt-get install -y -qq --no-install-recommends -t trixie-backports \
+            libpixman-1-dev libdrm-dev libpango1.0-dev libinput-dev libudev-dev libwayland-dev libxkbcommon-dev \
+            libcairo2-dev libegl-dev libgles-dev >/dev/null
+          if [ -f Makefile ]; then make -j"$(nproc)" all; else cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j"$(nproc)"; fi
+          so=$(find . -name 'hyprbars.so' -o -name 'libhyprbars.so' | head -1)
+          [ -n "$so" ] || { echo "No hyprbars.so was built"; exit 1; }
+          cp "$so" "$GITHUB_WORKSPACE/hyprbars.so"
+
+      - name: Package dantevera-hyprbars
+        if: steps.check.outputs.build == 'true'
+        run: |
+          set -e
+          full=${{ steps.ver.outputs.full }}; up=${{ steps.ver.outputs.upstream }}
+          P=pkg; mkdir -p $P/DEBIAN $P/usr/lib/dantevera/hyprbars
+          install -m 0644 hyprbars.so $P/usr/lib/dantevera/hyprbars/hyprbars.so
+          cat > $P/DEBIAN/control <<CTL
+          Package: dantevera-hyprbars
+          Version: $up+dv$GITHUB_RUN_NUMBER
+          Architecture: amd64
+          Maintainer: DanteVera <actions@users.noreply.github.com>
+          Depends: hyprland (= $full)
+          X-Hyprland-Version: $full
+          Section: x11
+          Priority: optional
+          Description: DanteVera title bars (hyprbars) for Hyprland $up
+           Minimize, maximize and close buttons and a draggable title bar on every window.
+           Built for exactly this Hyprland version; a new one is published when Debian updates Hyprland.
+          CTL
+          sed -i 's/^          //' $P/DEBIAN/control
+          dpkg-deb --root-owner-group --build $P "dantevera-hyprbars_${up}+dv${GITHUB_RUN_NUMBER}_amd64.deb"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.build == 'true'
+        with:
+          name: hyprbars-deb
+          path: dantevera-hyprbars_*.deb
+
+  publish:
+    needs: build
+    if: needs.build.outputs.built == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: hyprbars-deb
+          path: newdeb
+      - name: Tools
+        run: (sudo apt-get update -qq || true) && sudo apt-get install -y -qq apt-utils dpkg-dev gnupg >/dev/null
+      - name: Import the signing key
+        env:
+          KEY: ${{ secrets.DV_SIGNING_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::No signing key"; exit 1; }
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -m 700 "$GNUPGHOME"
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          printf '%s\n' "$KEY" | gpg --batch --import
+          echo "allow-loopback-pinentry" > "$GNUPGHOME/gpg-agent.conf"
+          gpgconf --kill gpg-agent
+          FPR=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
+          owner="${GITHUB_REPOSITORY_OWNER,,}"; repo="${GITHUB_REPOSITORY#*/}"
+          printf 'GH_USER=%s\nGH_REPO=%s\nREPO_URL=https://%s.github.io/%s\nKEY_FPR=%s\n' \
+            "$GITHUB_REPOSITORY_OWNER" "$GITHUB_REPOSITORY" "$owner" "$repo" "$FPR" > packaging/repo.conf
+      - name: Add to the update site
+        env:
+          PASS: ${{ secrets.DV_SIGNING_PASSPHRASE }}
+        run: |
+          set -e
+          git clone -q --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" site
+          cp newdeb/*.deb site/pool/main/
+          packaging/publish-site.sh site --reindex "Title bars for Hyprland ${{ needs.build.outputs.upstream }}"
+          cd site
+          git add -A
+          git -c user.name="DanteVera publisher" -c user.email="actions@users.noreply.github.com" commit -qm "Title bars for Hyprland ${{ needs.build.outputs.upstream }}"
+          git push -q origin gh-pages
+          echo "Published title bars for Hyprland ${{ needs.build.outputs.upstream }}" >> "$GITHUB_STEP_SUMMARY"
