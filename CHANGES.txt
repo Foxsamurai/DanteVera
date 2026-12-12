@@ -30,3 +30,4 @@
 2026-12-12 1.0.34 Windows games: DXVK (Vulkan) graphics with a fallback and installer; About shows only real graphics cards
 2026-12-12 1.0.35 Start: hide other desktops' settings apps so Settings is DanteVera's
 2026-12-12 1.0.36 Start: power buttons send the request before the menu hides
+2026-12-12 1.0.37 .exe files always open through DanteVera's run box (with DXVK option)
