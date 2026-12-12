@@ -140,7 +140,12 @@ document.addEventListener('click', (e) => { if (!e.target.closest('.powermenu, .
 document.querySelectorAll('[data-place]').forEach((b) => b.addEventListener('click', async () => { await call('open', { place: b.dataset.place }); close(); }));
 $('user').addEventListener('click', async () => { await call('open', { place: 'home' }); close(); });
 $('power').addEventListener('click', () => { $('ctx').hidden = true; $('powermenu').hidden = !$('powermenu').hidden; });
-document.querySelectorAll('[data-power]').forEach((b) => b.addEventListener('click', async () => { hideMenus(); close(); await call('power', { action: b.dataset.power }); }));
+document.querySelectorAll('[data-power]').forEach((b) => b.addEventListener('click', async () => {
+  hideMenus();
+  // Send the request before hiding: a hidden menu's page can be paused, so it would never arrive.
+  try { await call('power', { action: b.dataset.power }); } catch (err) { toast('Couldn\'t do that: ' + err.message); return; }
+  close();
+}));
 on('shown', opened);
 
 (async () => {
