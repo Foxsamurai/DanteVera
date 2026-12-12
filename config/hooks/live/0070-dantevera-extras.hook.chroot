@@ -1,0 +1,13 @@
+#!/bin/sh
+# DanteVera's own add-ons from its update site: title bars built for this exact Hyprland
+# (dantevera-hyprbars) and official DXVK for Windows games (dantevera-dxvk). If the site can't be
+# reached, or no title bars exist yet for this Hyprland, the ISO is built without them and
+# installed PCs pick them up from Settings later.
+export DEBIAN_FRONTEND=noninteractive
+[ -f /etc/apt/sources.list.d/dantevera.sources ] || { echo "DanteVera: no update source, skipping add-ons"; exit 0; }
+apt-get update || true
+for p in dantevera-dxvk dantevera-hyprbars; do
+    apt-get install -y --no-install-recommends "$p" || echo "DanteVera: skipped $p"
+done
+apt-get clean
+exit 0

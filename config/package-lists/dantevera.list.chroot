@@ -189,6 +189,12 @@ simple-scan
 # System
 zram-tools
 power-profiles-daemon
+# Intel laptops (Surface): smarter cooling instead of sudden slowdowns, and video played by the
+# graphics chip (smoother, longer battery) in Firefox and VLC
+thermald
+intel-media-va-driver
+mesa-va-drivers
+mesa-utils
 fwupd
 gnome-system-monitor
 
