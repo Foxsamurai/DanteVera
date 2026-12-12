@@ -352,15 +352,31 @@ class Sys:
         run(["dantevera-theme", name], timeout=20, check=True)
 
     def wallpapers(self):
-        found = []
-        for d in WALL_DIRS:
+        """DanteVera's pictures first, then yours (Pictures/Wallpapers), then the rest. One size per picture."""
+        found, seen = [], set()
+
+        def add(f):
+            key = re.sub(r"[-_]?\d{3,4}x\d{3,4}", "", str(f.parent.parent.parent) if "contents/images" in str(f) else str(f))
+            if "contents/images" in str(f):
+                key += re.sub(r"\d{3,4}x\d{3,4}", "", f.name)  # classic-… and the plain set stay separate
+            if key not in seen:
+                seen.add(key)
+                found.append(str(f))
+
+        def pictures(d):
             if not d.is_dir():
-                continue
-            for f in sorted(d.rglob("*")):
-                if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp") and f.stat().st_size < 40_000_000:
-                    if "contents/images" in str(f) and not re.search(r"(3840x2160|1920x1080)", f.name):
-                        continue  # KDE-style wallpaper folders: one size is enough
-                    found.append(str(f))
+                return []
+            pics = [f for f in d.rglob("*") if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")
+                    and f.is_file() and f.stat().st_size < 40_000_000]
+            # biggest size of each set first, so the 4K version is the one kept
+            return sorted(pics, key=lambda f: (str(f.parent), -int((re.search(r"(\d{3,4})x", f.name) or [0, 0])[1]), f.name))
+
+        for f in pictures(Path("/usr/share/wallpapers/DanteVera")) + pictures(HOME / "Pictures" / "Wallpapers"):
+            add(f)
+        for d in (Path("/usr/share/wallpapers"), Path("/usr/share/backgrounds")):
+            for f in pictures(d):
+                if "/DanteVera/" not in str(f):
+                    add(f)
             if len(found) > 60:
                 break
         return found[:60]
