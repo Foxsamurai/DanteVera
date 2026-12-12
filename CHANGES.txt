@@ -23,3 +23,4 @@
 2026-12-12 1.0.28 CI: don't let a broken extra package source on the runner stop publishing
 2026-12-12 1.0.29 Update 14: auto-rotate, rotation lock, on-screen keyboard (tablets and 2-in-1s)
 2026-12-12 1.0.30 Build title bars (hyprbars) in CI for Debian's exact Hyprland, daily, and publish as dantevera-hyprbars
+2026-12-12 --reindex Title bars for Hyprland 0.55.2

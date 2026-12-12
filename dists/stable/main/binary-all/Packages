@@ -43,6 +43,24 @@ SHA512: b81c3617f2886f58f88a902914ddc927de8d29c915a61d34f10d6cd5b0e888c7b21b19bc
 Description: DanteVera update source and signing key
  Lets apt download DanteVera updates from https://foxsamurai.github.io/DanteVera and checks they were signed by you.
 
+Package: dantevera-hyprbars
+Architecture: amd64
+Version: 0.55.2+dv4
+Priority: optional
+Section: x11
+Maintainer: DanteVera <actions@users.noreply.github.com>
+Depends: hyprland (= 0.55.2+ds-1~bpo13+1)
+Filename: pool/main/dantevera-hyprbars_0.55.2+dv4_amd64.deb
+Size: 106864
+MD5sum: 8b18b6ae5deac8484fbea3e30c4b271b
+SHA1: ba3f3cce5de7d498c0d166df95b9393f0c223e71
+SHA256: 7958b39c4046aecc917745f288f7837b05840dbe925109718060b5f499b2205a
+SHA512: 45d7a9ede4a53adb27f640cca21ae0e2d18b277ab4e0157b2055d68898324d7d07644244984bda28538ee558fd468fe33694b3c3d263a824cce390e0292f2f7e
+Description: DanteVera title bars (hyprbars) for Hyprland 0.55.2
+ Minimize, maximize and close buttons and a draggable title bar on every window.
+ Built for exactly this Hyprland version; a new one is published when Debian updates Hyprland.
+X-Hyprland-Version: 0.55.2+ds-1~bpo13+1
+
 Package: dantevera
 Architecture: all
 Version: 1.0.28
