@@ -35,3 +35,4 @@
 2026-12-12 1.0.39 Windows games: offer 32-bit OpenGL/Vulkan/GStreamer support; find DXVK files more flexibly; richer report
 2026-12-12 DXVK 3.2.1 for Windows games
 2026-12-12 1.0.40 Windows games: official DXVK as dantevera-dxvk (weekly CI), 32-bit XComposite
+2026-12-12 1.0.41 Publishing: each workflow queues separately and retries pushes to the site
