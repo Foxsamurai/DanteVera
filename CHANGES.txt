@@ -28,3 +28,4 @@
 2026-12-12 1.0.32 Firefox uses DanteVera's title bar; clicking elsewhere closes Start and quick settings; fix popup close regression
 2026-12-12 1.0.33 Add to desktop in Start; title bars stay below the taskbar when maximized/snapped; new windows get focus
 2026-12-12 1.0.34 Windows games: DXVK (Vulkan) graphics with a fallback and installer; About shows only real graphics cards
+2026-12-12 1.0.35 Start: hide other desktops' settings apps so Settings is DanteVera's
