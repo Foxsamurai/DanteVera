@@ -13,6 +13,22 @@ if [ -f "$P" ]; then
         sed -i 's/^availableFileSystemTypes:.*/availableFileSystemTypes: ["btrfs", "ext4", "xfs"]/' "$P"
     fi
 fi
+# Windows usually makes a 100-260 MB EFI partition. That's plenty for DanteVera's boot files, so
+# don't warn about it (Calamares' default asks for 300 MB) and reuse it when installing alongside.
+if [ -f "$P" ] && ! grep -q 'DanteVera: EFI size' "$P"; then
+    sed -i '/^efi:/,/^[^ #]/{/^efi:/d;/^ /d}' "$P"
+    sed -i '/^efiSystemPartitionSize:/d' "$P"
+    cat >> "$P" <<'YAML'
+
+# DanteVera: EFI size (Windows' own EFI partition is big enough)
+efi:
+    mountPoint: "/boot/efi"
+    recommendedSize: 300MiB
+    minimumSize: 32MiB
+    label: "EFI"
+efiSystemPartitionSize: 300MiB
+YAML
+fi
 M=/etc/calamares/modules/mount.conf
 if [ -f "$M" ] && ! grep -q '^btrfsSubvolumes' "$M"; then
     cat >> "$M" <<'YAML'

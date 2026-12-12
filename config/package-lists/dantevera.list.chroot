@@ -240,3 +240,15 @@ xdg-utils
 gsettings-desktop-schemas
 libglib2.0-bin
 rfkill
+# Wi-Fi: USB adapters that first pretend to be a driver CD, and firmware for common USB/PCIe chips
+usb-modeswitch
+usb-modeswitch-data
+iw
+wireless-regdb
+firmware-mediatek
+firmware-brcm80211
+firmware-libertas
+firmware-ath9k-htc
+firmware-zd1211
+# Adding trusted package sources (Surface support, Tailscale)
+gnupg

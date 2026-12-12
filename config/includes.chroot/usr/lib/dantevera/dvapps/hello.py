@@ -32,12 +32,16 @@ class HelloBackend:
         mons = s.monitors()
         return {
             "user": os.environ.get("USER", "you"), "live": st["live"],
-            "wifi": s.wifi(), "themes": s.themes(), "theme": s.theme(), "wallpapers": s.wallpapers()[:6], "wallpaper": s.wallpaper(),
+            "wifi": s.wifi(), "wifi_problems": self._wifi_problems(), "themes": s.themes(), "theme": s.theme(), "wallpapers": s.wallpapers()[:6], "wallpaper": s.wallpaper(),
             "desk": {k: d[k] for k in ("scale", "mode", "taskbar")}, "scale_now": [round(m["scale"] * 100) for m in mons],
             "pin": s.has_pin(), "fingerprint_reader": st["fingerprint"] or self._has_reader(),
             "safety": {"snapshots": st["snapshots"], "firewall": st["firewall"], "auto_updates": st["auto_updates"]},
-            "gpu": st["gpu"], "busy": st["busy"], "apps": self.apps.rpc_state(),
+            "gpu": st["gpu"], "busy": st["busy"], "surface": st["surface"], "surface_kernel": st["surface_kernel"], "apps": self.apps.rpc_state(),
         }
+
+    def _wifi_problems(self):
+        from . import wifidoc
+        return wifidoc.diagnose(fake=False)["problems"] if not self.fake else []
 
     def _has_reader(self):
         if self.fake:
@@ -54,6 +58,12 @@ class HelloBackend:
 
     def rpc_install(self, ids):
         return self.apps.rpc_install(ids)
+
+    def rpc_open_installer(self):
+        if not self.fake:
+            from .dvsys import spawn
+            spawn("dantevera-install")
+        return {"ok": True}
 
     def rpc_finish(self):
         d = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "dantevera"

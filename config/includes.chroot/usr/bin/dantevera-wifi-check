@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Checks the Wi-Fi adapters at login. If one needs a fix (newer kernel, driver-CD mode, switched
+off), shows a notification that opens Settings → Wi-Fi. Run it yourself to see the diagnosis."""
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
+from dvapps import wifidoc  # noqa: E402
+
+d = wifidoc.diagnose()
+if "--notify" not in sys.argv:
+    print("Wi-Fi adapters:", ", ".join(f"{a['name']} ({a['driver'] or 'no driver'})" for a in d["adapters"]) or "none")
+    for p in d["problems"]:
+        print(f"\n• {p['title']}\n  {p['text']}")
+    if not d["problems"]:
+        print("No problems found.")
+    sys.exit(0)
+if d["problems"]:
+    p = d["problems"][0]
+    r = subprocess.run(["notify-send", "-i", "network-wireless", "-a", "DanteVera", "-A", "fix=Fix it",
+                        "Wi-Fi needs a fix", p["title"] + ": " + p["text"].split(".")[0] + "."],
+                       capture_output=True, text=True)
+    if r.stdout.strip() == "fix":
+        subprocess.Popen(["dantevera-settings", "wifi"], start_new_session=True)

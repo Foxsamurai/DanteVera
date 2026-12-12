@@ -1,5 +1,16 @@
 # DanteVera changes
 
+## Update 5 · easier installs and Wi-Fi
+- Install DanteVera now looks at your drives and picks the simplest safe way (an empty drive, the free
+  space next to Windows, alongside Windows, or how to make room when BitLocker is on), then opens the
+  installer already set to it, with the steps beside it. Manual partitioning is still there.
+- No more "EFI partition too small" warning: Windows' own EFI partition is used as it is
+- USB Wi-Fi: adapters that start in "driver CD" mode switch automatically; more Wi-Fi firmware on the USB stick
+- Wi-Fi doctor: Settings → Wi-Fi (and a notification at login) explains why an adapter isn't working,
+  with a one-click fix (for example, the newer kernel some Realtek USB adapters need)
+- Surface support: one click in Settings → System → Drivers & hardware (or the welcome) installs the
+  linux-surface kernel for touch, pen and cameras; on a Surface Book, the screen detach button too
+
 ## Update 4 · everyday polish
 - Lock screen PIN (Settings → Accounts → Sign-in options): unlocks the lock screen only; 5 wrong tries and
   only your password works for 15 minutes

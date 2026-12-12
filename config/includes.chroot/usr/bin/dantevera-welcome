@@ -4,6 +4,8 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 state="${XDG_STATE_HOME:-$HOME/.local/state}/dantevera"
 [ -f "$cfg/hypr/dantevera-theme.conf" ] || dantevera-theme signal-red --no-reload
 sleep 2
+# A Wi-Fi adapter that needs a fix (newer kernel, driver-CD mode)? Say so, with a button.
+(sleep 8; dantevera-wifi-check --notify) &
 if [ ! -f "$state/welcome-shown" ]; then
     mkdir -p "$state" && touch "$state/welcome-shown"
     exec dantevera-hello

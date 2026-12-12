@@ -64,6 +64,41 @@ def nvidia_recommendation():
     return m.group(1) if m else "nvidia-driver"
 
 
+def surface_model():
+    """'Surface Book 2' etc. on a Microsoft Surface, else ''."""
+    vendor = read("/sys/class/dmi/id/sys_vendor").strip()
+    product = read("/sys/class/dmi/id/product_name").strip()
+    return product if vendor.startswith("Microsoft") and product.startswith("Surface") else ""
+
+
+SURFACE_SCRIPT = r"""set -e
+echo "Installing Surface support from the linux-surface project (github.com/linux-surface)."
+echo "It adds their kernel with touch screen, pen, cameras, battery and buttons support,"
+echo "and their package source, so it keeps updating with the rest of DanteVera."
+echo "Your current kernel stays as a backup in the boot menu under 'Advanced options'."
+echo
+wget -qO - https://raw.githubusercontent.com/linux-surface/linux-surface/master/pkg/keys/surface.asc \
+    | gpg --dearmor | sudo dd of=/etc/apt/trusted.gpg.d/linux-surface.gpg status=none
+echo "deb [arch=amd64] https://pkg.surfacelinux.com/debian release main" | sudo tee /etc/apt/sources.list.d/linux-surface.list >/dev/null
+sudo apt-get update
+sudo apt-get install -y linux-image-surface linux-headers-surface iptsd
+case "$(cat /sys/class/dmi/id/product_name)" in
+  "Surface Book"*) sudo apt-get install -y surface-dtx-daemon && sudo systemctl enable surface-dtx-daemon || true ;;
+esac
+if mokutil --sb-state 2>/dev/null | grep -qi enabled; then
+  echo
+  echo "Secure Boot is on, so the Surface kernel's key has to be added once."
+  sudo apt-get install -y linux-surface-secureboot-mok
+  echo
+  echo "After restarting, a blue screen appears: choose Enroll MOK → Continue → Yes,"
+  echo "and type the password:  surface"
+fi
+sudo update-grub
+echo
+echo "Done. Restart to use the Surface kernel."
+"""
+
+
 class SetupBackend:
     def __init__(self):
         self.fake = bool(os.environ.get("DV_FAKE"))
@@ -103,6 +138,7 @@ class SetupBackend:
             "windows": read("/var/lib/dantevera/windows").strip(),
             "shared": os.path.ismount("/mnt/Shared"),
             "busy": self.busy,
+            "surface": surface_model(), "surface_kernel": "surface" in kernel,
             "desk": self._desk_state(),
         }
 
@@ -135,6 +171,7 @@ class SetupBackend:
                 "tailscale": {"installed": False, "on": False}, "remote": False,
                 "dictation": False, "fingerprint": False, "vera": True, "gaming_tweaks": True, "busy": None,
                 "windows": "/dev/nvme0n1p1@/EFI/Microsoft/Boot/bootmgfw.efi:Windows Boot Manager:Windows:efi", "shared": True,
+                "surface": "Surface Book 2", "surface_kernel": False,
             }
         return dict(st, busy=self.busy, desk=self._desk_state())
 
@@ -212,6 +249,8 @@ echo "Restarting into: $entry (next start only; after that DanteVera is the defa
 sudo grub-reboot "$entry" && sleep 2 && systemctl reboot
 """
             return self._terminal(key, "Restart into Windows", script)
+        if key == "surface":
+            return self._terminal(key, "Surface support", SURFACE_SCRIPT, lambda: fake_set(surface_kernel=True))
         if key == "titlebars":
             if self.rpc_state()["desk"]["titlebars"]:
                 if self.fake:

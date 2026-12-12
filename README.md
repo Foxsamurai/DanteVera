@@ -263,6 +263,20 @@ When an update changes a default settings file, add a migration in
 `config/includes.chroot/usr/share/dantevera/migrations/` (see the README there). It updates users who
 never edited that file and leaves a `.dantevera-new` copy for users who did.
 
+## Installing (the easy way)
+
+In the live session, open **Install DanteVera** (Start, or the last step of the welcome). It checks your
+drives and recommends one option, in this order: an empty drive; free space you made next to Windows;
+alongside Windows (it shrinks Windows a little); or, if BitLocker is on, the exact steps to make room
+from Windows, with a Restart into Windows button. The installer opens already set to that choice, with the
+steps listed beside it. Manual partitioning is always available under Other ways.
+
+## Wi-Fi adapters
+
+Most work right away. If one doesn't, open Settings → Wi-Fi (DanteVera also notifies you at login):
+it names the adapter and the fix, such as the newer kernel some Realtek USB adapters need. From a
+terminal, `dantevera-wifi-check` prints the same diagnosis.
+
 ## Dual boot with Windows
 
 Works best on disks of 128 GB or more. Suggested split for 128 GB: Windows 55 GB, DanteVera 50 GB,

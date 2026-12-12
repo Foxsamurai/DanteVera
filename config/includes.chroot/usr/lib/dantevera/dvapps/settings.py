@@ -252,6 +252,11 @@ class SettingsBackend:
             row("Kernel", "Newest kernel from Debian backports: helps with very new hardware. The current one stays as a backup.",
                 buttons(("Use newer kernel", "setup", "kernel")), info(st["kernel"] + (" · Secure Boot on" if st["secure_boot"] else ""))),
         ]
+        if st["surface"]:
+            rows.insert(0, row(f"{st['surface']} support", "Touch screen, pen, cameras, battery and buttons need the Surface kernel from the linux-surface project."
+                               + (" The Surface Book's screen detach button works too." if st["surface"].startswith("Surface Book") else ""),
+                               None if st["surface_kernel"] else buttons(("Install Surface support", "setup", "surface", True)),
+                               ok("Surface kernel running") if st["surface_kernel"] else warn("Not installed yet")))
         if st["windows"]:
             rows.append(row("Windows", "Installed next to DanteVera.", buttons(("Restart into Windows", "setup", "windows")), ok("In the boot menu")))
         if st["shared"]:
@@ -331,11 +336,20 @@ class SettingsBackend:
             row("Advanced network settings", "Wired, VPN, fixed addresses.", buttons(("Open", "launch", "nm-connection-editor"))),
         ]}]
 
+    def _wifi_problems(self):
+        from . import wifidoc
+        d = wifidoc.diagnose(self.fake and getattr(self, "_fake_wifi_problem", True))
+        if not d["problems"]:
+            return []
+        return [{"title": "Fix Wi-Fi", "rows": [row(p["title"], p["text"], buttons((p["fix_label"], "wifi_fix", p["fix"], True)) if p["fix"] else None,
+                                                    warn("Needs a fix"), icon="wifi") for p in d["problems"]]}]
+
     def _p_wifi(self):
         w = self.sys.wifi()
+        doctor = self._wifi_problems()
         if not w["available"]:
-            return [{"rows": [row("Wi-Fi", None, None, info("No Wi-Fi adapter found"))]}]
-        groups = [{"rows": [row("Wi-Fi", None, switch("wifi", w["enabled"]))]}]
+            return doctor + [{"rows": [row("Wi-Fi", "No working Wi-Fi adapter yet." + (" See above." if doctor else " Plug in a USB Wi-Fi adapter, or use a cable."), None, info("Not found"))]}]
+        groups = doctor + [{"rows": [row("Wi-Fi", None, switch("wifi", w["enabled"]))]}]
         if w["enabled"]:
             nets = []
             for n in w["networks"]:
@@ -602,6 +616,14 @@ class SettingsBackend:
                 s.wifi_connect(ssid, input or None)
             else:
                 s.wifi_do(verb, ssid)
+        elif action == "wifi_fix":
+            from . import wifidoc
+            if arg == "kernel":
+                self.setup.rpc_action("kernel")
+            elif self.fake:
+                self._fake_wifi_problem = False
+            elif not wifidoc.fix(arg):
+                raise ValueError("Unknown fix")
         elif action == "pick_wallpaper":
             path = s.pick_picture()
             if path:

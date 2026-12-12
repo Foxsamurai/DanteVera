@@ -27,6 +27,11 @@ const VIEWS = {
   wifi: () => {
     const w = S.wifi;
     const out = [el('h1', {}, "Let's connect you"), el('p', { class: 'lead' }, 'Pick your Wi-Fi so updates, apps and Vera\'s models can download. No Wi-Fi or using a cable? Skip.')];
+    if (S.wifi_problems.length) {
+      out.push(el('div', { class: 'list', style: 'margin-bottom:14px' }, S.wifi_problems.map((p) => el('div', { class: 'item' }, el('span', { class: 'led amber' }),
+        el('div', {}, el('div', { class: 'n' }, p.title), el('div', { class: 'd' }, p.text)),
+        p.fix ? el('button', { type: 'button', class: 'primary', onclick: (e) => run('wifi_fix', p.fix, e.currentTarget) }, p.fix_label) : el('span')))));
+    }
     if (!w.available) return out.concat(el('p', { class: 'lead' }, 'No Wi-Fi adapter was found. If you use a cable, you’re already connected.'));
     if (!w.enabled) return out.concat(el('button', { type: 'button', class: 'primary', onclick: () => change('wifi', true) }, 'Turn on Wi-Fi'));
     const list = el('div', { class: 'list' });
@@ -82,6 +87,7 @@ const VIEWS = {
         line(s.snapshots, 'Snapshots', 'Undo any update or change, from Settings or the boot menu.', null),
         line(s.auto_updates, 'Automatic security updates', 'Security fixes install in the background, after a snapshot.', 'auto_updates', 'Turn on'),
         line(s.firewall, 'Firewall', 'Blocks connections coming in from the network.', 'firewall', 'Turn on'),
+        S.surface && !S.surface_kernel ? line(false, `${S.surface}: touch screen and pen`, 'Needs the Surface kernel (about 5 minutes, needs internet). Your current kernel stays as a backup.', 'surface', 'Install') : null,
         g.vendor === 'nvidia' && !g.nvidia_loaded ? line(false, 'NVIDIA graphics driver', `${g.names[0] || 'NVIDIA card'}: needed for games and smooth graphics.`, 'nvidia', 'Install') : null),
     ];
   },
@@ -102,7 +108,8 @@ const VIEWS = {
       el('div', { class: 'tip' }, el('span', { class: 'key' }, 'Super'), el('p', {}, 'Tap it for Start: every app, search, and power.')),
       el('div', { class: 'tip' }, el('span', { class: 'key' }, 'Super  I'), el('p', {}, 'Settings: display, Wi-Fi, sound, Bluetooth, everything.')),
       el('div', { class: 'tip' }, el('span', { class: 'key' }, 'Super  A'), el('p', {}, 'Ask Vera, your assistant. She runs on this computer.'))),
-    S.live ? el('p', { class: 'lead', style: 'margin-top:22px' }, 'To keep DanteVera, open Start and choose Install DanteVera.') : null,
+    S.live ? el('p', { class: 'lead', style: 'margin-top:22px' }, 'Like it? Installing takes about 10 minutes, and DanteVera picks the easiest way for your computer.') : null,
+    S.live ? el('button', { type: 'button', class: 'primary', onclick: () => call('open_installer') }, 'Install DanteVera') : null,
   ],
 };
 

@@ -1,7 +1,11 @@
-#!/bin/sh
-# Start the installer from the live session (runs as root inside Hyprland).
-if [ ! -d /run/live ]; then
-    notify-send -i dantevera "DanteVera" "DanteVera is already installed on this computer."
-    exit 0
-fi
-exec sudo -E env QT_QPA_PLATFORM=wayland XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" WAYLAND_DISPLAY="$WAYLAND_DISPLAY" calamares "$@"
+#!/usr/bin/env python3
+"""Install DanteVera (from the live USB session). Looks at your drives, picks the simplest safe way,
+and opens the installer already set to it. Add --serve to open it in a browser (DV_FAKE=1 pretends)."""
+import os
+import sys
+
+sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
+from dvapps.webapp import run  # noqa: E402
+from dvapps.install import InstallBackend  # noqa: E402
+
+run("install", InstallBackend, "Install DanteVera", size=(1060, 800))
