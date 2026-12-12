@@ -30,7 +30,7 @@ Super + Shift + 1 … 5    Move window to workspace
 Super + ← / →            Snap window to a half (tiled: move focus)
 Super + ↑ / ↓            Maximize / restore or minimize
 Super + Shift + arrows   Move window
-Super + drag             Move / resize (left / right mouse)
+Super or Alt + drag      Move / resize (left / right mouse)
 Super + L                Lock screen
 Print / Super + Shift + S  Screenshot an area
 Shift + Print            Screenshot the whole screen

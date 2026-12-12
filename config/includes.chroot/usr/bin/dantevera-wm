@@ -7,6 +7,7 @@
   dantevera-wm snap left|right|up|down
                                floating: snap to a half / maximize / restore-or-minimize
                                tiled: move focus that way"""
+import json
 import os
 import socket
 import sys
@@ -47,8 +48,67 @@ def place(c, x, y, w, h):
     desk.hypr(f"dispatch movewindowpixel exact {int(x)} {int(y)},address:{a}")
 
 
+STATE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dantevera-wm.json")
+
+
+def _state():
+    try:
+        with open(STATE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _save(st):
+    try:
+        with open(STATE, "w") as f:
+            json.dump(st, f)
+    except OSError:
+        pass
+
+
 def is_max(c):
-    return c.get("fullscreen") == 1  # 1 = maximized, 2 = fullscreen
+    """Maximized the Windows way (a big floating window), or Hyprland's own maximize."""
+    return c["address"] in _state() or c.get("fullscreen") == 1
+
+
+def max_on(c):
+    """Maximize like Windows: the window fills the screen above the taskbar but stays an ordinary
+    window, so others can still come in front and take focus. (Hyprland's own maximize keeps every
+    other window behind it and won't let them be focused.)"""
+    a = c["address"]
+    st = _state()
+    if c.get("fullscreen") == 1:
+        desk.hypr(f"dispatch focuswindow address:{a}")
+        desk.hypr("dispatch fullscreenstate 0 0")
+        time.sleep(0.05)
+        c = next((x for x in desk.hypr_json("clients") or [] if x["address"] == a), c)
+    m = monitor_of(c)
+    if not m:
+        return
+    x, y, w, h = usable(m)
+    if a not in st:
+        cw, ch = c["size"]
+        if cw >= w * 0.95 and ch >= h * 0.95:  # opened maximized: come back to a sensible size
+            cw, ch = w * 0.7, h * 0.75
+            st[a] = [x + (w - cw) / 2, y + (h - ch) / 2, cw, ch]
+        else:
+            st[a] = [c["at"][0], c["at"][1], cw, ch]
+        _save(st)
+    if not c.get("floating"):
+        desk.hypr(f"dispatch setfloating address:{a}")
+    place(c, x - GAP + 2, y - GAP + 2, w + 2 * GAP - 4, h + 2 * GAP - 4)
+
+
+def max_off(c):
+    st = _state()
+    g = st.pop(c["address"], None)
+    _save(st)
+    if c.get("fullscreen") == 1:
+        desk.hypr(f"dispatch focuswindow address:{c['address']}")
+        desk.hypr("dispatch fullscreenstate 0 0")
+    if g:
+        place(c, *g)
 
 
 def minimize():
@@ -58,8 +118,15 @@ def minimize():
 
 
 def maximize():
-    if active():
+    c = active()
+    if not c:
+        return
+    if not c.get("floating"):  # tiled windows use Hyprland's maximize
         desk.hypr("dispatch fullscreen 1")
+    elif c["address"] in _state():
+        max_off(c)
+    else:
+        max_on(c)
 
 
 def snap(direction):
@@ -71,16 +138,20 @@ def snap(direction):
         return
     if direction == "up":
         if not is_max(c):
-            desk.hypr("dispatch fullscreen 1")
+            max_on(c)
         return
     if direction == "down":
         if is_max(c):
-            desk.hypr("dispatch fullscreen 1")
+            max_off(c)
         else:
             minimize()
         return
     if is_max(c):
-        desk.hypr("dispatch fullscreen 1")
+        st = _state()
+        st.pop(c["address"], None)
+        _save(st)
+        if c.get("fullscreen") == 1:
+            desk.hypr("dispatch fullscreenstate 0 0")
         time.sleep(0.05)
     m = monitor_of(c)
     if not m:
@@ -122,6 +193,9 @@ def daemon():
     if floating_mode():  # windows opened before the helper started (e.g. Firefox at login) float too
         try:
             desk.float_existing()
+            for c in desk.hypr_json("clients") or []:
+                if c.get("fullscreen") == 1:
+                    max_on(c)
         except Exception:
             pass
     while True:
@@ -173,6 +247,17 @@ def handle(line):
             elif c and c["address"] == addr and c.get("floating"):
                 # Like Windows: the window you click or switch to comes to the front
                 desk.hypr(f"dispatch alterzorder top,address:{addr}")
+        elif event == "fullscreen" and data.strip() == "1" and floating_mode():
+            c = active()
+            if c and c.get("fullscreen") == 1 and c.get("floating"):  # maximize, not real fullscreen (games, F11)
+                if c["address"] in _state():
+                    max_off(c)   # the app's maximize button again = restore
+                else:
+                    max_on(c)
+        elif event == "closewindow":
+            st = _state()
+            if st.pop("0x" + data.strip().removeprefix("0x"), None):
+                _save(st)
         elif event in ("minimize", "minimized"):
             # A minimize button (an app's own, or a taskbar click) asked for it
             addr, _, state = data.partition(",")
@@ -186,6 +271,10 @@ def handle(line):
             time.sleep(0.12)  # let the app pick its size first
             if floating_mode():
                 make_floating(addr)
+                c = next((x for x in desk.hypr_json("clients") or [] if x["address"] == addr), None)
+                if c and c.get("fullscreen") == 1:  # opened maximized (Firefox remembers it)
+                    max_on(c)
+                    return
             keep_on_screen(addr)
     except Exception as e:  # never let one odd event stop the daemon
         print("dantevera-wm:", e, file=sys.stderr)

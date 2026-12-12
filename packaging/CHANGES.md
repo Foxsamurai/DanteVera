@@ -1,5 +1,12 @@
 # DanteVera changes
 
+## Update 10 · maximize like Windows
+- Maximized windows (Firefox!) no longer sit behind everything and keep the keyboard: maximize now
+  makes an ordinary big window, so clicking another window brings it forward and gives it the keyboard.
+  The app's own maximize button, double-clicking its title and Super + ↑ / ↓ all work this way.
+- Alt + drag moves any window by grabbing it anywhere (Super + drag still works)
+- dantevera-report: a short desktop report to send when something looks wrong
+
 ## Update 9 · power button, keyboard, a taskbar that stays
 - Power button: press to lock, hold for 5 seconds to shut down (after a restart)
 - Login screen: the on-screen keyboard only appears when you press the ⌨ key (bottom right)
