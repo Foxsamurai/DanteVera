@@ -36,3 +36,4 @@
 2026-12-12 DXVK 3.2.1 for Windows games
 2026-12-12 1.0.40 Windows games: official DXVK as dantevera-dxvk (weekly CI), 32-bit XComposite
 2026-12-12 1.0.41 Publishing: each workflow queues separately and retries pushes to the site
+2026-12-12 1.0.42 ISO: bake in title bars and DXVK from the update site; thermald and video acceleration
