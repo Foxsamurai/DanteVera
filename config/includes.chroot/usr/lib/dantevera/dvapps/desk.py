@@ -197,7 +197,9 @@ def desktop_conf(s, monitors):
             "    }",
             "}",
             f"env = XCURSOR_SIZE,{int(s['cursor_size'])}",
-            f"env = HYPRCURSOR_SIZE,{int(s['cursor_size'])}", ""]
+            f"env = HYPRCURSOR_SIZE,{int(s['cursor_size'])}", "",
+            "# The pointer stays where you left it when a window opens or gets focus", "cursor {",
+            "    no_warps = true", "}", ""]
     if s["reduce_motion"]:
         out += ["# Settings → Accessibility → Reduce motion", "animations {", "    enabled = false", "}", ""]
     if s["mode"] == "floating":

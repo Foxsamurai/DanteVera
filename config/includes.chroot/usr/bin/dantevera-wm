@@ -101,6 +101,15 @@ def max_on(c):
     if not c.get("floating"):
         desk.hypr(f"dispatch setfloating address:{a}")
     place(c, x - GAP + 2, y - GAP + 2, w + 2 * GAP - 4, h + 2 * GAP - 4)
+    refocus(a)
+
+
+def refocus(a):
+    """Give the keyboard back to the window after its maximize state changed (leaving Hyprland's
+    maximize can leave it showing but not taking typing)."""
+    time.sleep(0.05)
+    desk.hypr(f"dispatch focuswindow address:{a}")
+    desk.hypr(f"dispatch alterzorder top,address:{a}")
 
 
 def max_off(c):
@@ -112,6 +121,7 @@ def max_off(c):
         desk.hypr("dispatch fullscreenstate 0 0")
     if g:
         place(c, *g)
+    refocus(c["address"])
 
 
 def minimize():

@@ -20,7 +20,7 @@ margins() {
     local bar
     bar=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("taskbar","top"))' \
           "$CFG/dantevera/desktop.json" 2>/dev/null || echo top)
-    if [[ "$bar" == bottom ]]; then echo "20, 20, 20, 32"; else echo "20, 32, 20, 20"; fi
+    if [[ "$bar" == bottom ]]; then echo "16, 16, 4, 32"; else echo "16, 32, 4, 16"; fi
 }
 
 # The icons' positions are written when the desktop closes cleanly (not when the session is cut
