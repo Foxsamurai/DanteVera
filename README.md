@@ -81,12 +81,15 @@ The live user is `dante` and the password is `live`. To install, open the menu
 | Super + Shift + G | Games menu |
 | Super + Shift + F | Flash Station |
 | Super + W / Alt + F4 | Close window |
+| Ctrl + Shift + Esc | Task Manager |
+| Super + Z | Snap layouts |
 | Super + H | Minimize window (click it in the taskbar to bring it back) |
 | Super + I | Settings |
 | Super + F / T | Fullscreen / float a window |
 | Super + 1…5 | Switch workspace (Shift moves the window there) |
 | Super + ← / → | Snap the window to a half (tiled mode: move focus) |
-| Super + ↑ / ↓ | Maximize / restore or minimize |
+| Super + ↑ / ↓ | Maximize / restore or minimize; on a half, make it a quarter |
+| Alt or Super + drag | Move a window from anywhere in it (right button resizes) |
 | Super + Shift + arrows | Move the window |
 | Super + L | Lock |
 | Print or Super + Shift + S / Shift + Print | Screenshot an area / the whole screen |
