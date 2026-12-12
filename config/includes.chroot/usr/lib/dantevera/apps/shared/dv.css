@@ -242,3 +242,47 @@ input, select, textarea { transition: border-color 120ms ease-out; }
 .dv-menu button:disabled { opacity: .4; }
 .dv-menu kbd { font: 11px var(--mono); color: var(--muted); }
 .dv-menu button:hover:not(:disabled) kbd { color: #FFD6CE; }
+
+/* ---- One look for every app (matches Settings) ----
+   Plain sentence-case words instead of engraved all-caps labels, regular type on buttons, slightly
+   larger text, and simple cards without cut corners or screws. Colours, keys and LEDs stay. */
+body { font-size: 14.5px; }
+.header { height: 54px; gap: 12px; }
+.header h1 { font: 600 17px var(--sans); letter-spacing: 0; text-transform: none; }
+body .lbl,
+body .panel h2,
+body label.field,
+body .pill,
+body .ring .label span,
+body .panel h2 .sub,
+body .setup-step,
+body .intro h2,
+body .hello h2,
+body .md h3,
+body .md h4,
+body .md h5,
+body .approval .bar-head b,
+body .setup b,
+body .choice .tag,
+body .app-row .state,
+body .best .tag,
+body .last .label,
+body .action .which,
+body .grid-table th,
+body .steps li,
+body .tile span,
+body .tile .nm {
+  font-family: var(--sans); text-transform: none; letter-spacing: 0;
+}
+body .intro h2, body .hello h2 { font-size: 16px; }
+.lbl, label.field { font-size: 13px; font-weight: 600; color: var(--soft); }
+.panel h2 { font-size: 15px; font-weight: 600; color: var(--ink); }
+.panel h2 .sub { font-size: 12.5px; font-weight: 400; }
+.pill { font-size: 12.5px; font-weight: 500; border-radius: 2px; }
+button, .btn { font-family: var(--sans); font-size: 13.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+button.small { font-size: 12.5px; }
+.panel { clip-path: none; border-radius: 4px; }
+.panel.screws::before, .panel.screws::after { display: none; }
+input, select, textarea { font-family: var(--sans); font-size: 14px; border-radius: 2px; }
+input.mono, textarea.mono, .log { font-family: var(--mono); }
+.toast { font-family: var(--sans); font-size: 13.5px; }

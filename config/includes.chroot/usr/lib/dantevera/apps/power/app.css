@@ -6,7 +6,7 @@ html, body { background: transparent; }
 .box h1 { margin: 0; font: 600 30px var(--sans); }
 .box p { margin: 8px 0 30px; color: var(--muted); }
 .keys { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; max-width: 1100px; margin: 0 auto; }
-.pk { width: 124px; height: 124px; min-height: 0; flex-direction: column; gap: 12px; font-size: 12px;
+.pk { width: 124px; height: 124px; min-height: 0; flex-direction: column; gap: 12px; font-size: 13.5px;
       white-space: normal; text-align: center; line-height: 1.3; padding: 0 10px; }
 .pk svg { width: 30px; height: 30px; }
 .pk.danger { color: #fff; border-color: #FF7A66; background: linear-gradient(180deg, #F0513C 0%, var(--accent) 50%, var(--accent-lo) 100%); }
