@@ -161,7 +161,13 @@ def desktop_conf(s, monitors):
         out += ["# Settings → Accessibility → Reduce motion", "animations {", "    enabled = false", "}", ""]
     if s["mode"] == "floating":
         out += ["# Floating windows, like Windows: drag, resize, snap with Super+arrows",
-                "windowrule = float on, match:class .*", ""]
+                "windowrule = float on, match:class .*",
+                "# Click a window to focus it (hovering doesn't steal focus)",
+                "input {",
+                "    follow_mouse = 2",
+                "}",
+                "# Title bars with minimize, maximize and close on GTK apps (Files, Terminal…)",
+                "env = GTK_CSD,1", ""]
     top = s["taskbar"] == "top"
     y = BAR_H + 6
     out += ["# The Start menu",
@@ -279,6 +285,12 @@ def _cursor_theme():
 
 def _gnome_settings(s):
     """Text size, cursor size and animations for GTK and other apps that read GNOME's settings."""
+    try:  # minimize, maximize and close buttons on apps that draw their own title bar
+        subprocess.run(["gsettings", "set", "org.gnome.desktop.wm.preferences", "button-layout",
+                        "appmenu:minimize,maximize,close" if s["mode"] == "floating" else "appmenu:close"],
+                       capture_output=True, timeout=3)
+    except Exception:
+        pass
     want = {"text-scaling-factor": f"{float(s['text_scale']):.2f}", "cursor-size": str(int(s["cursor_size"])),
             "enable-animations": "false" if s["reduce_motion"] else "true"}
     for key, val in want.items():

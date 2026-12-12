@@ -52,7 +52,7 @@
         "icon-size": 16,
         "icon-theme": "Papirus-Dark",
         "tooltip-format": "{title}",
-        "on-click": "activate",
+        "on-click": "minimize-raise",
         "on-click-middle": "close",
         "on-click-right": "fullscreen",
         "app_ids-mapping": {

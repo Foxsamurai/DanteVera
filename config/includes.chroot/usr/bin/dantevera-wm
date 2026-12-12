@@ -141,6 +141,22 @@ def daemon():
         time.sleep(1)
 
 
+def floating_mode():
+    try:
+        return desk.load()["mode"] == "floating"
+    except Exception:
+        return True
+
+
+def make_floating(addr):
+    """Floating mode: every new window floats (some apps start before the rule, or ask to tile)."""
+    c = next((c for c in desk.hypr_json("clients") or [] if c["address"] == addr), None)
+    if not c or c.get("floating") or c.get("fullscreen") or c["workspace"]["id"] < 0:
+        return
+    desk.hypr(f"dispatch setfloating address:{addr}")
+    desk.hypr(f"dispatch focuswindow address:{addr}")
+
+
 def handle(line):
     event, _, data = line.partition(">>")
     try:
@@ -149,9 +165,22 @@ def handle(line):
             c = active()
             if c and c["address"] == addr and c["workspace"]["name"] == MIN_WS:
                 restore(addr)
+            elif c and c["address"] == addr and c.get("floating"):
+                # Like Windows: the window you click or switch to comes to the front
+                desk.hypr(f"dispatch alterzorder top,address:{addr}")
+        elif event in ("minimize", "minimized"):
+            # A minimize button (an app's own, or a taskbar click) asked for it
+            addr, _, state = data.partition(",")
+            addr = "0x" + addr if not addr.startswith("0x") else addr
+            if state.strip() == "1":
+                desk.hypr(f"dispatch movetoworkspacesilent {MIN_WS},address:{addr}")
+            else:
+                restore(addr)
         elif event == "openwindow":
             addr = "0x" + data.split(",", 1)[0]
             time.sleep(0.12)  # let the app pick its size first
+            if floating_mode():
+                make_floating(addr)
             keep_on_screen(addr)
     except Exception as e:  # never let one odd event stop the daemon
         print("dantevera-wm:", e, file=sys.stderr)
