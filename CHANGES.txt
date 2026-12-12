@@ -26,3 +26,4 @@
 2026-12-12 --reindex Title bars for Hyprland 0.55.2
 2026-12-12 1.0.31 Title bars made by DanteVera: load dantevera-hyprbars directly, on by default when installed, Settings install/switch
 2026-12-12 1.0.32 Firefox uses DanteVera's title bar; clicking elsewhere closes Start and quick settings; fix popup close regression
+2026-12-12 1.0.33 Add to desktop in Start; title bars stay below the taskbar when maximized/snapped; new windows get focus
