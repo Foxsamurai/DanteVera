@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Auto-rotate for tablets and 2-in-1s (Surface): turns the built-in screen, touch and pen with the
+device, using the accelerometer (iio-sensor-proxy). Turn it off in Settings → System → Display, or
+with Rotation lock in quick settings. Runs at login; does nothing on PCs without the sensor."""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
+from dvapps import desk  # noqa: E402
+
+TRANSFORM = {"normal": 0, "left-up": 1, "bottom-up": 2, "right-up": 3}
+FLAG = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "dantevera-rotate"   # exists = a sensor is here
+
+
+def internal():
+    for m in desk.hypr_json("monitors") or []:
+        if re.match(r"(eDP|DSI|LVDS)", m["name"]):
+            return m
+    return None
+
+
+def apply(orientation):
+    if not desk.load().get("auto_rotate", True):
+        return
+    t = TRANSFORM.get(orientation)
+    m = internal()
+    if t is None or not m or m.get("transform") == t:
+        return
+    mode = f"{m['width']}x{m['height']}@{m.get('refreshRate', 60):.2f}"
+    desk.hypr(f"keyword monitor {m['name']},{mode},{m['x']}x{m['y']},{m['scale']:g},transform,{t}")
+    desk.hypr(f"keyword input:touchdevice:transform {t}")
+    desk.hypr(f"keyword input:tablet:transform {t}")
+
+
+def main():
+    if not internal():
+        return
+    try:
+        p = subprocess.Popen(["monitor-sensor", "--accel"], stdout=subprocess.PIPE, text=True, bufsize=1)
+    except FileNotFoundError:
+        return
+    for line in p.stdout:
+        if "No accelerometer" in line:
+            break
+        m = re.search(r"orientation(?: changed)?: ([a-z-]+)", line)
+        if m:
+            FLAG.touch()
+            apply(m.group(1))
+    FLAG.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    main()

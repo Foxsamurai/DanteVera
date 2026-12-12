@@ -47,7 +47,11 @@ class PanelBackend:
         a = s.audio()
         out = next((x["name"] for x in a["sinks"] if x["default"]), "Speakers")
         prof, _ = s.power_profile()
-        return {"toggles": t, "wifi_name": wifi_name, "bt_count": bt_count, "volume": a["volume"], "muted": a["muted"],
+        run_dir = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+        rotate = self.fake or os.path.exists(os.path.join(run_dir, "dantevera-rotate"))
+        from . import desk
+        rot_lock = not (self.f.get("rot", True) if self.fake else desk.load().get("auto_rotate", True))
+        return {"toggles": t, "wifi_name": wifi_name, "rotate": rotate, "rotation_lock": rot_lock, "bt_count": bt_count, "volume": a["volume"], "muted": a["muted"],
                 "output": out, "brightness": s.brightness(), "battery": s.battery(), "profile": prof, "media": media,
                 "notifications": notifs, "user": os.environ.get("USER", "you")}
 
@@ -89,6 +93,19 @@ class PanelBackend:
     def rpc_wifi_disconnect(self, ssid):
         self.sys.wifi_do("disconnect", ssid)
         return self.sys.wifi()
+
+    def rpc_keyboard(self):
+        if not self.fake:
+            spawn("dantevera-osk", "toggle")
+        return {"ok": True}
+
+    def rpc_rotation_lock(self, on):
+        if self.fake:
+            self.f["rot"] = not on
+        else:
+            from . import desk
+            desk.set_value("auto_rotate", not on)
+        return self.rpc_state()
 
     def rpc_volume(self, pct):
         self.sys.set_volume(int(pct))

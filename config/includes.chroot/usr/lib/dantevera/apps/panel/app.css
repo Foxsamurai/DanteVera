@@ -2,7 +2,7 @@
 html, body { background: transparent; }
 body.browser { padding: 40px; }
 .qs {
-  width: 400px; display: flex; flex-direction: column; gap: 14px; padding: 14px; background: var(--g1); border: 1px solid var(--line);
+  width: 400px; max-height: 100vh; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 14px; background: var(--g1); border: 1px solid var(--line);
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
 }
 .qs.opening { animation: qs-in 170ms var(--settle) both; }

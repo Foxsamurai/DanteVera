@@ -24,10 +24,10 @@ LAYOUT = CFG / "waybar" / "layout.jsonc"
 DEFAULTS = {"scale": "auto", "mode": "floating", "taskbar": "top", "super_start": True, "icons": True, "titlebars": False,
             # Settings app: input, accessibility, per-monitor resolution and rotation
             "kb_layout": "us", "sensitivity": 0.0, "natural_scroll": True, "tap_to_click": True,
-            "cursor_size": 24, "reduce_motion": False, "text_scale": 1.0, "monitors": {}}
+            "cursor_size": 24, "reduce_motion": False, "text_scale": 1.0, "monitors": {}, "auto_rotate": True}
 SCALES = ["auto", "1", "1.25", "1.5", "1.75", "2"]
 START_W, START_H = 680, 600
-PANEL_W, PANEL_H = 400, 590
+PANEL_W, PANEL_H = 400, 700
 BAR_H = 36
 
 

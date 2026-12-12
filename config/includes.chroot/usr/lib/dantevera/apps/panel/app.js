@@ -6,6 +6,7 @@ const TILES = [
   ['wifi', 'Wi-Fi', 'wifi', 'wifi'], ['bt', 'Bluetooth', 'bluetooth', 'bt'], ['airplane', 'Airplane mode', 'airplane'],
   ['nightlight', 'Night light', 'night', 'display'], ['dnd', 'Do not disturb', 'bell'], ['mic', 'Microphone', 'mic', 'sound'],
   ['awake', 'Stay awake', 'awake'], ['profile', 'Power mode', 'power', 'power-settings'], ['shot', 'Screenshot', 'look'],
+  ['kbd', 'Keyboard', 'desktop'], ['rotlock', 'Rotation lock', 'restart'],
 ];
 const PROFILES = { 'power-saver': 'Best battery', balanced: 'Balanced', performance: 'Best performance' };
 const NEXT = { 'power-saver': 'balanced', balanced: 'performance', performance: 'power-saver' };
@@ -17,6 +18,8 @@ function sub(key) {
   if (key === 'mic') return t.mic ? 'On' : 'Muted';
   if (key === 'profile') return PROFILES[st.profile] || 'Unavailable';
   if (key === 'shot') return 'Pick an area';
+  if (key === 'kbd') return 'On-screen';
+  if (key === 'rotlock') return st.rotation_lock ? 'On' : 'Off';
   return t[key] ? 'On' : 'Off';
 }
 
@@ -26,7 +29,8 @@ function render() {
   const tiles = $('tiles');
   tiles.innerHTML = '';
   TILES.forEach(([key, name, icon, more]) => {
-    const isOn = key === 'profile' ? st.profile && st.profile !== 'balanced' : key === 'shot' ? false : st.toggles[key];
+    if (key === 'rotlock' && !st.rotate) return;
+    const isOn = key === 'profile' ? st.profile && st.profile !== 'balanced' : key === 'rotlock' ? st.rotation_lock : (key === 'shot' || key === 'kbd') ? false : st.toggles[key];
     const t = el('button', { type: 'button', class: 'tile' + (isOn ? ' on' : ''), 'aria-pressed': key in st.toggles ? String(!!isOn) : false, onclick: (e) => tap(key, e) },
       dvIcon(icon, 18), el('span', {}, el('span', { class: 't-name' }, name), el('span', { class: 't-sub' }, sub(key))));
     if (more) t.append(el('span', { class: 'more', title: name + ' settings', 'data-more': more }, '›'));
@@ -54,6 +58,8 @@ async function tap(key, e) {
   if (more) return open(more.dataset.more);
   try {
     if (key === 'shot') return open('screenshot');
+    if (key === 'kbd') { await call('keyboard'); return window.close(); }
+    if (key === 'rotlock') { st = await call('rotation_lock', { on: !st.rotation_lock }); return render(); }
     if (key === 'profile') { if (st.profile) st = await call('profile', { profile: NEXT[st.profile] || 'balanced' }); }
     else st = await call('toggle', { key, on: !st.toggles[key] });
     render();

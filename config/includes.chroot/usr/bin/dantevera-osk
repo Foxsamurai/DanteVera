@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# On-screen keyboard (wvkbd), for touch screens and tablets.
+# Usage: dantevera-osk start    load it hidden at login (only if there's a touch screen)
+#        dantevera-osk toggle   show or hide it (quick settings → Keyboard)
+set -u
+BIN=wvkbd-mobintl
+has_touch() { grep -qiE 'touchscreen|touch screen|ipts|ithc|wacom.*finger|elan.*touch' /proc/bus/input/devices 2>/dev/null; }
+run_hidden() {
+    command -v "$BIN" >/dev/null || return 1
+    setsid "$BIN" --hidden -L 300 -H 360 \
+        --bg 111315 --fg 2a2e33 --fg-sp 202327 --press e0301e --press-sp e0301e \
+        --text e8e8e3 --text-sp b4b8bc --fn "IBM Plex Sans 18" >/dev/null 2>&1 &
+    sleep 0.4
+}
+case "${1:-toggle}" in
+    start)
+        has_touch && ! pgrep -u "$(id -u)" -x "$BIN" >/dev/null && run_hidden ;;
+    toggle)
+        if ! command -v "$BIN" >/dev/null; then
+            notify-send -a DanteVera -i input-keyboard "On-screen keyboard" "It isn't installed yet: run sudo apt install wvkbd" 2>/dev/null; exit 1
+        fi
+        pgrep -u "$(id -u)" -x "$BIN" >/dev/null || run_hidden
+        pkill -RTMIN -u "$(id -u)" -x "$BIN" ;;
+    *) sed -n '2,4p' "$0"; exit 1 ;;
+esac
+exit 0

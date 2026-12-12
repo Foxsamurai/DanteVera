@@ -50,7 +50,7 @@ NAV = [
     ("update", "Update", "restart", "DanteVera and app updates", []),
 ]
 KEYWORDS = {
-    "display": "screen scale zoom bigger smaller resolution refresh hz brightness night light rotate orientation monitor",
+    "display": "screen scale zoom bigger smaller resolution refresh hz brightness night light rotate rotation auto-rotate orientation monitor tablet",
     "sound": "volume speakers headphones microphone mic audio mute output input",
     "notifications": "do not disturb dnd quiet",
     "power": "battery sleep screen off power mode performance saver",
@@ -176,6 +176,9 @@ class SettingsBackend:
         if b is not None:
             rows.append(row("Brightness", None, slider("brightness", b, 5, 100, 5)))
         rows.append(row("Night light", "Warmer colors in the evening, easier on your eyes.", switch("night", self.sys.night())))
+        if self.fake or os.path.exists(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dantevera-rotate")):
+            rows.append(row("Rotate automatically", "Turns the screen, touch and pen when you turn the device (tablets, Surface).",
+                            switch("auto_rotate", d.get("auto_rotate", True))))
         groups.append({"title": "Scale & brightness", "rows": rows})
         for m in mons:
             o = d["monitors"].get(m["name"], {})
@@ -557,7 +560,7 @@ class SettingsBackend:
             s.set_monitor(sub, **{key: int(value) if key == "transform" else str(value)})
         elif key in ("scale", "mode", "taskbar"):
             s.desk_set(key, str(value))
-        elif key in ("super_start", "icons", "tap_to_click", "natural_scroll", "reduce_motion"):
+        elif key in ("super_start", "icons", "tap_to_click", "natural_scroll", "reduce_motion", "auto_rotate"):
             s.desk_set(key, bool(value))
         elif key == "sensitivity":
             s.desk_set("sensitivity", max(-1.0, min(1.0, float(value) / 10)))

@@ -257,3 +257,5 @@ gnupg
 # Backups of your files (Settings → System → Backup), and hotel/café Wi-Fi sign-in detection
 deja-dup
 network-manager-config-connectivity-debian
+iio-sensor-proxy
+wvkbd

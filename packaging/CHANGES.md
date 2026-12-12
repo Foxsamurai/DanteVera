@@ -1,5 +1,10 @@
 # DanteVera changes
 
+## Update 14 · tablet features
+- Auto-rotate on tablets and 2-in-1s like the Surface Book: the screen, touch and pen turn with the
+  device (Settings → System → Display, and Rotation lock in quick settings)
+- On-screen keyboard: Keyboard in quick settings (loads by itself on PCs with a touch screen)
+
 ## Update 13 · snap layouts
 - Super + Z: pick a layout (halves, two-thirds, thirds, quarters…) and a spot for the window you're using
 - Super + arrows work like Windows: ← / → snap to a half, then ↑ / ↓ make it a quarter; the opposite
