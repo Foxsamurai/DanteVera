@@ -43,3 +43,4 @@
 2026-12-12 1.0.46 Desktop icons: keep their places across restarts (save before power actions), space the grid away from the taskbar on whichever side it is
 2026-12-12 1.0.47 Updates: Check for updates really looks online (no password), automatic check every 3 hours, Update DanteVera launcher
 2026-12-12 1.0.48 Pointer stays put when windows open; maximized windows always get the keyboard; desktop icons reach the right edge
+2026-12-12 1.0.49 Desktop icons: split leftover width so the right edge is usable; trust desktop shortcuts
