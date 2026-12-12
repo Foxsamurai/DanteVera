@@ -8,13 +8,15 @@ name=$(basename "$file")
 export WINEPREFIX="${WINEPREFIX:-$HOME/.wine}"
 have32() { dpkg-query -W -f='${Status}' dxvk-wine32:i386 2>/dev/null | grep -q "ok installed"; }
 have64() { dpkg-query -W -f='${Status}' dxvk-wine64 2>/dev/null | grep -q "ok installed"; }
-options=("Run it" "Run it with Wine's own graphics (if it looks wrong)")
+options=("Run it" "Run it with Wine's own graphics (if it looks wrong)" "Run it and make a problem report")
 have32 && have64 || options+=("Install faster game graphics (DXVK) first")
 options+=("Cancel")
 choice=$(printf '%s\n' "${options[@]}" |
     fuzzel --dmenu --prompt "Run Windows program \"$name\"?  " --lines "${#options[@]}" --width 60 2>/dev/null) || exit 0
 case "$choice" in
     "Run it"|"Run it with Wine's own graphics (if it looks wrong)") ;;
+    "Run it and make a problem report")
+        report=1; choice="Run it" ;;
     "Install faster game graphics (DXVK) first")
         dantevera-terminal --title "Game graphics" -e bash -lc 'echo "Installing DXVK: runs Windows games'"'"' graphics through Vulkan (faster, fewer glitches)."; echo; sudo apt-get update && sudo apt-get install -y dxvk dxvk-wine64 dxvk-wine32:i386 && echo && echo "Done. Open the program again."; echo; read -rp "Press Enter to close" _'
         exit 0 ;;
@@ -43,7 +45,32 @@ fi
 cd "$(dirname "$file")" || exit 1
 run=(wine)
 command -v gamemoderun >/dev/null && run=(gamemoderun wine)
+# Every run keeps a short log (the last one per program), for when something goes wrong.
+logdir="${XDG_CACHE_HOME:-$HOME/.cache}/dantevera/windows-programs"; mkdir -p "$logdir"
+log="$logdir/${name%.*}.log"
+if [[ "${report:-}" ]]; then
+    # Problem report: DXVK's overlay shows whether DXVK is really drawing (top left), and Wine
+    # writes its errors. The report opens when the program closes.
+    export DXVK_HUD="devinfo,fps,api,memory" WINEDEBUG="err+all,fixme-all"
+    {
+        echo "DanteVera problem report: $name   $(date)"
+        echo "Wine: $(wine --version 2>&1)"
+        echo "DXVK 64-bit: $(dpkg-query -W -f='${Version}' dxvk-wine64 2>/dev/null || echo no)   32-bit: $(dpkg-query -W -f='${Version}' dxvk-wine32:i386 2>/dev/null || echo no)"
+        echo "Program: $(file -b "$file" 2>/dev/null | cut -c1-80)"
+        echo "Graphics: $(glxinfo -B 2>/dev/null | grep -m1 'renderer string' | sed 's/.*: //')"
+        echo "Vulkan: $(vulkaninfo --summary 2>/dev/null | grep -m1 deviceName | sed 's/.*= //')"
+        echo "DLL links: 32-bit d3d9 -> $(readlink "$WINEPREFIX/drive_c/windows/syswow64/d3d9.dll" || echo "Wine's own"), 64-bit d3d9 -> $(readlink "$WINEPREFIX/drive_c/windows/system32/d3d9.dll" || echo "Wine's own")"
+        echo "---- Wine output ----"
+    } > "$log"
+    case "${file,,}" in
+        *.msi) "${run[@]}" msiexec /i "$file" >> "$log" 2>&1 ;;
+        *)     "${run[@]}" "$file" >> "$log" 2>&1 ;;
+    esac
+    { echo "---- exit code $? ----"; } >> "$log"
+    xdg-open "$log" >/dev/null 2>&1 &
+    exit 0
+fi
 case "${file,,}" in
-    *.msi) exec "${run[@]}" msiexec /i "$file" ;;
-    *)     exec "${run[@]}" "$file" ;;
+    *.msi) exec "${run[@]}" msiexec /i "$file" > "$log" 2>&1 ;;
+    *)     exec "${run[@]}" "$file" > "$log" 2>&1 ;;
 esac
