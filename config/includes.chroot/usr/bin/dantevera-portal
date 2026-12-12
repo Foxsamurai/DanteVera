@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Hotel, café and airport Wi-Fi: when the network wants you to sign in first, show a notification
+# that opens the sign-in page. Runs at login; uses NetworkManager's connectivity check.
+set -u
+open_signin() { xdg-open "http://neverssl.com/" >/dev/null 2>&1 & }
+notify() {
+    a=$(notify-send -a DanteVera -i network-wireless -A signin="Sign in" -w \
+        "This Wi-Fi wants you to sign in" "Open the sign-in page to start using the internet." 2>/dev/null)
+    [[ "$a" == signin ]] && open_signin
+}
+last=""
+nmcli monitor 2>/dev/null | while IFS= read -r line; do
+    if [[ "${line,,}" == *connectivity*portal* ]]; then
+        [[ "$last" == portal ]] || notify &
+        last=portal
+    elif [[ "${line,,}" == *connectivity* ]]; then
+        last=""
+    fi
+done

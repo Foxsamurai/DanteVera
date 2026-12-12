@@ -57,3 +57,22 @@ body.browser { padding: 40px; }
 .notifs .count { min-width: 24px; height: 22px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; font: 600 12px var(--mono); color: #fff; background: var(--accent); border-radius: 2px; }
 .notifs .count:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .qs.opening { animation: none; } }
+
+/* Wi-Fi list */
+.wifi { display: flex; flex-direction: column; gap: 6px; min-height: 236px; }
+.w-head { display: flex; align-items: center; gap: 8px; }
+.w-head b { font: 600 14px var(--sans); }
+.w-head .ico { font-size: 22px; }
+.w-list { display: flex; flex-direction: column; gap: 3px; max-height: 300px; overflow: auto; }
+.net { display: flex; flex-direction: column; gap: 8px; padding: 9px 12px; background: var(--g0); border: 1px solid var(--line); cursor: pointer; }
+.net:hover { background: var(--g2); }
+.net.on { border-color: #4A5058; box-shadow: inset 3px 0 0 var(--accent); }
+.net .top { display: flex; align-items: center; gap: 10px; }
+.net .nm { flex: 1; min-width: 0; font: 500 13.5px var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.net .st { font: 11.5px var(--sans); color: var(--muted); }
+.net .form { display: flex; gap: 6px; }
+.net input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; font: 13px var(--sans); color: var(--ink); background: #0B0C0D; border: 1px solid var(--line); }
+.net button { min-height: 34px; padding: 0 12px; font-size: 11px; }
+.bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+.bars i { width: 3px; background: #3A3F46; }
+.bars i.lit { background: var(--ink); }

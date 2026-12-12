@@ -439,6 +439,18 @@ class Sys:
     def set_ntp(self, on):
         run(["timedatectl", "set-ntp", "true" if on else "false"], timeout=60, check=True)
 
+    # ------------------------------------------------------------ backup (Déjà Dup)
+    def backup(self):
+        _, last = run(["gsettings", "get", "org.gnome.DejaDup", "last-backup"])
+        _, auto = run(["gsettings", "get", "org.gnome.DejaDup", "periodic"])
+        last = last.strip("'")
+        if last:
+            last = last.replace("T", " ")[:16]
+        return {"last": last, "auto": auto == "true"}
+
+    def set_backup_auto(self, on):
+        run(["gsettings", "set", "org.gnome.DejaDup", "periodic", "true" if on else "false"], check=True)
+
     # ------------------------------------------------------------ updates / security
     def updates(self):
         _, n = run(["dantevera-updates", "--count"], timeout=90)
@@ -616,6 +628,8 @@ class FakeSys(Sys):
     def snapshots(self): return True
     def auto_updates(self): return True
     def fingerprint(self): return False
+    def backup(self): return {"last": self.s.get("bk_last", ""), "auto": self.s.get("bk_auto", False)}
+    def set_backup_auto(self, on): self.s["bk_auto"] = on
     def has_pin(self): return bool(self.s.get("pin"))
 
     def set_pin(self, pin):

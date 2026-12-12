@@ -50,6 +50,7 @@ function paint(input, v) { input.value = v; input.style.setProperty('--p', ((v -
 
 async function tap(key, e) {
   const more = e.target.closest('[data-more]');
+  if (more && more.dataset.more === 'wifi') return showWifi();
   if (more) return open(more.dataset.more);
   try {
     if (key === 'shot') return open('screenshot');
@@ -58,6 +59,42 @@ async function tap(key, e) {
     render();
   } catch (err) { toast(err.message); }
 }
+
+// ------------------------------------------------------------------ Wi-Fi list, right in the panel
+let picked = null;
+async function showWifi() {
+  $('tiles').hidden = true; $('wifi').hidden = false;
+  $('w-list').replaceChildren(el('div', { class: 'st', style: 'padding:10px' }, 'Looking for networks…'));
+  drawWifi(await call('wifi'));
+}
+function bars(sig) { const n = sig >= 75 ? 4 : sig >= 50 ? 3 : sig >= 30 ? 2 : 1; return el('span', { class: 'bars', 'aria-label': `signal ${sig}%` }, [5, 8, 11, 14].map((h, k) => el('i', { class: k < n ? 'lit' : '', style: `height:${h}px` }))); }
+function drawWifi(w) {
+  $('w-state').textContent = w.enabled ? '' : 'Off';
+  const list = $('w-list');
+  list.innerHTML = '';
+  if (!w.enabled) { list.append(el('button', { type: 'button', class: 'primary', onclick: async () => { st = await call('toggle', { key: 'wifi', on: true }); showWifi(); } }, 'Turn on Wi-Fi')); return; }
+  if (!w.networks.length) list.append(el('div', { class: 'st', style: 'padding:10px' }, 'No networks found.'));
+  w.networks.forEach((n) => {
+    const box = el('div', { class: 'net' + (n.active ? ' on' : ''), tabindex: '0' },
+      el('div', { class: 'top' }, bars(n.signal), el('span', { class: 'nm' }, n.ssid), el('span', { class: 'st' }, n.active ? 'Connected' : n.secure ? (n.saved ? 'Saved' : 'Secured') : 'Open')));
+    if (picked === n.ssid) {
+      const pw = el('input', { type: 'password', placeholder: 'Password', 'aria-label': `Password for ${n.ssid}` });
+      const go = async (btn) => {
+        btn.textContent = 'Connecting'; btn.disabled = true;
+        try { const r = await call('wifi_connect', { ssid: n.ssid, password: pw.value || null, saved: n.saved }); picked = null; drawWifi(r); refresh(); }
+        catch (e) { toast(e.message.includes('Secrets') || e.message.includes('password') ? 'Wrong password' : e.message); btn.textContent = 'Connect'; btn.disabled = false; }
+      };
+      const btn = el('button', { type: 'button', class: 'primary', onclick: (e) => go(e.currentTarget) }, n.active ? 'Connected' : 'Connect');
+      if (n.active) box.append(el('div', { class: 'form' }, el('button', { type: 'button', onclick: async () => { drawWifi(await call('wifi_disconnect', { ssid: n.ssid })); refresh(); } }, 'Disconnect')));
+      else if (n.secure && !n.saved) { pw.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(btn); }); box.append(el('div', { class: 'form' }, pw, btn)); setTimeout(() => pw.focus(), 30); }
+      else box.append(el('div', { class: 'form' }, btn));
+    }
+    box.addEventListener('click', (e) => { if (e.target.closest('.form')) return; picked = picked === n.ssid ? null : n.ssid; drawWifi(w); });
+    list.append(box);
+  });
+}
+$('w-back').addEventListener('click', () => { $('wifi').hidden = true; $('tiles').hidden = false; picked = null; });
+$('w-more').addEventListener('click', () => open('wifi'));
 
 async function open(what) { await call('open', { what }); window.close(); }
 
@@ -83,6 +120,6 @@ document.querySelectorAll('[data-media]').forEach((b) => b.addEventListener('cli
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.close(); });
 
 async function refresh() { st = await call('state'); render(); }
-on('shown', () => { const q = $('qs'); q.classList.remove('opening'); void q.offsetWidth; q.classList.add('opening'); refresh(); });
+on('shown', () => { $('wifi').hidden = true; $('tiles').hidden = false; picked = null; const q = $('qs'); q.classList.remove('opening'); void q.offsetWidth; q.classList.add('opening'); refresh(); });
 setInterval(() => { if (document.hasFocus() && !dragging) refresh(); }, 3000);  // keep it live while it's open
 refresh();

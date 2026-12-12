@@ -17,6 +17,7 @@ NAV = [
         ("notifications", "Notifications", "bell", "Do not disturb"),
         ("power", "Power & battery", "power", "Battery, power mode, screen and sleep"),
         ("storage", "Storage", "files", "How much space is used"),
+        ("backup", "Backup", "snapshot", "Copies of your files on another drive or online"),
         ("hardware", "Drivers & hardware", "flash", "Graphics driver, kernel, Windows"),
         ("about", "About", "settings", "Device name, specs, DanteVera version"),
     ]),
@@ -54,6 +55,7 @@ KEYWORDS = {
     "notifications": "do not disturb dnd quiet",
     "power": "battery sleep screen off power mode performance saver",
     "storage": "disk space free clean up",
+    "backup": "backup back up restore copy files history external drive cloud google drive",
     "hardware": "nvidia driver graphics gpu kernel windows dual boot",
     "about": "name hostname specs version processor memory ram",
     "bluetooth": "pair headphones controller pen mouse",
@@ -240,6 +242,20 @@ class SettingsBackend:
         rows.append(row("Clean up", "Removes downloaded installers, old logs and apps nothing uses any more. Your files are never touched.",
                         buttons(("Clean up", "cleanup", None))))
         return [{"rows": rows}]
+
+    def _p_backup(self):
+        b = self.sys.backup()
+        return [
+            {"rows": [
+                row("Back up your files", "Copies your home folder (documents, pictures, settings) to a USB drive, another computer or Google Drive, "
+                    "and keeps older versions. Snapshots protect the system; this protects your files.",
+                    buttons(("Set up" if not b["last"] else "Open backups", "launch", "deja-dup", not b["last"])),
+                    ok("Last backup: " + b["last"]) if b["last"] else warn("Never backed up")),
+                row("Back up automatically", "Every day or week, whenever the backup drive or network is there.", switch("backup_auto", b["auto"])),
+                row("Back up now", None, buttons(("Back up now", "launch", "deja-dup --backup"))),
+                row("Get files back", "Browse older versions and restore what you need.", buttons(("Restore", "launch", "deja-dup --restore"))),
+            ]},
+        ]
 
     def _p_hardware(self):
         st = self.setup.rpc_state()
@@ -570,6 +586,8 @@ class SettingsBackend:
             s.wifi_power(bool(value))
         elif key == "airplane":
             s.set_airplane(bool(value))
+        elif key == "backup_auto":
+            s.set_backup_auto(bool(value))
         elif key == "theme":
             s.set_theme(str(value))
         elif key == "wallpaper":

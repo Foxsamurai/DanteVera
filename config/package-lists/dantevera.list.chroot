@@ -252,3 +252,6 @@ firmware-ath9k-htc
 firmware-zd1211
 # Adding trusted package sources (Surface support, Tailscale)
 gnupg
+# Backups of your files (Settings → System → Backup), and hotel/café Wi-Fi sign-in detection
+deja-dup
+network-manager-config-connectivity-debian

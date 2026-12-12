@@ -92,6 +92,25 @@ class StartBackend:
                 desktopapps.save_pins(p)
         return p
 
+    def rpc_settings(self, q):
+        """Settings pages matching what you typed ("wifi", "brightness"…), like Windows' Start search."""
+        q = q.lower().strip()
+        if len(q) < 2:
+            return []
+        from .settings import KEYWORDS, NAV
+        hits = []
+        for c in NAV:
+            for sid, name, icon, desc in [(c[0], c[1], c[2], c[3])] + list(c[4]):
+                words = (name + " " + desc + " " + KEYWORDS.get(sid, "")).lower()
+                if q in words:
+                    hits.append({"page": sid, "name": name, "desc": desc, "icon": icon, "rank": 0 if name.lower().startswith(q) else 1})
+        return sorted(hits, key=lambda h: h["rank"])[:4]
+
+    def rpc_open_settings(self, page):
+        if not page.isalpha():
+            raise ValueError("Bad page")
+        return self._run("dantevera-settings", page)
+
     def rpc_launch(self, id):
         if not self.fake:
             desktopapps.launch(id)

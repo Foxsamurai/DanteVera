@@ -1,5 +1,12 @@
 # DanteVera changes
 
+## Update 6 · Wi-Fi in quick settings, backups
+- Quick settings: the arrow on the Wi-Fi tile lists networks right there; tap one, type the password, done
+- Start search finds settings too: type "wifi", "brightness" or "wallpaper"
+- Settings → System → Backup: copies of your files to a USB drive, another PC or Google Drive (Déjà Dup),
+  automatic if you like, with Restore
+- Hotel, café and airport Wi-Fi: a notification opens the sign-in page when the network asks for it
+
 ## Update 5 · easier installs and Wi-Fi
 - Install DanteVera now looks at your drives and picks the simplest safe way (an empty drive, the free
   space next to Windows, alongside Windows, or how to make room when BitLocker is on), then opens the

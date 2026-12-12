@@ -75,6 +75,21 @@ class PanelBackend:
             subprocess.run(["dantevera-quick", f"{key}-set"], env=env, capture_output=True, timeout=15)
         return self.rpc_state()
 
+    # ------------------------------------------------------------ Wi-Fi list (the arrow on the Wi-Fi tile)
+    def rpc_wifi(self):
+        return self.sys.wifi()
+
+    def rpc_wifi_connect(self, ssid, password=None, saved=False):
+        if saved:
+            self.sys.wifi_do("connect", ssid)
+        else:
+            self.sys.wifi_connect(ssid, password or None)
+        return self.sys.wifi()
+
+    def rpc_wifi_disconnect(self, ssid):
+        self.sys.wifi_do("disconnect", ssid)
+        return self.sys.wifi()
+
     def rpc_volume(self, pct):
         self.sys.set_volume(int(pct))
         if self.sys.audio()["muted"]:
