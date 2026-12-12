@@ -230,7 +230,7 @@ class Sys:
                 cpu = line.split(":", 1)[1].strip()
                 break
         mem = re.search(r"MemTotal:\s+(\d+)", read("/proc/meminfo"))
-        _, gpus = run("lspci | grep -Ei 'vga|3d controller|display controller' | sed 's/.*: //'")
+        _, gpus = run("lspci | grep -E ' (VGA compatible controller|3D controller|Display controller): ' | sed 's/^.* controller: //'")
         _, ver = run(["dpkg-query", "-W", "-f=${Version}", "dantevera"])
         product = read("/sys/class/dmi/id/product_name").strip()
         vendor = read("/sys/class/dmi/id/sys_vendor").strip()

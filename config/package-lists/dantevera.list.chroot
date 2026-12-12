@@ -124,6 +124,8 @@ wine
 wine64
 fonts-wine
 winetricks
+dxvk
+dxvk-wine64
 cabextract
 gamemode
 mangohud

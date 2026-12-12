@@ -59,7 +59,7 @@ def read(path):
 
 def gpu_info():
     code, out = sh(["lspci", "-nn"])
-    gpus = [l.split(": ", 1)[-1] for l in out.splitlines() if re.search(r"VGA|3D controller|Display controller", l)]
+    gpus = [l.split(": ", 1)[-1] for l in out.splitlines() if re.search(r" (VGA compatible controller|3D controller|Display controller) \[", l)]
     vendor = "other"
     text = " ".join(gpus).lower()
     if "nvidia" in text:
