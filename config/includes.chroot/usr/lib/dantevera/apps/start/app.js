@@ -4,7 +4,7 @@ let apps = [], pins = { start: [], taskbar: [] }, sel = 0, shownList = [];
 
 // Our own apps get the DanteVera glyphs when their icon file is missing.
 const GLYPH = { 'dantevera-vera.desktop': 'vera', 'firefox-esr.desktop': 'browser', 'thunar.desktop': 'files', 'dantevera-glove-studio.desktop': 'glove',
-  'dantevera-flash-station.desktop': 'flash', 'dantevera-games.desktop': 'games', 'dantevera-terminal.desktop': 'terminal', 'dantevera-setup.desktop': 'settings',
+  'dantevera-flash-station.desktop': 'flash', 'dantevera-games.desktop': 'games', 'dantevera-terminal.desktop': 'terminal', 'dantevera-setup.desktop': 'settings', 'dantevera-settings.desktop': 'settings',
   'dantevera-get-apps.desktop': 'update', 'timeshift-gtk.desktop': 'snapshot', 'org.kde.kdeconnect.app.desktop': 'phone' };
 
 function icon(a, size) {

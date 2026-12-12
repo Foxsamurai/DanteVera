@@ -60,6 +60,7 @@ find "$P" -type f \( -name '*.py' -o -name '*.sh' -o -name '*.conf' -o -name '*.
 chmod 0755 "$P"/usr/bin/* "$P"/usr/lib/dantevera/snapshots-setup "$P"/usr/lib/dantevera/snapshot-before-apt "$P"/usr/lib/dantevera/firewall-setup "$P"/usr/lib/dantevera/dualboot-setup "$P"/usr/lib/dantevera/titlebars-setup
 find "$P/usr/share/dantevera/migrations" -name '*.sh' -exec chmod 0755 {} + 2>/dev/null || true
 echo "$VER" > "$P/usr/share/dantevera/VERSION"
+cp "$HERE/CHANGES.md" "$P/usr/share/dantevera/CHANGES.md"
 (cd "$P" && find etc -type f | sed 's#^#/#') > "$P/DEBIAN/conffiles"
 install -m 0755 "$HERE/debian-dantevera/postinst" "$P/DEBIAN/postinst"
 SIZE=$(du -sk "$P" --exclude=DEBIAN | cut -f1)

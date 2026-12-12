@@ -21,7 +21,10 @@ SETTINGS = CFG / "dantevera" / "desktop.json"
 DISPLAY_CONF = CFG / "hypr" / "display.conf"
 DESKTOP_CONF = CFG / "hypr" / "desktop.conf"
 LAYOUT = CFG / "waybar" / "layout.jsonc"
-DEFAULTS = {"scale": "auto", "mode": "floating", "taskbar": "top", "super_start": True, "icons": True, "titlebars": False}
+DEFAULTS = {"scale": "auto", "mode": "floating", "taskbar": "top", "super_start": True, "icons": True, "titlebars": False,
+            # Settings app: input, accessibility, per-monitor resolution and rotation
+            "kb_layout": "us", "sensitivity": 0.0, "natural_scroll": True, "tap_to_click": True,
+            "cursor_size": 24, "reduce_motion": False, "text_scale": 1.0, "monitors": {}}
 SCALES = ["auto", "1", "1.25", "1.5", "1.75", "2"]
 START_W, START_H = 680, 600
 BAR_H = 36
@@ -119,21 +122,42 @@ def auto_scale(mon):
 
 
 def display_conf(s, monitors):
-    lines = ["# Written by DanteVera (Setup → Desktop → Display size). Change it there, or in custom.conf."]
+    lines = ["# Written by DanteVera (Settings → System → Display). Change it there, or in custom.conf."]
     for m in monitors or []:
         if s["scale"] == "auto":
             sc = auto_scale(m)
         else:
             w, h = m["width"], m["height"]
             sc = valid_scale(float(s["scale"]), w, h)
-        lines.append(f"monitor = {m['name']}, preferred, auto, {sc:g}")
+        o = s["monitors"].get(m["name"], {})
+        mode = o.get("mode") or "preferred"
+        if o.get("mode"):  # scale must divide the chosen resolution
+            mw, mh = (int(v) for v in o["mode"].split("@")[0].split("x"))
+            sc = valid_scale(sc, mw, mh)
+        line = f"monitor = {m['name']}, {mode}, auto, {sc:g}"
+        if o.get("transform"):
+            line += f", transform, {int(o['transform'])}"
+        lines.append(line)
     lines.append("monitor = , preferred, auto, auto")
     return "\n".join(lines) + "\n"
 
 
 # ------------------------------------------------------------------ windows / start menu / title bars
 def desktop_conf(s, monitors):
-    out = ["# Written by DanteVera (Setup → Desktop). Change it there; your own rules go in custom.conf.", ""]
+    out = ["# Written by DanteVera (Settings → Personalization). Change it there; your own rules go in custom.conf.", ""]
+    out += ["# Keyboard, mouse and touchpad (Settings → Bluetooth & devices, Time & language)",
+            "input {",
+            f"    kb_layout = {s['kb_layout']}",
+            f"    sensitivity = {float(s['sensitivity']):.2f}",
+            "    touchpad {",
+            f"        natural_scroll = {'true' if s['natural_scroll'] else 'false'}",
+            f"        tap-to-click = {'true' if s['tap_to_click'] else 'false'}",
+            "    }",
+            "}",
+            f"env = XCURSOR_SIZE,{int(s['cursor_size'])}",
+            f"env = HYPRCURSOR_SIZE,{int(s['cursor_size'])}", ""]
+    if s["reduce_motion"]:
+        out += ["# Settings → Accessibility → Reduce motion", "animations {", "    enabled = false", "}", ""]
     if s["mode"] == "floating":
         out += ["# Floating windows, like Windows: drag, resize, snap with Super+arrows",
                 "windowrule = float on, match:class .*", ""]
@@ -185,7 +209,7 @@ def layout(s):
                       "on-click": f"dantevera-start --launch {app_id}"}
     mods += ["hyprland/workspaces", "custom/desktop", "wlr/taskbar"]
     data = {"position": s["taskbar"], "modules-left": mods, **defs}
-    return "// Written by DanteVera (Setup → Desktop → Taskbar). Change it there.\n" + json.dumps(data, indent=4) + "\n"
+    return "// Written by DanteVera (Settings → Personalization → Taskbar). Change it there.\n" + json.dumps(data, indent=4) + "\n"
 
 
 # ------------------------------------------------------------------ apply
@@ -224,6 +248,9 @@ def apply(s=None, quiet=False):
     if changed_w:
         subprocess.run(["pkill", "-SIGUSR2", "-x", "waybar"], capture_output=True)
     _swaync(s["taskbar"] == "top")
+    _gnome_settings(s)
+    if changed_h and _sock(".socket.sock"):
+        hypr(f"setcursor {_cursor_theme()} {int(s['cursor_size'])}")
     icons_running = subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", "pcmanfm-qt.*--desktop"],
                                    capture_output=True).returncode == 0
     if s["icons"] and not icons_running and _sock(".socket.sock"):
@@ -232,6 +259,29 @@ def apply(s=None, quiet=False):
     elif not s["icons"] and icons_running:
         subprocess.run(["pkill", "-u", str(os.getuid()), "-f", "pcmanfm-qt.*--desktop"], capture_output=True)
     return s
+
+
+def _cursor_theme():
+    try:
+        out = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "cursor-theme"],
+                             capture_output=True, text=True, timeout=3).stdout.strip().strip("'")
+        return out or "Adwaita"
+    except Exception:
+        return "Adwaita"
+
+
+def _gnome_settings(s):
+    """Text size, cursor size and animations for GTK and other apps that read GNOME's settings."""
+    want = {"text-scaling-factor": f"{float(s['text_scale']):.2f}", "cursor-size": str(int(s["cursor_size"])),
+            "enable-animations": "false" if s["reduce_motion"] else "true"}
+    for key, val in want.items():
+        try:
+            cur = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", key],
+                                 capture_output=True, text=True, timeout=3).stdout.strip()
+            if cur and cur != val and not (key == "text-scaling-factor" and abs(float(cur) - float(val)) < 0.005):
+                subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", key, val], capture_output=True, timeout=3)
+        except Exception:
+            pass
 
 
 def float_existing():
@@ -252,7 +302,16 @@ def set_value(key, value):
     s = load()
     if key not in DEFAULTS:
         raise ValueError(f"Unknown setting: {key}")
-    if isinstance(DEFAULTS[key], bool):
+    if key == "monitors":
+        value = value if isinstance(value, dict) else json.loads(value)
+    elif key in ("sensitivity", "text_scale"):
+        value = float(value)
+    elif key == "cursor_size":
+        value = int(value)
+    elif key == "kb_layout":
+        if not re.fullmatch(r"[a-z]{2,5}", str(value)):
+            raise ValueError("Unknown keyboard layout")
+    elif isinstance(DEFAULTS[key], bool):
         value = value if isinstance(value, bool) else str(value).lower() in ("1", "on", "true", "yes")
     elif key == "scale":
         value = str(value).rstrip("%")

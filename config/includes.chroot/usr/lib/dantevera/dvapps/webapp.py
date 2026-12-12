@@ -131,6 +131,13 @@ def run_native(app, bridge, title, size, popup=False):
             view.connect("close", lambda *_: win.set_visible(False))  # window.close() hides the menu
         else:
             view.connect("close", lambda *_: win.close())  # window.close() from the page
+        try:  # Settings → Accessibility → Text size makes the DanteVera apps bigger too
+            from . import desk
+            zoom = float(desk.load().get("text_scale", 1.0))
+            if abs(zoom - 1.0) > 0.01:
+                view.set_zoom_level(zoom)
+        except Exception:
+            pass
         settings = view.get_settings()
         settings.set_enable_developer_extras(True)
         settings.set_allow_file_access_from_file_urls(True)
@@ -164,7 +171,8 @@ def run_native(app, bridge, title, size, popup=False):
             threading.Thread(target=work, daemon=True).start()
 
         manager.connect("script-message-received::dv", on_message)
-        view.load_uri("file://" + os.path.join(APPS_DIR, app, "index.html"))
+        query = os.environ.get("DV_APP_QUERY", "")  # e.g. page=display, to open Settings on a page
+        view.load_uri("file://" + os.path.join(APPS_DIR, app, "index.html") + ("?" + query if query else ""))
         win.set_child(view)
         if popup:
             gapp.hold()  # stay ready in the background so Start opens instantly

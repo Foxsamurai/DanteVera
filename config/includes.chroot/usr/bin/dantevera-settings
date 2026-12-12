@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+"""DanteVera Settings (Super + I): every setting in one place, like Windows Settings.
+  dantevera-settings [PAGE]    open on a page: display, sound, wifi, bluetooth, background, update…
+Add --serve to open it in a browser instead (DV_FAKE=1 for a pretend computer)."""
+import os
+import re
+import sys
+
+sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
+pages = [a for a in sys.argv[1:] if re.fullmatch(r"[a-z]+", a)]
+if pages:
+    os.environ["DV_APP_QUERY"] = "page=" + pages[0]
+from dvapps.webapp import run  # noqa: E402
+from dvapps.settings import SettingsBackend  # noqa: E402
+
+run("settings", SettingsBackend, "Settings", size=(1180, 820))

@@ -73,6 +73,7 @@ function sections(s) {
       ['Phone', 'Notifications, files and clipboard between your phone and PC (KDE Connect).', () => null, [['Pair', 'phone']]],
     ]],
     ['You', [
+      ['All settings', 'Display, sound, Wi-Fi, Bluetooth, background, apps and everything else (Super + I).', () => null, [['Open Settings', 'settings', true]]],
       ['Voice typing', 'Talk instead of type, anywhere. Runs on this computer. Super+Ctrl+D.',
         () => (s.dictation ? { text: 'Ready', cls: 'ok' } : null), [[s.dictation ? 'Ready' : 'Set up', 'dictation']]],
       ['Look', 'Colors and wallpaper.', () => null, [['Style', 'theme']]],

@@ -1,5 +1,13 @@
 # DanteVera changes
 
+## Update 3 · Settings
+- New Settings app (Super + I), laid out like Windows Settings, with search
+- Display: size, resolution, refresh rate, rotation, brightness, night light, with a 15-second undo
+- Sound, Bluetooth pairing, Wi-Fi with passwords, airplane mode, power mode, screen and sleep timers
+- Wallpaper, accent color, taskbar, window style, installed apps, default apps
+- Time zone, keyboard layout, mouse and touchpad, text size, pointer size, reduce motion
+- Device name, specs, storage and clean-up, firewall, snapshots, updates and what's new
+
 ## Update 2 · Windows-style desktop
 - Start menu: tap Super (or click START) for all apps A–Z, pinned tiles, search, places and power
 - Floating windows by default, with snapping (Super + arrows), maximize and minimize

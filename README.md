@@ -81,7 +81,7 @@ The live user is `dante` and the password is `live`. To install, open the menu
 | Super + Shift + F | Flash Station |
 | Super + W / Alt + F4 | Close window |
 | Super + H | Minimize window (click it in the taskbar to bring it back) |
-| Super + I | Setup |
+| Super + I | Settings |
 | Super + F / T | Fullscreen / float a window |
 | Super + 1…5 | Switch workspace (Shift moves the window there) |
 | Super + ← / → | Snap the window to a half (tiled mode: move focus) |
@@ -182,10 +182,23 @@ red means live, recording or danger, amber means something needs you, and a gree
 The icons are DanteVera's own set (DV-ICONS), drawn on a 24 px grid with cut corners. To change or
 add icons, edit `tools/dv_icons.py` and run `python3 tools/make-icons.py`.
 
+## Settings
+
+**Settings** (Super + I, or Start → Settings) works like Windows Settings: categories on the left
+(System, Bluetooth & devices, Network & internet, Personalization, Apps, Accounts, Time & language,
+Gaming, Accessibility, Privacy & security, Update), plain switches and sliders on the right, and a
+search box ("brightness", "wallpaper", "password"…). Everyday changes apply at once with no terminal;
+installing or removing software still opens one so you can see what runs. Display changes ask
+"Keep these display settings?" and change back by themselves after 15 seconds.
+
+Open it on a page from a script or shortcut: `dantevera-settings display` (or sound, wifi,
+bluetooth, background, update…). Setup remains the welcome screen for first-time things like
+drivers and Tailscale.
+
 ## The desktop
 
 It works like Windows: a **Start** menu, a taskbar, and windows you drag, resize and snap.
-Change any of it in **Setup → Desktop** (Super + I).
+Change any of it in **Settings → Personalization** (Super + I).
 
 - **Start:** tap Super, or click START on the taskbar. All apps A–Z on the left, your pinned tiles on the
   right; just start typing to search, Enter opens the top match. Right-click any app to pin it to Start or

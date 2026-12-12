@@ -11,7 +11,7 @@ DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
 PINS = CFG / "dantevera" / "pinned.json"
 DEFAULT_PINS = {
     "start": ["dantevera-vera.desktop", "firefox-esr.desktop", "thunar.desktop", "dantevera-glove-studio.desktop",
-              "dantevera-flash-station.desktop", "dantevera-games.desktop", "dantevera-terminal.desktop", "dantevera-setup.desktop"],
+              "dantevera-flash-station.desktop", "dantevera-games.desktop", "dantevera-terminal.desktop", "dantevera-settings.desktop"],
     "taskbar": ["thunar.desktop", "firefox-esr.desktop", "dantevera-vera.desktop", "dantevera-games.desktop"],
 }
 APP_DIRS = [Path("/usr/share/applications"), Path("/usr/local/share/applications"),

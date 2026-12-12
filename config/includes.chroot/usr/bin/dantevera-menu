@@ -123,12 +123,13 @@ wallpaper() {
 
 setup() {
     local c
-    c=$(pick "Setup" "Wi-Fi and network" "Bluetooth" "Sound" "Displays" "DanteVera Setup" "Vera (AI assistant)" "Get apps" "Power mode" "Phone (KDE Connect)" "Desktop icons" "Glove Studio" "Flash Station" "Keyboard shortcuts" "Lab Setup (PlatformIO)") || return
+    c=$(pick "Setup" "All settings" "Wi-Fi and network" "Bluetooth" "Sound" "Displays" "DanteVera Setup" "Vera (AI assistant)" "Get apps" "Power mode" "Phone (KDE Connect)" "Desktop icons" "Glove Studio" "Flash Station" "Keyboard shortcuts" "Lab Setup (PlatformIO)") || return
     case "$c" in
-        "Wi-Fi and network") nm-connection-editor & ;;
-        "Bluetooth") blueman-manager & ;;
-        "Sound") pavucontrol & ;;
-        "Displays") wdisplays & ;;
+        "All settings") dantevera-settings & ;;
+        "Wi-Fi and network") dantevera-settings wifi & ;;
+        "Bluetooth") dantevera-settings bluetooth & ;;
+        "Sound") dantevera-settings sound & ;;
+        "Displays") dantevera-settings display & ;;
         "Vera"*) dantevera-vera & ;;
         "DanteVera Setup") dantevera-setup & ;;
         "Get apps") dantevera-get-apps & ;;

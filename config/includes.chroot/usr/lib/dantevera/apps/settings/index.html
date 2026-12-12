@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<link rel="stylesheet" href="../shared/dv.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <button type="button" class="me" id="me">
+      <span class="avatar" id="avatar">D</span>
+      <span class="me-text"><b id="me-name">You</b><span id="me-device">This computer</span></span>
+    </button>
+    <label class="find">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+      <input id="find" type="search" placeholder="Find a setting" autocomplete="off" spellcheck="false" aria-label="Find a setting">
+    </label>
+    <div class="hits" id="hits" hidden></div>
+    <nav class="cats scroll" id="cats" aria-label="Settings categories"></nav>
+  </aside>
+  <main class="content scroll" id="content">
+    <div class="page" id="page"></div>
+  </main>
+</div>
+<div class="modal-back" id="modal" hidden>
+  <div class="modal panel screws" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h3 id="modal-title"></h3>
+    <p id="modal-text"></p>
+    <input id="modal-input" type="password" hidden>
+    <div class="modal-acts"><button type="button" id="modal-no"></button><button type="button" class="primary" id="modal-yes"></button></div>
+  </div>
+</div>
+<script src="../shared/dv.js"></script>
+<script src="../shared/dvicons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

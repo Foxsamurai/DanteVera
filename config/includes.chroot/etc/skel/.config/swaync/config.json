@@ -116,8 +116,8 @@
           "command": "dantevera-quick run dantevera-menu power"
         },
         {
-          "label": "SETUP",
-          "command": "dantevera-quick run dantevera-setup"
+          "label": "SETTINGS",
+          "command": "dantevera-quick run dantevera-settings"
         }
       ]
     }

@@ -12,7 +12,7 @@ FAKE_APPS = [
     ("dantevera-vera.desktop", "Vera", "AI assistant"), ("firefox-esr.desktop", "Firefox ESR", "Web browser"),
     ("thunar.desktop", "Files", "File manager"), ("dantevera-glove-studio.desktop", "Glove Studio", "Glove setup"),
     ("dantevera-flash-station.desktop", "Flash Station", "Flash boards"), ("dantevera-games.desktop", "Games", "Your games"),
-    ("dantevera-terminal.desktop", "Terminal", "Command line"), ("dantevera-setup.desktop", "DanteVera Setup", "Settings"),
+    ("dantevera-terminal.desktop", "Terminal", "Command line"), ("dantevera-settings.desktop", "Settings", "Display, Wi-Fi, sound"), ("dantevera-setup.desktop", "DanteVera Setup", "Welcome and drivers"),
     ("org.gnome.Software.desktop", "App store", "Get software"), ("dantevera-get-apps.desktop", "Get apps", "Popular apps"),
     ("org.inkscape.Inkscape.desktop", "Inkscape", "Vector drawing"), ("org.kde.kdeconnect.app.desktop", "KDE Connect", "Phone link"),
     ("openscad.desktop", "OpenSCAD", "3D CAD"), ("PrusaSlicer.desktop", "PrusaSlicer", "3D printing"),
@@ -104,7 +104,7 @@ class StartBackend:
 
     def rpc_open(self, place):
         if place == "setup":
-            return self._run("dantevera-setup")
+            return self._run("dantevera-settings")
         if place == "home":
             return self._run("thunar", str(HOME))
         return self._run("thunar", xdg_dir(PLACES.get(place, "DOCUMENTS")))

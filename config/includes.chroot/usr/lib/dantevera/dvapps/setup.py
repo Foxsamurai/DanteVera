@@ -277,7 +277,7 @@ fprintd-enroll && echo && echo "Done. You can now use your finger for sudo and t
         simple = {
             "getapps": ("dantevera-get-apps",), "store": ("gnome-software",), "snapshots": ("timeshift-launcher",),
             "theme": ("dantevera-menu", "style"), "vera": ("dantevera-vera",), "phone": ("kdeconnect-app",),
-            "keys": ("dantevera-keys",), "remmina": ("remmina",), "glove": ("dantevera-glove-studio",),
+            "keys": ("dantevera-keys",), "settings": ("dantevera-settings",), "remmina": ("remmina",), "glove": ("dantevera-glove-studio",),
             "printers": ("system-config-printer",), "displays": ("wdisplays",), "power": ("dantevera-menu", "setup"),
         }
         if key in simple:

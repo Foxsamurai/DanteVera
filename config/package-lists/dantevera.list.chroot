@@ -234,3 +234,9 @@ grub-efi-amd64
 grub-efi-amd64-signed
 shim-signed
 efibootmgr
+# Settings app helpers: picture chooser, default apps, GNOME settings (text size), radio switches
+zenity
+xdg-utils
+gsettings-desktop-schemas
+libglib2.0-bin
+rfkill

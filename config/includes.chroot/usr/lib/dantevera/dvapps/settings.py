@@ -1,0 +1,651 @@
+"""DanteVera Settings: every setting in one place, laid out like Windows Settings.
+
+The page asks for a page by id; this returns it as data (groups of rows, each with a control),
+and the page draws it. Changing a control calls set(id, value); buttons call act(action, arg).
+DV_FAKE=1 shows a pretend Surface Book, for trying it in a browser."""
+import os
+import threading
+
+from . import desktopapps
+from .dvsys import KB_LAYOUTS, FakeSys, Sys, have, spawn
+from .setup import SetupBackend
+
+NAV = [
+    ("system", "System", "settings", "Display, sound, notifications, power, storage", [
+        ("display", "Display", "desktop", "Size, resolution, brightness, night light"),
+        ("sound", "Sound", "volume", "Speakers, headphones, microphone"),
+        ("notifications", "Notifications", "bell", "Do not disturb"),
+        ("power", "Power & battery", "power", "Battery, power mode, screen and sleep"),
+        ("storage", "Storage", "files", "How much space is used"),
+        ("hardware", "Drivers & hardware", "flash", "Graphics driver, kernel, Windows"),
+        ("about", "About", "settings", "Device name, specs, DanteVera version"),
+    ]),
+    ("devices", "Bluetooth & devices", "bluetooth", "Bluetooth, mouse, touchpad, printers, phone", [
+        ("bluetooth", "Bluetooth", "bluetooth", "Pair headphones, controllers, mice"),
+        ("mouse", "Mouse & touchpad", "awake", "Speed, scrolling, tapping"),
+        ("printers", "Printers & scanners", "print", "Add a printer or scanner"),
+        ("phone", "Phone", "phone", "Notifications and files from your phone"),
+        ("glove", "Glove", "glove", "Pair and map your glove"),
+    ]),
+    ("network", "Network & internet", "wifi", "Wi-Fi, airplane mode, Tailscale", [
+        ("wifi", "Wi-Fi", "wifi", "Connect to a network"),
+        ("remote", "Tailscale & remote desktop", "phone", "Reach this PC from your other devices"),
+    ]),
+    ("personalization", "Personalization", "look", "Background, colors, taskbar, Start, windows", [
+        ("background", "Background", "look", "Wallpaper"),
+        ("colors", "Colors", "night", "Accent color"),
+        ("taskbar", "Taskbar & Start", "desktop", "Position, pinned apps, Start key"),
+        ("windows", "Windows", "terminal", "Floating or tiled, title bars, desktop icons"),
+    ]),
+    ("apps", "Apps", "update", "Installed apps, default apps", [
+        ("installed", "Installed apps", "update", "Open or uninstall apps"),
+        ("defaults", "Default apps", "files", "Which app opens links, photos, videos"),
+    ]),
+    ("accounts", "Accounts", "vera", "Your info, password, fingerprint", []),
+    ("time", "Time & language", "night", "Time zone, clock, keyboard layout", []),
+    ("gaming", "Gaming", "games", "Games, Steam, game tweaks", []),
+    ("accessibility", "Accessibility", "awake", "Text size, cursor, motion", []),
+    ("privacy", "Privacy & security", "snapshot", "Firewall, snapshots, screen lock", []),
+    ("update", "Update", "restart", "DanteVera and app updates", []),
+]
+KEYWORDS = {
+    "display": "screen scale zoom bigger smaller resolution refresh hz brightness night light rotate orientation monitor",
+    "sound": "volume speakers headphones microphone mic audio mute output input",
+    "notifications": "do not disturb dnd quiet",
+    "power": "battery sleep screen off power mode performance saver",
+    "storage": "disk space free clean up",
+    "hardware": "nvidia driver graphics gpu kernel windows dual boot",
+    "about": "name hostname specs version processor memory ram",
+    "bluetooth": "pair headphones controller pen mouse",
+    "mouse": "touchpad pointer speed scroll tap cursor",
+    "printers": "print scanner scan",
+    "wifi": "wireless internet network password",
+    "remote": "tailscale vnc rdp remote ssh",
+    "background": "wallpaper picture",
+    "colors": "accent theme color red amber ice",
+    "taskbar": "start pin bar top bottom super key",
+    "windows": "floating tiled title bars desktop icons snap",
+    "installed": "uninstall remove apps programs",
+    "defaults": "default browser open with",
+    "accounts": "password fingerprint user",
+    "time": "clock date time zone keyboard layout language voice typing",
+    "gaming": "steam games controller",
+    "accessibility": "text size bigger cursor motion animations vision",
+    "privacy": "firewall snapshots lock security vera",
+    "update": "updates upgrade version new",
+}
+PARENT = {sub[0]: cat[0] for cat in NAV for sub in cat[4]}
+TITLES = {**{c[0]: c[1] for c in NAV}, **{s[0]: s[1] for c in NAV for s in c[4]}}
+MINUTES = [["1 minute", 1], ["2 minutes", 2], ["5 minutes", 5], ["10 minutes", 10], ["15 minutes", 15],
+           ["30 minutes", 30], ["1 hour", 60], ["Never", 0]]
+
+
+# Small builders for the page data
+def row(name, desc=None, control=None, status=None, icon=None):
+    return {"name": name, "desc": desc, "control": control, "status": status, "icon": icon}
+
+
+def switch(id, value):
+    return {"type": "switch", "id": id, "value": bool(value)}
+
+
+def segment(id, value, options):
+    return {"type": "segment", "id": id, "value": value, "options": options}
+
+
+def select(id, value, options, confirm=False):
+    return {"type": "select", "id": id, "value": value, "options": options, "confirm": confirm}
+
+
+def slider(id, value, lo=0, hi=100, step=1, unit="%"):
+    return {"type": "slider", "id": id, "value": value, "min": lo, "max": hi, "step": step, "unit": unit}
+
+
+def buttons(*items):
+    """items: (label, action, arg, primary?, prompt?)"""
+    return {"type": "buttons", "buttons": [dict(zip(("label", "action", "arg", "primary", "prompt"), b)) for b in items]}
+
+
+def ok(text):
+    return {"text": text, "cls": "ok"}
+
+
+def warn(text):
+    return {"text": text, "cls": "warn"}
+
+
+def info(text):
+    return {"text": text, "cls": ""}
+
+
+def gb(n):
+    return f"{n / 1e9:.0f} GB" if n >= 10e9 else f"{n / 1e9:.1f} GB"
+
+
+class SettingsBackend:
+    def __init__(self):
+        self.fake = bool(os.environ.get("DV_FAKE"))
+        self.sys = FakeSys() if self.fake else Sys()
+        self.setup = SetupBackend()
+        self.setup.emit = lambda *a: self.emit("changed", {})
+        self.emit = lambda *a: None
+        self.found = []        # Bluetooth devices from the last scan
+        self.busy = set()
+        self._lock = threading.Lock()
+
+    # ------------------------------------------------------------------ navigation
+    def rpc_nav(self):
+        about = self.sys.about()
+        return {"categories": [{"id": c[0], "name": c[1], "icon": c[2], "desc": c[3],
+                                "subs": [{"id": s[0], "name": s[1], "icon": s[2], "desc": s[3]} for s in c[4]]} for c in NAV],
+                "device": about["device"] or "This computer", "hostname": about["hostname"],
+                "user": os.environ.get("USER", "you")}
+
+    def rpc_page(self, id):
+        fn = getattr(self, "_p_" + id, None)
+        if fn is None:
+            raise ValueError("No such page")
+        cat = PARENT.get(id)
+        crumbs = [[TITLES[cat], cat], [TITLES[id], id]] if cat else [[TITLES[id], id]]
+        if any(c[0] == id and c[4] for c in NAV):  # a category with sub-pages: show them as big rows
+            c = next(c for c in NAV if c[0] == id)
+            groups = [{"rows": [dict(row(s[1], s[3], {"type": "open", "page": s[0]}), icon=s[2]) for s in c[4]]}]
+            extra = fn()
+            return {"id": id, "crumbs": crumbs, "groups": (extra or []) + groups}
+        return {"id": id, "crumbs": crumbs, "groups": fn()}
+
+    # ------------------------------------------------------------------ System
+    def _p_system(self):
+        b = self.sys.battery()
+        a = self.sys.about()
+        return [{"hero": {"title": a["hostname"], "sub": a["device"] or "This computer",
+                          "facts": [f"{a['ram_gb']} GB memory", f"DanteVera {a['version']}"]
+                          + ([f"Battery {b['percent']}%"] if b else [])}}]
+
+    def _p_display(self):
+        d = self.sys.desk_get()
+        groups = []
+        mons = self.sys.monitors()
+        scales = [["Auto", "auto"], ["100%", "1"], ["125%", "1.25"], ["150%", "1.5"], ["175%", "1.75"], ["200%", "2"], ["250%", "2.5"]]
+        now = " / ".join(f"{round(m['scale'] * 100)}%" for m in mons)
+        rows = [row("Display size", "Makes text, apps and the taskbar bigger or smaller. Auto picks the size Windows would for this screen.",
+                    segment("scale", d["scale"], scales), info("Now " + now) if now else None)]
+        b = self.sys.brightness()
+        if b is not None:
+            rows.append(row("Brightness", None, slider("brightness", b, 5, 100, 5)))
+        rows.append(row("Night light", "Warmer colors in the evening, easier on your eyes.", switch("night", self.sys.night())))
+        groups.append({"title": "Scale & brightness", "rows": rows})
+        for m in mons:
+            o = d["monitors"].get(m["name"], {})
+            cur = o.get("mode") or f"{m['width']}x{m['height']}@{m['refresh']}"
+            modes = m["modes"] or [cur]
+            if cur not in modes:
+                modes = [cur] + modes
+            best = modes[0]
+            opts = [[f"{x.split('@')[0].replace('x', ' × ')} · {x.split('@')[1]} Hz" + (" (recommended)" if x == best else ""), x] for x in modes]
+            groups.append({"title": m["desc"], "rows": [
+                row("Resolution and refresh rate", "If the picture goes wrong, wait 15 seconds: it changes back by itself.",
+                    select("mode:" + m["name"], cur, opts, confirm=True)),
+                row("Orientation", None, select("transform:" + m["name"], str(o.get("transform", m["transform"])),
+                                                [["Landscape", "0"], ["Portrait", "1"], ["Landscape (flipped)", "2"], ["Portrait (flipped)", "3"]],
+                                                confirm=True)),
+            ]})
+        groups.append({"rows": [row("Arrange several monitors", "Drag screens into place, like Windows' display arrangement.",
+                                    buttons(("Arrange", "launch", "wdisplays")))]})
+        return groups
+
+    def _p_sound(self):
+        a = self.sys.audio()
+        out = next((s["id"] for s in a["sinks"] if s["default"]), None)
+        inp = next((s["id"] for s in a["sources"] if s["default"]), None)
+        return [
+            {"title": "Output", "rows": [
+                row("Play sound through", None, select("sink", out, [[s["name"], s["id"]] for s in a["sinks"]]) if a["sinks"] else None,
+                    None if a["sinks"] else warn("No speakers found")),
+                row("Volume", None, slider("volume", a["volume"], 0, 150, 5)),
+                row("Mute", None, switch("mute", a["muted"])),
+            ]},
+            {"title": "Input", "rows": [
+                row("Microphone", None, select("source", inp, [[s["name"], s["id"]] for s in a["sources"]]) if a["sources"] else None,
+                    None if a["sources"] else warn("No microphone found")),
+                row("Microphone volume", None, slider("in_volume", a["in_volume"], 0, 150, 5)),
+            ]},
+            {"rows": [row("More sound settings", "Every app's volume, and each device's options.", buttons(("Open mixer", "launch", "pavucontrol")))]},
+        ]
+
+    def _p_notifications(self):
+        return [{"rows": [
+            row("Do not disturb", "Notifications are kept quietly in the panel (Super + N) instead of popping up.", switch("dnd", self.sys.dnd())),
+        ]}]
+
+    def _p_power(self):
+        rows = []
+        b = self.sys.battery()
+        if b:
+            rows.append(row("Battery", None, None, (ok if b["status"] in ("Charging", "Full") else info)(f"{b['percent']}% · {b['status'].lower()}")))
+        prof, profiles = self.sys.power_profile()
+        names = {"power-saver": "Best battery", "balanced": "Balanced", "performance": "Best performance"}
+        if prof:
+            rows.append(row("Power mode", "Trade battery life for speed.", segment("profile", prof, [[names.get(p, p), p] for p in profiles])))
+        idle = self.sys.idle()
+        rows += [
+            row("Turn off the screen after", None, select("idle:screen", idle["screen"], MINUTES)),
+            row("Sleep after", "The computer sleeps when you haven't touched it for this long.", select("idle:sleep", idle["sleep"], MINUTES)),
+        ]
+        return [{"rows": rows}]
+
+    def _p_storage(self):
+        rows = [row(s["label"], s["path"], {"type": "meter", "used": s["used"], "total": s["total"]},
+                    info(f"{gb(s['used'])} used of {gb(s['total'])} · {gb(s['total'] - s['used'])} free")) for s in self.sys.storage()]
+        rows.append(row("Clean up", "Removes downloaded installers, old logs and apps nothing uses any more. Your files are never touched.",
+                        buttons(("Clean up", "cleanup", None))))
+        return [{"rows": rows}]
+
+    def _p_hardware(self):
+        st = self.setup.rpc_state()
+        g = st["gpu"]
+        gpu = (ok("NVIDIA driver running") if g["nvidia_loaded"] else warn(f"{g['nvidia_package']} recommended")) if g["vendor"] == "nvidia" \
+            else ok("Built-in driver · nothing to install") if g["vendor"] in ("amd", "intel", "vm") else info("No graphics card found")
+        rows = [
+            row("Graphics driver", ", ".join(g["names"]) or "Graphics card", buttons(("Install NVIDIA driver", "setup", "nvidia", True))
+                if g["vendor"] == "nvidia" and not g["nvidia_loaded"] else None, gpu),
+            row("Kernel", "Newest kernel from Debian backports: helps with very new hardware. The current one stays as a backup.",
+                buttons(("Use newer kernel", "setup", "kernel")), info(st["kernel"] + (" · Secure Boot on" if st["secure_boot"] else ""))),
+        ]
+        if st["windows"]:
+            rows.append(row("Windows", "Installed next to DanteVera.", buttons(("Restart into Windows", "setup", "windows")), ok("In the boot menu")))
+        if st["shared"]:
+            rows.append(row("Shared folder", "The partition Windows and DanteVera both use.", buttons(("Open", "setup", "shared")), ok("~/Shared")))
+        return [{"rows": rows}]
+
+    def _p_about(self):
+        a = self.sys.about()
+        return [
+            {"rows": [row("Device name", "How this computer appears on your network and to your phone.",
+                          {"type": "text", "id": "hostname", "value": a["hostname"], "button": "Rename"})]},
+            {"title": "Device specifications", "rows": [
+                row("Device", None, None, info(a["device"] or "Unknown")),
+                row("Processor", None, None, info(a["cpu"])),
+                row("Memory", None, None, info(f"{a['ram_gb']} GB")),
+                *[row("Graphics", None, None, info(gpu)) for gpu in a["gpus"]],
+            ]},
+            {"title": "DanteVera", "rows": [
+                row("Version", None, None, info(a["version"])),
+                row("Kernel", None, None, info(a["kernel"])),
+                row("Windows", None, None, ok("Installed alongside") if a["windows"] else info("Not on this computer")),
+            ]},
+        ]
+
+    # ------------------------------------------------------------------ Bluetooth & devices
+    def _p_devices(self):
+        return []
+
+    def _p_bluetooth(self):
+        bt = self.sys.bt()
+        if not bt["available"]:
+            return [{"rows": [row("Bluetooth", None, None, info("This computer has no Bluetooth"))]}]
+        groups = [{"rows": [row("Bluetooth", "Lets headphones, controllers, mice and pens connect.", switch("bt", bt["powered"]))]}]
+        if bt["powered"]:
+            devs = [row(d["name"], None if d["connected"] else "Paired, not connected", buttons(
+                ("Disconnect" if d["connected"] else "Connect", "bt", ("disconnect" if d["connected"] else "connect") + " " + d["mac"]),
+                ("Remove", "bt", "remove " + d["mac"])), ok("Connected") if d["connected"] else None, icon="bluetooth") for d in bt["devices"]]
+            groups.append({"title": "Your devices", "rows": devs or [row("No devices yet", "Use Add device below.")]})
+            scan = buttons(("Searching…" if "scan" in self.busy else "Add device", "bt_scan", None, True))
+            new = [row(d["name"], None, buttons(("Pair", "bt", "pair " + d["mac"], True)), icon="bluetooth") for d in self.found]
+            groups.append({"title": "Add a device", "rows": [row("Pair a new device", "Put the device in pairing mode first (usually: hold its button until the light flashes).", scan)] + new})
+        return groups
+
+    def _p_mouse(self):
+        d = self.sys.desk_get()
+        return [
+            {"title": "Mouse", "rows": [
+                row("Pointer speed", None, slider("sensitivity", round(d["sensitivity"] * 10), -10, 10, 1, "")),
+                row("Pointer size", None, segment("cursor_size", int(d["cursor_size"]), [["Normal", 24], ["Large", 32], ["Extra large", 48]])),
+            ]},
+            {"title": "Touchpad", "rows": [
+                row("Tap to click", "Tap the touchpad instead of pressing it.", switch("tap_to_click", d["tap_to_click"])),
+                row("Natural scrolling", "Content moves the way your fingers move, like a phone. Off: like a mouse wheel.",
+                    switch("natural_scroll", d["natural_scroll"])),
+            ]},
+        ]
+
+    def _p_printers(self):
+        return [{"rows": [row("Printers & scanners", "Most printers on your Wi-Fi are found by themselves. Add others here.",
+                              buttons(("Add or manage printers", "launch", "system-config-printer", True))),
+                          row("Scan a document", None, buttons(("Open scanner", "launch", "simple-scan")))]}]
+
+    def _p_phone(self):
+        return [{"rows": [row("Link your phone", "Notifications, files and clipboard between your phone and this PC. Install KDE Connect on the phone (Play Store or F-Droid), then pair.",
+                              buttons(("Pair a phone", "setup", "phone", True)))]}]
+
+    def _p_glove(self):
+        return [{"rows": [row("Glove Studio", "Pair your glove, map gestures, calibrate.", buttons(("Open Glove Studio", "setup", "glove", True)))]}]
+
+    # ------------------------------------------------------------------ Network
+    def _p_network(self):
+        w = self.sys.wifi()
+        active = next((n["ssid"] for n in w["networks"] if n["active"]), None)
+        return [{"rows": [
+            row("Airplane mode", "Turns off Wi-Fi and Bluetooth.", switch("airplane", w["airplane"])),
+            row("Connected to", None, None, ok(active) if active else warn("Not connected")),
+            row("Advanced network settings", "Wired, VPN, fixed addresses.", buttons(("Open", "launch", "nm-connection-editor"))),
+        ]}]
+
+    def _p_wifi(self):
+        w = self.sys.wifi()
+        if not w["available"]:
+            return [{"rows": [row("Wi-Fi", None, None, info("No Wi-Fi adapter found"))]}]
+        groups = [{"rows": [row("Wi-Fi", None, switch("wifi", w["enabled"]))]}]
+        if w["enabled"]:
+            nets = []
+            for n in w["networks"]:
+                strength = "strong" if n["signal"] >= 70 else "good" if n["signal"] >= 45 else "weak"
+                desc = ("Saved" if n["saved"] else "Open network, not secured" if not n["secure"] else "Secured") + f" · {strength} signal"
+                if n["active"]:
+                    acts = buttons(("Disconnect", "wifi", "disconnect", False), ("Forget", "wifi", "forget"))
+                elif n["saved"]:
+                    acts = buttons(("Connect", "wifi", "connect", True), ("Forget", "wifi", "forget"))
+                else:
+                    acts = buttons(("Connect", "wifi", "join", True, f"Password for {n['ssid']}" if n["secure"] else None))
+                for b in acts["buttons"]:
+                    b["arg"] = b["arg"] + " " + n["ssid"]
+                nets.append(row(n["ssid"], desc if not n["active"] else desc.replace("Saved · ", ""), acts, ok("Connected") if n["active"] else None, icon="wifi"))
+            groups.append({"title": "Networks nearby", "rows": nets or [row("No networks found", "Move closer to the router, then refresh.")]})
+            groups.append({"rows": [row("Refresh the list", None, buttons(("Refresh", "refresh", None)))]})
+        return groups
+
+    def _p_remote(self):
+        st = self.setup.rpc_state()
+        ts = st["tailscale"]
+        return [{"rows": [
+            row("Tailscale", "A private network for your devices: reach this PC from your phone or anywhere, securely.",
+                buttons(("Install" if not ts["installed"] else "Turn off" if ts["on"] else "Turn on", "setup", "tailscale", not ts["on"])),
+                ok("On") if ts["on"] else None),
+            row("Remote desktop", "See and control this PC from your other devices. Only listens on Tailscale.",
+                buttons(("Stop" if st["remote"] else "Start", "setup", "remote")), ok("On · port 5900") if st["remote"] else None),
+            row("Connect to another PC", "Windows (RDP), VNC or SSH.", buttons(("Open Remmina", "setup", "remmina"))),
+        ]}]
+
+    # ------------------------------------------------------------------ Personalization
+    def _p_personalization(self):
+        return [{"preview": {"wallpaper": self.sys.wallpaper(), "accent": next((t["color"] for t in self.sys.themes() if t["id"] == self.sys.theme()), "#E0301E")}}]
+
+    def _p_background(self):
+        return [{"title": "Choose a picture", "gallery": {"id": "wallpaper", "value": self.sys.wallpaper(), "items": self.sys.wallpapers()}},
+                {"rows": [row("Use your own picture", "Pictures in Pictures/Wallpapers appear above too.", buttons(("Browse", "pick_wallpaper", None)))]}]
+
+    def _p_colors(self):
+        return [{"rows": [row("Accent color", "The thin line on the active window, the taskbar highlights, the lock screen.",
+                              {"type": "swatches", "id": "theme", "value": self.sys.theme(),
+                               "options": [[t["name"], t["id"], t["color"]] for t in self.sys.themes()]})]}]
+
+    def _p_taskbar(self):
+        d = self.sys.desk_get()
+        by_id = {a["id"]: a for a in self.sys.installed()}
+        pins = desktopapps.pins() if not self.fake else {"taskbar": desktopapps.DEFAULT_PINS["taskbar"]}
+        pinned = [row(by_id[p]["name"], None, buttons(("Unpin", "unpin", p)), icon="desktop") for p in pins["taskbar"] if p in by_id]
+        return [
+            {"rows": [
+                row("Taskbar position", None, segment("taskbar", d["taskbar"], [["Top", "top"], ["Bottom", "bottom"]])),
+                row("Open Start with the Super key", "Tap Super (the Windows key) on its own. Super + S always works.", switch("super_start", d["super_start"])),
+            ]},
+            {"title": "Pinned to the taskbar", "rows": pinned + [row("Pin more apps", "Open Start, right-click an app, choose Pin to taskbar.",
+                                                                    buttons(("Open Start", "launch", "dantevera-start")))]},
+        ]
+
+    def _p_windows(self):
+        d = self.sys.desk_get()
+        st = self.setup.rpc_state()["desk"]
+        return [{"rows": [
+            row("Window style", "Floating: drag, resize and snap windows (Super + arrows), like Windows. Tiled: windows arrange themselves side by side.",
+                segment("mode", d["mode"], [["Floating", "floating"], ["Tiled", "tiled"]])),
+            row("Title bars", "Minimize, maximize and close buttons on every window. Built once for your Hyprland version (about 10 minutes, needs internet).",
+                buttons(("Turn off" if d["titlebars"] else "Build and turn on", "setup", "titlebars")) if st["titlebars_possible"] else None,
+                ok("On") if d["titlebars"] else None if st["titlebars_possible"] else info("Not available on this Hyprland")),
+            row("Desktop icons", "Icons and shortcuts from your Desktop folder.", switch("icons", d["icons"])),
+        ]}]
+
+    # ------------------------------------------------------------------ Apps
+    def _p_apps(self):
+        return [{"rows": [row("Get apps", "Discord, Spotify, VS Code, Steam and more, one click each.", buttons(("Get apps", "setup", "getapps", True))),
+                          row("App store", "Every app on Flathub and Debian.", buttons(("Open", "setup", "store")))]}]
+
+    def _p_installed(self):
+        apps = self.sys.installed()
+        return [{"title": f"{len(apps)} apps", "filter": True, "rows": [
+            dict(row(a["name"], a["comment"], buttons(("Open", "open_app", a["id"]), ("Uninstall", "uninstall", a["id"]))),
+                 appicon=desktopapps.icon_data_uri(a["icon"]) if not self.fake else None) for a in apps]}]
+
+    def _p_defaults(self):
+        return [{"rows": [row(d["label"], None, select("default:" + d["kind"], d["current"], [[o["name"], o["id"]] for o in d["options"]])
+                              if d["options"] else None, None if d["options"] else info("No app installed for this"))
+                          for d in self.sys.defaults()]}]
+
+    # ------------------------------------------------------------------ Accounts
+    def _p_accounts(self):
+        st = self.setup.rpc_state()
+        user = os.environ.get("USER", "you")
+        return [
+            {"hero": {"title": user, "sub": "Administrator · can install apps and change settings", "facts": []}},
+            {"title": "Sign-in options", "rows": [
+                row("Password", "Change the password you use to sign in and for sudo.", buttons(("Change", "password", None))),
+                row("Fingerprint", "Use your finger to sign in and for sudo (laptops with a reader).", buttons(("Set up", "setup", "fingerprint")),
+                    ok("Enrolled") if st["fingerprint"] else None),
+            ]},
+        ]
+
+    # ------------------------------------------------------------------ Time & language
+    def _p_time(self):
+        t = self.sys.time()
+        d = self.sys.desk_get()
+        return [
+            {"title": "Date & time", "rows": [
+                row("Current time", None, None, info(t["now"])),
+                row("Set the time automatically", None, switch("ntp", t["ntp"])),
+                row("Time zone", None, select("timezone", t["zone"], [[z.replace("_", " "), z] for z in self.sys.timezones()], )),
+            ]},
+            {"title": "Keyboard", "rows": [
+                row("Keyboard layout", "Which letters your keys type.", select("kb_layout", d["kb_layout"], [[n, c] for c, n in KB_LAYOUTS])),
+                row("Voice typing", "Talk instead of type, anywhere (Super + Ctrl + D). Runs on this computer.", buttons(("Set up", "setup", "dictation"))),
+            ]},
+        ]
+
+    # ------------------------------------------------------------------ Gaming
+    def _p_gaming(self):
+        st = self.setup.rpc_state()
+        return [{"rows": [
+            row("Games", "Steam, Heroic, Lutris, Bottles and your Windows games (Super + Shift + G).", buttons(("Open games", "launch", "dantevera-menu games", True))),
+            row("Get game launchers", "Steam, Heroic, ProtonPlus and more.", buttons(("Get apps", "setup", "getapps"))),
+            row("Game tweaks", "Faster memory handling, controller support, full-screen game mode.", None,
+                ok("On") if st["gaming_tweaks"] else warn("Off")),
+        ]}]
+
+    # ------------------------------------------------------------------ Accessibility
+    def _p_accessibility(self):
+        d = self.sys.desk_get()
+        return [
+            {"title": "Vision", "rows": [
+                row("Text size", "Makes text bigger in apps without changing anything else. For everything bigger, use System → Display → Display size.",
+                    slider("text_scale", round(d["text_scale"] * 100), 100, 200, 10)),
+                row("Pointer size", None, segment("cursor_size", int(d["cursor_size"]), [["Normal", 24], ["Large", 32], ["Extra large", 48]])),
+                row("Display size", None, buttons(("Open display settings", "goto", "display"))),
+            ]},
+            {"title": "Motion", "rows": [
+                row("Reduce motion", "Turns off window and menu animations.", switch("reduce_motion", d["reduce_motion"])),
+            ]},
+        ]
+
+    # ------------------------------------------------------------------ Privacy & security
+    def _p_privacy(self):
+        st = self.setup.rpc_state()
+        idle = self.sys.idle()
+        return [
+            {"title": "Security", "rows": [
+                row("Firewall", "Blocks connections coming in from the network. Phone link and printers still work.",
+                    buttons(("Turn off" if st["firewall"] else "Turn on", "setup", "firewall", not st["firewall"])), ok("On") if st["firewall"] else warn("Off")),
+                row("Snapshots", "Undo any update or change from a snapshot (daily, at boot, before every software change).",
+                    buttons(("Open", "setup", "snapshots")), ok("On") if st["snapshots"] else warn("Off" if not st["live"] else "Turns on after you install")),
+                row("Lock the screen after", "Locks when you haven't touched the computer for this long.", select("idle:lock", idle["lock"], MINUTES)),
+                row("Lock now", "Super + L", buttons(("Lock", "launch", "hyprlock"))),
+            ]},
+            {"title": "Vera", "rows": [
+                row("What Vera can do", "Vera runs on this computer; nothing leaves it. She asks before changing anything, always asks before anything needing your password, and only looks at your screen when you ask.",
+                    buttons(("Open Vera", "setup", "vera"))),
+            ]},
+        ]
+
+    # ------------------------------------------------------------------ Update
+    def _p_update(self):
+        u = self.sys.updates()
+        st = self.setup.rpc_state()
+        a = self.sys.about()
+        return [
+            {"rows": [
+                row("DanteVera " + a["version"], "System and app updates come from DanteVera's signed update server, Debian and Flathub.",
+                    buttons(("Install updates", "launch", "dantevera-updates", True)) if u["waiting"] else buttons(("Check again", "refresh", None)),
+                    warn(f"{u['waiting']} updates ready") if u["waiting"] else ok("You're up to date")),
+                row("Automatic security updates", "Installs security fixes in the background. A snapshot is taken first.",
+                    buttons(("Turn off" if st["auto_updates"] else "Turn on", "setup", "auto_updates")), ok("On") if st["auto_updates"] else warn("Off")),
+            ]},
+            {"title": "What's new", "notes": u["changes"]},
+        ]
+
+    # ------------------------------------------------------------------ changes
+    def rpc_set(self, id, value, page=None):
+        key, _, sub = id.partition(":")
+        s = self.sys
+        if key in ("mode", "transform") and sub:  # a monitor's resolution or rotation
+            s.set_monitor(sub, **{key: int(value) if key == "transform" else str(value)})
+        elif key in ("scale", "mode", "taskbar"):
+            s.desk_set(key, str(value))
+        elif key in ("super_start", "icons", "tap_to_click", "natural_scroll", "reduce_motion"):
+            s.desk_set(key, bool(value))
+        elif key == "sensitivity":
+            s.desk_set("sensitivity", max(-1.0, min(1.0, float(value) / 10)))
+        elif key == "cursor_size":
+            s.desk_set("cursor_size", int(value))
+        elif key == "text_scale":
+            s.desk_set("text_scale", max(1.0, min(2.0, float(value) / 100)))
+        elif key == "kb_layout":
+            s.desk_set("kb_layout", str(value))
+        elif key == "brightness":
+            s.set_brightness(value)
+        elif key == "night":
+            s.set_night(bool(value))
+        elif key == "sink" or key == "source":
+            s.set_default(value)
+        elif key == "volume":
+            s.set_volume(value)
+        elif key == "in_volume":
+            s.set_volume(value, source=True)
+        elif key == "mute":
+            s.set_mute(bool(value))
+        elif key == "dnd":
+            s.set_dnd(bool(value))
+        elif key == "profile":
+            s.set_power_profile(str(value))
+        elif key == "idle":
+            s.set_idle(sub, int(value))
+        elif key == "hostname":
+            s.set_hostname(str(value).strip())
+        elif key == "bt":
+            s.bt_power(bool(value))
+        elif key == "wifi":
+            s.wifi_power(bool(value))
+        elif key == "airplane":
+            s.set_airplane(bool(value))
+        elif key == "theme":
+            s.set_theme(str(value))
+        elif key == "wallpaper":
+            s.set_wallpaper(str(value))
+        elif key == "default":
+            s.set_default_app(sub, str(value))
+        elif key == "timezone":
+            s.set_timezone(str(value))
+        elif key == "ntp":
+            s.set_ntp(bool(value))
+        else:
+            raise ValueError("Unknown setting")
+        return self.rpc_page(page) if page else {"ok": True}
+
+    def rpc_set_monitor(self, name, mode=None, transform=None, page="display"):
+        self.sys.set_monitor(name, mode=mode, transform=int(transform) if transform is not None else None)
+        return self.rpc_page(page)
+
+    def rpc_act(self, action, arg=None, input=None, page=None):
+        s = self.sys
+        if action == "setup":
+            self.setup.rpc_action(arg)
+        elif action == "launch":
+            if not self.fake:
+                spawn(*arg.split())
+        elif action == "goto":
+            return {"goto": arg}
+        elif action == "refresh":
+            pass
+        elif action == "bt_scan":
+            self.busy.add("scan")
+            try:
+                self.found = s.bt_scan()
+            finally:
+                self.busy.discard("scan")
+        elif action == "bt":
+            verb, mac = arg.split(" ", 1)
+            s.bt_do(verb, mac)
+            if verb == "pair":
+                self.found = [d for d in self.found if d["mac"] != mac]
+        elif action == "wifi":
+            verb, ssid = arg.split(" ", 1)
+            if verb == "join":
+                s.wifi_connect(ssid, input or None)
+            else:
+                s.wifi_do(verb, ssid)
+        elif action == "pick_wallpaper":
+            path = s.pick_picture()
+            if path:
+                s.set_wallpaper(path)
+        elif action == "unpin":
+            if not self.fake:
+                p = desktopapps.pins()
+                if arg in p["taskbar"]:
+                    p["taskbar"].remove(arg)
+                    desktopapps.save_pins(p)
+                    from . import desk
+                    desk.apply()
+        elif action == "open_app":
+            if not self.fake:
+                desktopapps.launch(arg)
+        elif action == "uninstall":
+            s.uninstall(arg)
+        elif action == "password":
+            if not self.fake:
+                from .dvsys import terminal
+                terminal("Change password", "echo 'Type your current password, then the new one twice.'; echo; passwd")
+        elif action == "cleanup":
+            if not self.fake:
+                from .dvsys import terminal
+                terminal("Clean up", """echo "Cleaning up. Your files are not touched."
+echo
+sudo apt-get clean && sudo apt-get autoremove -y
+sudo journalctl --vacuum-size=100M
+command -v flatpak >/dev/null && flatpak uninstall --unused -y
+rm -rf "$HOME/.cache/thumbnails"
+echo; df -h / | tail -1 | awk '{print "Free space now: " $4}'""")
+        else:
+            raise ValueError("Unknown action")
+        return self.rpc_page(page) if page else {"ok": True}
+
+    def rpc_search(self, q):
+        """Find settings by name, like the search box in Windows Settings."""
+        q = q.lower().strip()
+        if not q:
+            return []
+        hits = []
+        for c in NAV:
+            for sid, name, icon, desc in [(c[0], c[1], c[2], c[3])] + list(c[4]):
+                if q in name.lower() or q in desc.lower() or q in KEYWORDS.get(sid, ""):
+                    hits.append({"page": sid, "name": name, "desc": desc, "icon": icon})
+        return hits[:12]
+
+    def rpc_has(self, tool):
+        return have(tool)
