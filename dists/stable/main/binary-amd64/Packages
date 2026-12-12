@@ -1,20 +1,5 @@
 Package: dantevera-archive-keyring
 Architecture: all
-Version: 1.0.33
-Priority: optional
-Section: misc
-Maintainer: DanteVera <dantevera@localhost>
-Filename: pool/main/dantevera-archive-keyring_1.0.33_all.deb
-Size: 1148
-MD5sum: b548b8e1d9ca070c4ebe89bc05f25b68
-SHA1: 6dc06b62a392abdd89d49ea3f39b7b9672747e31
-SHA256: ce6efd6ab0a9eee6a1362a8d2a06b7b19402acae4501d446639e7ad83d1b96c3
-SHA512: 3f25ce9edd3f84c2d96c22ef46a17233cd4751bee01efbf609184d78633e8cd79bf01c858c90a625cce5e01900b6c128db5bae6021a1955b94a6daa707b4e4a2
-Description: DanteVera update source and signing key
- Lets apt download DanteVera updates from https://foxsamurai.github.io/DanteVera and checks they were signed by you.
-
-Package: dantevera-archive-keyring
-Architecture: all
 Version: 1.0.34
 Priority: optional
 Section: misc
@@ -43,6 +28,21 @@ SHA512: cb755a5deee4661de305836b4e69b73577aee8918e23ce1f8b7219f1ec1cc117deb8ed28
 Description: DanteVera update source and signing key
  Lets apt download DanteVera updates from https://foxsamurai.github.io/DanteVera and checks they were signed by you.
 
+Package: dantevera-archive-keyring
+Architecture: all
+Version: 1.0.36
+Priority: optional
+Section: misc
+Maintainer: DanteVera <dantevera@localhost>
+Filename: pool/main/dantevera-archive-keyring_1.0.36_all.deb
+Size: 1148
+MD5sum: e14cd51c263657e7c02fdb978ce8c38f
+SHA1: b40b7a2418644a1cc6583aeb45c78d3c5c4351e0
+SHA256: 79a0a055fb5a7a49ffb6cd8230c82df2ff8caa440769dd435ac0270a9a2893e0
+SHA512: b0ebc99052e1cd758c6d738bea25f77e12ad91f27763d8a7bdc45cc6b8db61ad2c951d63913299f546d085517afeae442859b33a596a6103aa1e86a541611e74
+Description: DanteVera update source and signing key
+ Lets apt download DanteVera updates from https://foxsamurai.github.io/DanteVera and checks they were signed by you.
+
 Package: dantevera-hyprbars
 Architecture: amd64
 Version: 0.55.2+dv4
@@ -60,25 +60,6 @@ Description: DanteVera title bars (hyprbars) for Hyprland 0.55.2
  Minimize, maximize and close buttons and a draggable title bar on every window.
  Built for exactly this Hyprland version; a new one is published when Debian updates Hyprland.
 X-Hyprland-Version: 0.55.2+ds-1~bpo13+1
-
-Package: dantevera
-Architecture: all
-Version: 1.0.33
-Priority: optional
-Section: misc
-Maintainer: DanteVera <dantevera@localhost>
-Installed-Size: 3880
-Depends: python3, bash, python3-gi, gir1.2-gtk-4.0, gir1.2-webkit-6.0
-Recommends: dantevera-archive-keyring, xfce4-terminal, zenity, xdg-utils, gsettings-desktop-schemas, libglib2.0-bin, rfkill, usb-modeswitch, iw, deja-dup, network-manager-config-connectivity-debian, gnupg, iio-sensor-proxy, wvkbd, dantevera-hyprbars
-Filename: pool/main/dantevera_1.0.33_all.deb
-Size: 1551080
-MD5sum: df89921e963f8a408b5657e1d13aeca8
-SHA1: 2a3fb4c9aae54ba62ab0eb9a4030b0cb59876a9f
-SHA256: e0be000d4df61af211de570adc27a8e2e00fa55aed9084196fd7d12eb911bf00
-SHA512: 0bab73933b07ae042ad25b9d727758aeb8aa5470197cb89de95fe3d278f6495f1946bf6ac401049f2eb3e67e669aec8027877736188fa13678db53ecee3a628e
-Description: DanteVera desktop, apps and Vera
- Everything DanteVera adds to Debian: the Lab Instrument desktop, Vera, Glove Studio,
- Flash Station, Setup, Get apps, the menu, themes, icons and system services.
 
 Package: dantevera
 Architecture: all
@@ -114,6 +95,25 @@ MD5sum: 3bab54a38b362bcfae6e91dc62bc48ea
 SHA1: f27df1298c4816fa8da118f9c1255142c9c9b0ef
 SHA256: 96129b7394eab04678aa9d5e94f11a1df0004d8b2fce271c293735de0245b7c5
 SHA512: 2823e8cf8dc6985f20981ed80c9de82b4821c6cf0bdf4083511afe59983d089f0de342c5a37f6abb6d076ad49fa4cf9cb2c3514021d94b724e6c826a09aab1bd
+Description: DanteVera desktop, apps and Vera
+ Everything DanteVera adds to Debian: the Lab Instrument desktop, Vera, Glove Studio,
+ Flash Station, Setup, Get apps, the menu, themes, icons and system services.
+
+Package: dantevera
+Architecture: all
+Version: 1.0.36
+Priority: optional
+Section: misc
+Maintainer: DanteVera <dantevera@localhost>
+Installed-Size: 3880
+Depends: python3, bash, python3-gi, gir1.2-gtk-4.0, gir1.2-webkit-6.0
+Recommends: dantevera-archive-keyring, xfce4-terminal, zenity, xdg-utils, gsettings-desktop-schemas, libglib2.0-bin, rfkill, usb-modeswitch, iw, deja-dup, network-manager-config-connectivity-debian, gnupg, iio-sensor-proxy, wvkbd, dantevera-hyprbars, dxvk, dxvk-wine64
+Filename: pool/main/dantevera_1.0.36_all.deb
+Size: 1553092
+MD5sum: 01150866f4daff691cd6f5bb242ff0ce
+SHA1: 11c4d10556a2cb418e3045371548fc0151b20b81
+SHA256: e55b832a47ee755f5160eab3069b26f5a3607906f3ba85767e9f691cb333ee76
+SHA512: 8112604d082ba2deb89c71c9dd1d63d064e0834bec2daf6906eb313fd991ed8a4fd095c74cab4ef8ed517a0ad85c39eb74f7ae9ed17bba17be2eda693afc477a
 Description: DanteVera desktop, apps and Vera
  Everything DanteVera adds to Debian: the Lab Instrument desktop, Vera, Glove Studio,
  Flash Station, Setup, Get apps, the menu, themes, icons and system services.
