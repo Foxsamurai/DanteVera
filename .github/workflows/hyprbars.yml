@@ -87,13 +87,21 @@ jobs:
             libpixman-1-dev libdrm-dev libpango1.0-dev libinput-dev libudev-dev libwayland-dev libxkbcommon-dev \
             libcairo2-dev libegl-dev libgles-dev >/dev/null
           dpkg-query -W 'libhyprutils*' 'hyprutils*' 'libhyprlang*' 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || true
-          # Debian's newer hyprutils made pointer-to-bool conversions explicit; Hyprland's headers still
-          # use the old implicit form in a few one-line helpers. Make them explicit (same meaning).
-          find /usr/include -path '*hyprland/src*' -name '*.hpp' -print0 | \
-            xargs -0 perl -0pi -e 's/(inline bool valid\([^)]*\)\s*\{\s*return )(\w+);/$1!!$2;/g'
+          # Build against the same hyprutils that Debian built this Hyprland with (the -dev package can be
+          # newer): find the libhyprutilsN that hyprland depends on, use that release's headers and library.
+          hu=$(dpkg-query -W -f='${Depends}' hyprland | tr ',' '\n' | grep -o 'libhyprutils[0-9]*' | head -1)
+          huver=$(dpkg-query -W -f='${Version}' "$hu"); huver=${huver%%-*}
+          echo "Hyprland was built with $hu $huver" | tee -a "$GITHUB_STEP_SUMMARY"
+          git clone -q --depth 1 --branch "v$huver" https://github.com/hyprwm/hyprutils /tmp/hyprutils
+          rm -rf /usr/include/hyprutils && cp -r /tmp/hyprutils/include/hyprutils /usr/include/hyprutils
+          lib=$(dpkg -L "$hu" | grep -m1 '/libhyprutils\.so\.')
+          ln -sf "$lib" "$(dirname "$lib")/libhyprutils.so"
           if [ -f Makefile ]; then make -j"$(nproc)" all; else cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j"$(nproc)"; fi
           so=$(find . -name 'hyprbars.so' -o -name 'libhyprbars.so' | head -1)
           [ -n "$so" ] || { echo "No hyprbars.so was built"; exit 1; }
+          readelf -d "$so" | grep NEEDED
+          if readelf -d "$so" | grep NEEDED | grep -q hyprutils && ! readelf -d "$so" | grep -q "$(basename "$lib")"; then
+            echo "Built against the wrong hyprutils"; exit 1; fi
           cp "$so" "$GITHUB_WORKSPACE/hyprbars.so"
 
       - name: Package dantevera-hyprbars
