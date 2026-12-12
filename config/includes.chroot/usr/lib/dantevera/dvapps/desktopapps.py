@@ -17,6 +17,9 @@ DEFAULT_PINS = {
 APP_DIRS = [Path("/usr/share/applications"), Path("/usr/local/share/applications"),
             Path("/var/lib/flatpak/exports/share/applications"), DATA / "flatpak/exports/share/applications",
             DATA / "applications"]
+# Shown elsewhere: the Store replaces GNOME Software (its Details button still opens it),
+# and DanteVera has its own installer launcher.
+HIDDEN = {"org.gnome.Software.desktop", "install-debian.desktop", "calamares.desktop"}
 ICON_THEMES = ["Papirus-Dark", "Papirus", "hicolor", "Adwaita"]
 ICON_ROOTS = [Path("/usr/share/icons"), DATA / "icons", Path("/var/lib/flatpak/exports/share/icons"),
               DATA / "flatpak/exports/share/icons"]
@@ -50,7 +53,7 @@ def apps():
             continue
         for f in sorted(d.glob("*.desktop")):
             e = _parse(f)
-            if e.get("Type") != "Application" or e.get("NoDisplay") == "true" or e.get("Hidden") == "true":
+            if e.get("Type") != "Application" or e.get("NoDisplay") == "true" or e.get("Hidden") == "true" or f.name in HIDDEN:
                 continue
             only = set(filter(None, e.get("OnlyShowIn", "").split(";")))
             never = set(filter(None, e.get("NotShowIn", "").split(";")))

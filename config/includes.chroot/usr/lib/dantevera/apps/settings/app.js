@@ -174,7 +174,15 @@ async function setConfirm(c, value) {
 
 async function act(b, btn) {
   let input = null;
-  if (b.prompt) {
+  if (b.prompt === 'PIN') {
+    const first = await ask({ title: 'Choose a PIN', text: '4 to 12 digits. You\'ll use it to unlock the lock screen.', yes: 'Next', no: 'Cancel', input: 'pin' });
+    if (first === false) return;
+    if (!/^\d{4,12}$/.test(first)) { toast('A PIN is 4 to 12 digits'); return; }
+    const again = await ask({ title: 'Type it again', text: 'Next, DanteVera asks for your password to save it.', yes: 'Save PIN', no: 'Cancel', input: 'pin' });
+    if (again === false) return;
+    if (again !== first) { toast("The two PINs don't match"); return; }
+    input = first;
+  } else if (b.prompt) {
     input = await ask({ title: b.prompt, text: 'Type the network password.', yes: 'Connect', no: 'Cancel', input: true });
     if (input === false) return;
   }
@@ -197,6 +205,8 @@ function ask({ title, text, yes, no, input, countdown }) {
     paint();
     $('modal-yes').textContent = yes; $('modal-no').textContent = no;
     inp.hidden = !input; inp.value = '';
+    inp.inputMode = input === 'pin' ? 'numeric' : 'text';
+    inp.placeholder = input === 'pin' ? 'PIN' : 'Password';
     m.hidden = false;
     (input ? inp : $('modal-yes')).focus();
     let timer = null;

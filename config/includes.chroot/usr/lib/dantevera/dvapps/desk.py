@@ -27,6 +27,7 @@ DEFAULTS = {"scale": "auto", "mode": "floating", "taskbar": "top", "super_start"
             "cursor_size": 24, "reduce_motion": False, "text_scale": 1.0, "monitors": {}}
 SCALES = ["auto", "1", "1.25", "1.5", "1.75", "2"]
 START_W, START_H = 680, 600
+PANEL_W, PANEL_H = 400, 590
 BAR_H = 36
 
 
@@ -166,7 +167,13 @@ def desktop_conf(s, monitors):
     out += ["# The Start menu",
             f"windowrule = float on, pin on, size {START_W} {START_H}, "
             + (f"move 8 {y}" if top else f"move 8 monitor_h-{START_H + y}")
-            + ", match:class org.dantevera.start", ""]
+            + ", match:class org.dantevera.start", "",
+            "# Quick settings (top right, by the clock) and the power screen",
+            f"windowrule = float on, pin on, size {PANEL_W} {PANEL_H}, "
+            + (f"move monitor_w-{PANEL_W + 8} {y}" if top else f"move monitor_w-{PANEL_W + 8} monitor_h-{PANEL_H + y}")
+            + ", match:class org.dantevera.panel",
+            "windowrule = float on, pin on, size monitor_w monitor_h, move 0 0, match:class org.dantevera.power",
+            "windowrule = float on, size 1000 760, match:class org.dantevera.hello", ""]
     if s["super_start"]:
         out += ["# Tap Super on its own to open Start", "bindr = SUPER, SUPER_L, exec, dantevera-start", ""]
     if s["titlebars"]:
@@ -187,7 +194,7 @@ def desktop_conf(s, monitors):
                 "        hyprbars-button = rgb(2A2E33), 16, –, dantevera-wm minimize, rgb(E8E8E3)",
                 "    }",
                 "}",
-                "windowrule = hyprbars:no_bar on, match:class org.dantevera.start", ""]
+                "windowrule = hyprbars:no_bar on, match:class org.dantevera.(start|panel|power)", ""]
         if s["mode"] == "tiled":
             out += ["windowrule = hyprbars:no_bar on, match:float false", ""]
     return "\n".join(out)

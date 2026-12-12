@@ -59,7 +59,7 @@ def safe_graphics():
         return False
 
 
-def run_native(app, bridge, title, size, popup=False):
+def run_native(app, bridge, title, size, popup=False, transient=False):
     if safe_graphics():
         os.environ.setdefault("GSK_RENDERER", "cairo")
         os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
@@ -76,6 +76,11 @@ def run_native(app, bridge, title, size, popup=False):
         win.present()
         GLib.timeout_add(30, lambda: (bridge.emit("shown", {}), False)[1])
 
+    def hide_popup(win):
+        win.set_visible(False)
+        if transient:  # one-off screens (power) quit instead of waiting in the background
+            win.get_application().quit()
+
     def popup_command(cmd):
         """toggle / show / hide / search: from dantevera-start (control socket) or a second launch."""
         import time
@@ -83,7 +88,7 @@ def run_native(app, bridge, title, size, popup=False):
         if win is None:
             return False
         if cmd == "hide" or (cmd == "toggle" and win.get_visible()):
-            win.set_visible(False)
+            hide_popup(win)
         elif cmd == "toggle" and time.monotonic() - state["auto_hid"] < 0.35:
             pass  # the click that closed it (focus moved to the Start key) shouldn't reopen it
         elif not win.get_visible():
@@ -111,9 +116,9 @@ def run_native(app, bridge, title, size, popup=False):
                     state["shown_once"] = True
                 elif state["shown_once"] and w.get_visible():
                     state["auto_hid"] = time.monotonic()
-                    w.set_visible(False)
+                    hide_popup(w)
             win.connect("notify::is-active", on_active)
-            win.connect("close-request", lambda w: (w.set_visible(False), True)[1])
+            win.connect("close-request", lambda w: (hide_popup(w), True)[1])
 
         # Transparent window so Hyprland's blur shows through the glossy panels.
         css = Gtk.CssProvider()
@@ -128,7 +133,7 @@ def run_native(app, bridge, title, size, popup=False):
         view = WebKit.WebView()
         view.set_background_color(Gdk.RGBA(red=0, green=0, blue=0, alpha=0))
         if popup:
-            view.connect("close", lambda *_: win.set_visible(False))  # window.close() hides the menu
+            view.connect("close", lambda *_: hide_popup(win))  # window.close() hides the menu
         else:
             view.connect("close", lambda *_: win.close())  # window.close() from the page
         try:  # Settings → Accessibility → Text size makes the DanteVera apps bigger too
@@ -285,7 +290,7 @@ def run_serve(app, bridge, port):
     server.serve_forever()
 
 
-def run(app, backend_cls, title, size=(1240, 820), popup=False):
+def run(app, backend_cls, title, size=(1240, 820), popup=False, transient=False):
     """Entry point used by /usr/bin/dantevera-<app>."""
     bridge = Bridge(backend_cls())
     if "--serve" in sys.argv:
@@ -294,7 +299,7 @@ def run(app, backend_cls, title, size=(1240, 820), popup=False):
         run_serve(app, bridge, port)
     else:
         try:
-            run_native(app, bridge, title, size, popup)
+            run_native(app, bridge, title, size, popup, transient)
         except (ImportError, ValueError) as e:
             sys.exit(f"{title} needs GTK 4 and WebKitGTK 6 (gir1.2-webkit-6.0): {e}\n"
                      f"Or run with --serve and open it in a browser.")

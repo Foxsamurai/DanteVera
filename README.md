@@ -73,7 +73,8 @@ The live user is `dante` and the password is `live`. To install, open the menu
 | Super + Space | Search apps |
 | Super + Tab / Alt + Tab | Jump to a window / cycle windows |
 | Super + D | Show the desktop |
-| Super + N | Quick settings and notifications |
+| Super + N | Quick settings (Shift: notifications) |
+| Super + X | Power: lock, sleep, sign out, restart, shut down |
 | Super + V / . / Shift + C | Clipboard history / emoji / color picker |
 | Super + Return | Terminal |
 | Super + E / B / G | Files / Browser / Glove Studio |
@@ -181,6 +182,13 @@ Condensed), readouts in IBM Plex Mono, and gloss only on keys you can press. Col
 red means live, recording or danger, amber means something needs you, and a green LED means on.
 The icons are DanteVera's own set (DV-ICONS), drawn on a 24 px grid with cut corners. To change or
 add icons, edit `tools/dv_icons.py` and run `python3 tools/make-icons.py`.
+
+## Lock screen PIN
+
+Settings → Accounts → Sign-in options → **Set up a PIN** (4–12 digits; it asks for your password once).
+The PIN only unlocks the lock screen (Super + L). Signing in after a restart, sudo and installing software
+still need your password. After 5 wrong PINs in a row, only the password works for 15 minutes. PINs are
+stored hashed in `/etc/dantevera/pin/` and checked by the `dantevera-lock` PAM service.
 
 ## Settings
 

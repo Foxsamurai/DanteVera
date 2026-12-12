@@ -37,7 +37,7 @@ NAV = [
         ("taskbar", "Taskbar & Start", "desktop", "Position, pinned apps, Start key"),
         ("windows", "Windows", "terminal", "Floating or tiled, title bars, desktop icons"),
     ]),
-    ("apps", "Apps", "update", "Installed apps, default apps", [
+    ("apps", "Apps", "update", "Store, installed apps, default apps", [
         ("installed", "Installed apps", "update", "Open or uninstall apps"),
         ("defaults", "Default apps", "files", "Which app opens links, photos, videos"),
     ]),
@@ -407,8 +407,7 @@ class SettingsBackend:
 
     # ------------------------------------------------------------------ Apps
     def _p_apps(self):
-        return [{"rows": [row("Get apps", "Discord, Spotify, VS Code, Steam and more, one click each.", buttons(("Get apps", "setup", "getapps", True))),
-                          row("App store", "Every app on Flathub and Debian.", buttons(("Open", "setup", "store")))]}]
+        return [{"rows": [row("Store", "Popular apps in one click (Discord, Spotify, VS Code, Steam…), and every app on Flathub.", buttons(("Open the Store", "setup", "getapps", True)))]}]
 
     def _p_installed(self):
         apps = self.sys.installed()
@@ -428,6 +427,9 @@ class SettingsBackend:
         return [
             {"hero": {"title": user, "sub": "Administrator · can install apps and change settings", "facts": []}},
             {"title": "Sign-in options", "rows": [
+                row("PIN", "A short number to unlock the lock screen, instead of your password. Signing in after a restart, sudo and installing software still use your password. 5 wrong PINs and only the password works for 15 minutes.",
+                    buttons(("Change PIN", "pin", "set", False, "PIN"), ("Remove", "pin", "remove")) if self.sys.has_pin()
+                    else buttons(("Set up a PIN", "pin", "set", True, "PIN")), ok("Set") if self.sys.has_pin() else None),
                 row("Password", "Change the password you use to sign in and for sudo.", buttons(("Change", "password", None))),
                 row("Fingerprint", "Use your finger to sign in and for sudo (laptops with a reader).", buttons(("Set up", "setup", "fingerprint")),
                     ok("Enrolled") if st["fingerprint"] else None),
@@ -455,7 +457,7 @@ class SettingsBackend:
         st = self.setup.rpc_state()
         return [{"rows": [
             row("Games", "Steam, Heroic, Lutris, Bottles and your Windows games (Super + Shift + G).", buttons(("Open games", "launch", "dantevera-menu games", True))),
-            row("Get game launchers", "Steam, Heroic, ProtonPlus and more.", buttons(("Get apps", "setup", "getapps"))),
+            row("Get game launchers", "Steam, Heroic, ProtonPlus and more.", buttons(("Open the Store", "setup", "getapps"))),
             row("Game tweaks", "Faster memory handling, controller support, full-screen game mode.", None,
                 ok("On") if st["gaming_tweaks"] else warn("Off")),
         ]}]
@@ -615,6 +617,8 @@ class SettingsBackend:
         elif action == "open_app":
             if not self.fake:
                 desktopapps.launch(arg)
+        elif action == "pin":
+            s.set_pin(input if arg == "set" else None)
         elif action == "uninstall":
             s.uninstall(arg)
         elif action == "password":

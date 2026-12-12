@@ -143,3 +143,7 @@ window#waybar.bottom { border-bottom: none; border-top: 1px solid #34393F; }
     background: #0B0C0D;
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
 }
+
+#battery { padding: 0 12px; border-left: 1px solid #34393F; }
+#battery.low { color: #F2A900; }
+#battery.critical:not(.charging) { color: #FF6A55; }

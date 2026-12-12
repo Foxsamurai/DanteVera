@@ -1,0 +1,47 @@
+#!/usr/bin/python3 -I
+"""Set or remove your lock-screen PIN. Run through pkexec (it asks for your password first):
+  pkexec /usr/lib/dantevera/set-pin set      < PIN on stdin (4-12 digits)
+  pkexec /usr/lib/dantevera/set-pin remove"""
+import hashlib
+import os
+import pwd
+import secrets
+import sys
+
+DIR = "/etc/dantevera/pin"
+
+
+def main():
+    uid = os.environ.get("PKEXEC_UID")
+    if os.geteuid() != 0 or not uid:
+        sys.exit("Run this through pkexec")
+    pw = pwd.getpwuid(int(uid))
+    path = os.path.join(DIR, pw.pw_name)
+    action = sys.argv[1] if len(sys.argv) > 1 else ""
+    if action == "remove":
+        if os.path.exists(path):
+            os.unlink(path)
+        return
+    if action != "set":
+        sys.exit(__doc__)
+    pin = sys.stdin.readline().strip()
+    if not (pin.isdigit() and 4 <= len(pin) <= 12):
+        sys.exit("A PIN is 4 to 12 digits")
+    n = 2 ** 14
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(pin.encode(), salt=salt, n=n, r=8, p=1).hex()
+    os.makedirs(DIR, mode=0o755, exist_ok=True)
+    os.chmod(DIR, 0o755)
+    tmp = path + ".new"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o640)
+    with os.fdopen(fd, "w") as f:
+        f.write(f"scrypt${n}${salt.hex()}${digest}\n")
+    os.chown(tmp, 0, pw.pw_gid)  # you can read it (the lock screen runs as you), nobody else can, only root can change it
+    os.chmod(tmp, 0o640)
+    os.replace(tmp, path)
+    tries = os.path.join(pw.pw_dir, ".local/state/dantevera/pin-tries")
+    if os.path.exists(tries):
+        os.unlink(tries)
+
+
+main()

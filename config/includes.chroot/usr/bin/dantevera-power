@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""The power screen: Lock, Sleep, Sign out, Restart, Shut down (and Update and restart when
+updates are waiting). Esc or a click outside cancels. Add --serve for a browser (DV_FAKE=1)."""
+import os
+import sys
+
+sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
+from dvapps.webapp import run  # noqa: E402
+from dvapps.panel import PowerBackend  # noqa: E402
+
+run("power", PowerBackend, "Power", size=(1280, 800), popup=True, transient=True)

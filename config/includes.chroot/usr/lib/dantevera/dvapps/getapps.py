@@ -1,4 +1,4 @@
-"""Get apps: a checklist of big, optional apps that stay out of the ISO.
+"""The Store (was Get apps): a checklist of popular apps, plus search across every app on Flathub.
 Ticked apps install in a terminal you can watch (Flathub for most, apt for Steam).
 DV_FAKE=1 pretends to install, for testing the interface."""
 import os
@@ -85,7 +85,7 @@ class GetAppsBackend:
                 return
             flat = [a[5] for a in chosen if a[4] == "flatpak"]
             apt = [a[5] for a in chosen if a[4] == "apt"]
-            lines = ['echo "DanteVera · Get apps"', "echo"]
+            lines = ['echo "DanteVera · Store"', "echo"]
             if flat:
                 lines += ['echo "Installing from Flathub: ' + " ".join(a[1] for a in chosen if a[4] == "flatpak") + '"',
                           "flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo",
@@ -96,13 +96,60 @@ class GetAppsBackend:
             lines += ["echo", "read -rp 'Finished. Press Enter to close' _"]
             for a in chosen:
                 self.emit("progress", {"id": a[0], "status": "installing"})
-            subprocess.run(["dantevera-terminal", "--title", "Get apps", "-e", "bash", "-lc", "\n".join(lines)])
+            subprocess.run(["dantevera-terminal", "--title", "Store", "-e", "bash", "-lc", "\n".join(lines)])
             have = self._installed()
             for a in chosen:
                 self.emit("progress", {"id": a[0], "status": "done" if a[0] in have else "failed"})
         finally:
             self.busy = False
             self.emit("finished", {})
+
+    # ------------------------------------------------------------ search all of Flathub
+    def rpc_search(self, q):
+        q = q.strip()
+        if len(q) < 2:
+            return []
+        if self.fake:
+            demo = [("org.blender.Blender", "Blender", "3D creation suite"), ("org.kde.krita", "Krita", "Digital painting"),
+                    ("com.github.tchx84.Flatseal", "Flatseal", "Manage app permissions"), ("org.videolan.VLC", "VLC", "Media player")]
+            return [{"ref": r, "name": n, "desc": d, "installed": False} for r, n, d in demo if q.lower() in (n + d).lower()] or \
+                   [{"ref": "org.example." + q, "name": q.title(), "desc": "Demo result", "installed": False}]
+        if not shutil.which("flatpak"):
+            raise RuntimeError("Flatpak isn't installed")
+        subprocess.run(["flatpak", "remote-add", "--user", "--if-not-exists", "flathub",
+                        "https://dl.flathub.org/repo/flathub.flatpakrepo"], capture_output=True, timeout=60)
+        r = subprocess.run(["flatpak", "search", "--columns=application,name,description", q],
+                           capture_output=True, text=True, timeout=60)
+        have = self._flatpaks()
+        out, seen = [], set()
+        for line in r.stdout.splitlines():
+            parts = line.split("\t")
+            if len(parts) < 3 or parts[0] in seen or not parts[0].count(".") >= 2:
+                continue
+            seen.add(parts[0])
+            out.append({"ref": parts[0], "name": parts[1], "desc": parts[2], "installed": parts[0] in have})
+        return out[:40]
+
+    def rpc_install_ref(self, ref, name):
+        import re
+        if not re.fullmatch(r"[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){2,}", ref):
+            raise RuntimeError("Bad app id")
+        if self.fake:
+            return {"started": True}
+        script = (f'echo "Installing {name} from Flathub."; echo\n'
+                  "flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo\n"
+                  f"flatpak install -y --user flathub {ref}\necho; read -rp 'Finished. Press Enter to close' _")
+
+        def work():
+            subprocess.run(["dantevera-terminal", "--title", "Store", "-e", "bash", "-lc", script])
+            self.emit("finished", {})
+        threading.Thread(target=work, daemon=True).start()
+        return {"started": True}
+
+    def rpc_details(self, ref):
+        if not self.fake and shutil.which("gnome-software"):
+            subprocess.Popen(["gnome-software", "--details=" + ref], start_new_session=True)
+        return {"ok": True}
 
     def rpc_first_run_done(self):
         (state_dir() / "get-apps-shown").touch()

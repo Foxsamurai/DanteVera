@@ -31,3 +31,13 @@ body:not(.settled) .group { animation: dv-rise 220ms var(--settle) both; }
 .app-row { transition: border-color 120ms ease-out, background 120ms ease-out; }
 .app-row .box { transition: background 120ms ease-out, border-color 120ms ease-out; }
 .app-row[aria-pressed=true] .box::after { animation: dv-led-on 200ms ease-out; }
+
+/* Search */
+.find { display: flex; align-items: center; gap: 8px; width: 340px; height: 34px; padding: 0 10px; color: var(--muted); background: #0B0C0D; border: 1px solid var(--line); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .5); }
+.find:focus-within { border-color: var(--accent); }
+.find input { flex: 1; min-width: 0; background: transparent; border: none; box-shadow: none; outline: none; color: var(--ink); font: 14px var(--sans); padding: 0; height: 100%; }
+#results .lbl.head { color: var(--ink); margin-bottom: 10px; }
+#results .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.app-row.hit { cursor: default; grid-template-columns: 0 1fr auto; }
+.hit-acts { display: flex; gap: 6px; align-items: center; }
+.hit-acts button { min-height: 32px; font-size: 11px; padding: 0 12px; }

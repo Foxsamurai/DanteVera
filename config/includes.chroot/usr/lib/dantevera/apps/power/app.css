@@ -1,0 +1,14 @@
+/* Power screen: the whole screen dims, five big keys. */
+html, body { background: transparent; }
+.dim { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(8, 9, 10, .78); animation: fade 160ms var(--snap) both; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.box { text-align: center; animation: dv-rise 200ms var(--settle) both; }
+.box h1 { margin: 0; font: 600 30px var(--sans); }
+.box p { margin: 8px 0 30px; color: var(--muted); }
+.keys { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; max-width: 920px; }
+.pk { width: 124px; height: 124px; min-height: 0; flex-direction: column; gap: 14px; font-size: 12px; }
+.pk svg { width: 30px; height: 30px; }
+.pk.danger { color: #fff; border-color: #FF7A66; background: linear-gradient(180deg, #F0513C 0%, var(--accent) 50%, var(--accent-lo) 100%); }
+.pk.update { width: 200px; color: #1A1300; border-color: #FFD36E; background: linear-gradient(180deg, #FFC23A 0%, var(--amber) 50%, #C98A00 100%); }
+.pk:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .dim, .box { animation: none; } }

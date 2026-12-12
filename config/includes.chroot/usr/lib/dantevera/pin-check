@@ -1,0 +1,50 @@
+#!/usr/bin/python3 -I
+"""Checks a lock-screen PIN (called by PAM, as you, with what you typed on stdin).
+PINs are stored hashed (scrypt) in /etc/dantevera/pin/USER, readable only by you.
+After 5 wrong PINs in a row the PIN stops working for 15 minutes; your password still works."""
+import hashlib
+import hmac
+import json
+import os
+import pwd
+import sys
+import time
+
+MAX_TRIES, LOCKOUT = 5, 15 * 60
+
+
+def main():
+    user = os.environ.get("PAM_USER", "")
+    try:
+        pw = pwd.getpwnam(user)
+    except KeyError:
+        return 1
+    if os.getuid() not in (0, pw.pw_uid):
+        return 1
+    try:
+        algo, n, salt, digest = open(f"/etc/dantevera/pin/{user}").read().strip().split("$")
+    except (OSError, ValueError):
+        return 1  # no PIN set: let the password check handle it
+    typed = sys.stdin.buffer.read(256).split(b"\0", 1)[0]
+    if not typed.isdigit():
+        return 1  # letters: it's a password, not a PIN
+    state_path = os.path.join(pw.pw_dir, ".local/state/dantevera/pin-tries")
+    try:
+        state = json.load(open(state_path))
+    except (OSError, ValueError):
+        state = {"fails": 0, "since": 0}
+    if state["fails"] >= MAX_TRIES and time.time() - state["since"] < LOCKOUT:
+        return 1
+    ok = algo == "scrypt" and hmac.compare_digest(
+        hashlib.scrypt(typed, salt=bytes.fromhex(salt), n=int(n), r=8, p=1, maxmem=64 * 1024 * 1024).hex(), digest)
+    state = {"fails": 0, "since": 0} if ok else {"fails": state["fails"] + 1, "since": time.time()}
+    try:
+        os.makedirs(os.path.dirname(state_path), exist_ok=True)
+        with open(state_path, "w") as f:
+            json.dump(state, f)
+    except OSError:
+        pass
+    return 0 if ok else 1
+
+
+sys.exit(main())

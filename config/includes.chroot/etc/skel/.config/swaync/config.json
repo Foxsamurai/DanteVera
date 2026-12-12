@@ -121,5 +121,11 @@
         }
       ]
     }
+  },
+  "notification-visibility": {
+    "dantevera-osd": {
+      "state": "transient",
+      "app-name": "DanteVera OSD"
+    }
   }
 }

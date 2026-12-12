@@ -14,6 +14,7 @@
         "memory",
         "custom/glove",
         "custom/tailscale",
+        "battery",
         "network",
         "bluetooth",
         "pulseaudio",
@@ -95,7 +96,8 @@
         "format-disconnected": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>NET</span> <span foreground='#E0301E'>●</span>",
         "tooltip-format": "{ifname}  {ipaddr}",
         "tooltip-format-wifi": "{essid} ({signalStrength}%)  {ipaddr}",
-        "on-click": "nm-connection-editor"
+        "on-click": "dantevera-panel",
+        "on-click-right": "dantevera-settings wifi"
     },
     "bluetooth": {
         "format": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>BT</span> <span foreground='#7CC38E'>●</span>",
@@ -103,12 +105,13 @@
         "format-off": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>BT</span> <span foreground='#3A3F46'>●</span>",
         "format-connected": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>BT</span> <span foreground='#7CC38E'>●</span> {num_connections}",
         "tooltip-format": "{status}",
-        "on-click": "blueman-manager"
+        "on-click": "dantevera-panel",
+        "on-click-right": "dantevera-settings bluetooth"
     },
     "pulseaudio": {
         "format": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>VOL</span> {volume}%",
         "format-muted": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>VOL</span> MUTE",
-        "on-click": "pavucontrol",
+        "on-click": "dantevera-panel",
         "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
     },
     "tray": {
@@ -131,17 +134,25 @@
             "dnd-inhibited-none": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>DND</span>"
         },
         "tooltip-format": "Notifications and quick settings (Super N)",
-        "on-click": "dantevera-quick panel",
+        "on-click": "swaync-client -t -sw",
         "on-click-right": "dantevera-quick dnd"
     },
     "clock": {
         "format": "<span font_family='IBM Plex Mono' weight='600'>{:%H:%M}</span>  <span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>{:%a %d %b}</span>",
         "tooltip-format": "{:%A %d %B %Y}",
-        "on-click": "dantevera-quick panel"
+        "on-click": "swaync-client -t -sw"
+    },
+    "battery": {
+        "format": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>BAT</span> {capacity}%",
+        "format-charging": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>BAT</span> {capacity}% <span foreground='#7CC38E'>+</span>",
+        "states": { "low": 20, "critical": 10 },
+        "tooltip-format": "{timeTo}",
+        "on-click": "dantevera-panel",
+        "on-click-right": "dantevera-settings power"
     },
     "custom/power": {
         "format": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>PWR</span>",
         "tooltip-format": "Power",
-        "on-click": "dantevera-menu power"
+        "on-click": "dantevera-power"
     }
 }

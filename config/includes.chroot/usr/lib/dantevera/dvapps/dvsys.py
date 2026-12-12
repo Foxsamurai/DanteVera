@@ -454,6 +454,23 @@ class Sys:
     def auto_updates(self):
         return 'Unattended-Upgrade "1"' in read("/etc/apt/apt.conf.d/20dantevera-periodic")
 
+    def has_pin(self):
+        return os.path.exists(f"/etc/dantevera/pin/{os.environ.get('USER') or os.getlogin()}")
+
+    def set_pin(self, pin):
+        """Asks for your password (pkexec), then stores the PIN hashed. pin=None removes it."""
+        if pin is not None and not (str(pin).isdigit() and 4 <= len(str(pin)) <= 12):
+            raise RuntimeError("A PIN is 4 to 12 digits")
+        cmd = ["pkexec", "/usr/lib/dantevera/set-pin", "set" if pin else "remove"]
+        try:
+            r = subprocess.run(cmd, input=(str(pin) + "\n") if pin else "", capture_output=True, text=True, timeout=180)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError("Timed out waiting for your password")
+        if r.returncode == 126:
+            raise RuntimeError("Cancelled")
+        if r.returncode:
+            raise RuntimeError((r.stderr.strip().splitlines() or ["Couldn't save the PIN"])[-1])
+
     def fingerprint(self):
         if not have("fprintd-list"):
             return False
@@ -599,6 +616,12 @@ class FakeSys(Sys):
     def snapshots(self): return True
     def auto_updates(self): return True
     def fingerprint(self): return False
+    def has_pin(self): return bool(self.s.get("pin"))
+
+    def set_pin(self, pin):
+        if pin is not None and not (str(pin).isdigit() and 4 <= len(str(pin)) <= 12):
+            raise RuntimeError("A PIN is 4 to 12 digits")
+        self.s["pin"] = pin
 
 
 # Desktop settings (desk.py) go through these so the browser demo never touches real files.

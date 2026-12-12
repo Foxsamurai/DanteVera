@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Volume and brightness keys: change the level and show a small pop-up with a bar.
+# Usage: dantevera-osd volume up|down|mute    dantevera-osd brightness up|down
+set -u
+show() { # show TITLE ICON VALUE
+    notify-send -a "DanteVera OSD" -u low -t 1200 -i "$2" \
+        -h string:x-canonical-private-synchronous:dantevera-osd -h "int:value:$3" "$1" 2>/dev/null || true
+}
+case "${1:-}:${2:-}" in
+    volume:up)   wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+ ;;
+    volume:down) wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- ;;
+    volume:mute) wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ;;
+    brightness:up)   brightnessctl -q set 5%+ ;;
+    brightness:down) brightnessctl -q set 5%- ;;
+    *) sed -n '2,3p' "$0"; exit 1 ;;
+esac
+if [[ "$1" == volume ]]; then
+    v=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)
+    pct=$(awk '{printf "%d", $2 * 100}' <<<"$v")
+    if [[ "$v" == *MUTED* ]]; then show "Muted" audio-volume-muted 0
+    else show "Volume  $pct%" audio-volume-high "$pct"; fi
+else
+    pct=$(brightnessctl -m 2>/dev/null | cut -d, -f4 | tr -d %)
+    show "Brightness  ${pct:-0}%" display-brightness "${pct:-0}"
+fi

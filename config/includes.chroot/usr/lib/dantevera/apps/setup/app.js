@@ -59,8 +59,7 @@ function sections(s) {
         () => (s.fingerprint ? { text: 'Enrolled', cls: 'ok' } : null), [['Set up', 'fingerprint']]],
     ]],
     ['Apps', [
-      ['Get apps', 'Discord, Spotify, VS Code, KiCad, Steam and more, one click each.', () => null, [['Open', 'getapps', true]]],
-      ['App store', 'Browse every app on Flathub and Debian.', () => null, [['Open', 'store']]],
+      ['Store', 'Discord, Spotify, VS Code, KiCad, Steam and more in one click, and every app on Flathub.', () => null, [['Open', 'getapps', true]]],
       ['Vera', 'Your AI assistant. She runs on this computer.',
         () => (s.vera ? { text: 'Engine installed', cls: 'ok' } : { text: 'Engine not installed yet', cls: 'warn' }), [['Open Vera', 'vera']]],
     ]],

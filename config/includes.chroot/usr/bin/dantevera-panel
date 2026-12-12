@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Quick settings (Super + N, or click Wi-Fi, volume or battery on the taskbar).
+  dantevera-panel            open or close it
+  dantevera-panel --hidden   load it at login so it opens instantly
+Add --serve to open it in a browser instead (DV_FAKE=1 pretends)."""
+import os
+import socket
+import sys
+
+sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
+if "--serve" not in sys.argv and "--hidden" not in sys.argv:
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(1)
+            s.connect(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dantevera-panel.sock"))
+            s.sendall(b"toggle")
+        sys.exit(0)
+    except OSError:
+        pass
+from dvapps.webapp import run  # noqa: E402
+from dvapps.panel import PanelBackend  # noqa: E402
+
+run("panel", PanelBackend, "Quick settings", size=(400, 600), popup=True)

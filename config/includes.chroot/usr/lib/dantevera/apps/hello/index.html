@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Welcome to DanteVera</title>
+<link rel="stylesheet" href="../shared/dv.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="stage">
+  <div class="card panel screws">
+    <ol class="dots" id="dots" aria-label="Steps"></ol>
+    <div class="step" id="step" aria-live="polite"></div>
+    <footer class="foot">
+      <button type="button" id="back">Back</button>
+      <span class="grow"></span>
+      <button type="button" id="skip" class="ghost">Skip</button>
+      <button type="button" id="next" class="primary">Next</button>
+    </footer>
+  </div>
+</div>
+<div class="modal-back" id="modal" hidden>
+  <div class="modal panel screws" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h3 id="modal-title"></h3><p id="modal-text"></p>
+    <input id="modal-input" type="password">
+    <div class="modal-acts"><button type="button" id="modal-no">Cancel</button><button type="button" class="primary" id="modal-yes">OK</button></div>
+  </div>
+</div>
+<script src="../shared/dv.js"></script>
+<script src="../shared/dvicons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

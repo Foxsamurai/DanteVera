@@ -100,3 +100,8 @@ scale slider {
   box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.65);
   background: #0B0C0D;
 }
+
+/* Volume / brightness pop-up (dantevera-osd): a flat bar like a meter */
+progressbar { min-height: 6px; margin-top: 8px; }
+progressbar trough { min-height: 6px; background: #0B0C0D; border: 1px solid #34393F; border-radius: 0; }
+progressbar progress { min-height: 6px; background: @accent; border-radius: 0; }

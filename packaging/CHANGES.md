@@ -1,5 +1,17 @@
 # DanteVera changes
 
+## Update 4 · everyday polish
+- Lock screen PIN (Settings → Accounts → Sign-in options): unlocks the lock screen only; 5 wrong tries and
+  only your password works for 15 minutes
+- New lock screen and login screen: clock at the top, your tile in the middle, readable on high-resolution screens
+- Quick settings (Super + N, or click Wi-Fi, volume or battery): big toggles, volume and brightness sliders,
+  what's playing, notifications
+- Power screen (Super + X, or PWR on the taskbar), with Update and restart when updates are waiting
+- Volume and brightness keys show a small pop-up; battery level on the taskbar
+- The Store replaces Get apps and the separate app store: popular picks plus search across all of Flathub
+- Files, dialogs and other GTK apps match DanteVera's colors and follow your accent color
+- First login is now a step-by-step welcome: Wi-Fi, look, PIN, safety, apps
+
 ## Update 3 · Settings
 - New Settings app (Super + I), laid out like Windows Settings, with search
 - Display: size, resolution, refresh rate, rotation, brightness, night light, with a 15-second undo

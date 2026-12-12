@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Get apps</title>
+<title>Store</title>
 <link rel="stylesheet" href="../shared/dv.css">
 <link rel="stylesheet" href="app.css">
 </head>
@@ -10,14 +10,16 @@
 <div class="app">
   <header class="header">
     <img class="logo" src="../shared/lens-mark.svg" alt="">
-    <h1>Get apps</h1>
-    <span class="lbl">Optional · installs from Flathub</span>
+    <h1>Store</h1>
+    <label class="find"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+      <input id="q" type="search" placeholder="Search every app" autocomplete="off" spellcheck="false" aria-label="Search every app"></label>
     <span class="grow"></span>
     <span id="status-led" class="led on"></span><span id="status" class="lbl">Ready</span>
   </header>
   <main class="main scroll">
-    <p class="intro">Tick what you want and press Install. A terminal opens so you can watch. Everything here can be removed later, and you can come back any time from the menu (Setup → Get apps).</p>
+    <p class="intro" id="intro">Popular picks: tick what you want and press Install. Looking for something else? Search above: every app on Flathub is here. Remove apps any time in Settings → Apps.</p>
     <div id="groups"></div>
+    <div id="results" hidden></div>
   </main>
   <footer class="foot">
     <span id="count" class="lbl">Nothing ticked</span>

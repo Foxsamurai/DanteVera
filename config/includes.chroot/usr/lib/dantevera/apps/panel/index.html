@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quick settings</title>
+<link rel="stylesheet" href="../shared/dv.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="qs" id="qs">
+  <header class="top">
+    <span class="bat" id="bat"></span>
+    <span class="grow"></span>
+    <button type="button" class="ico" id="b-settings" title="All settings" aria-label="All settings" data-icon="settings"></button>
+    <button type="button" class="ico" id="b-lock" title="Lock (Super L)" aria-label="Lock">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="1"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+    </button>
+    <button type="button" class="ico power" id="b-power" title="Power" aria-label="Power" data-icon="power"></button>
+  </header>
+  <section class="tiles" id="tiles" aria-label="Quick toggles"></section>
+  <section class="sliders">
+    <div class="sl-row">
+      <button type="button" class="ico" id="mute" title="Mute" aria-label="Mute" data-icon="volume"></button>
+      <input type="range" id="vol" min="0" max="100" step="1" aria-label="Volume">
+      <output id="vol-out"></output>
+    </div>
+    <button type="button" class="sub" id="output"></button>
+    <div class="sl-row" id="bright-row">
+      <span class="ico static" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg></span>
+      <input type="range" id="bright" min="5" max="100" step="5" aria-label="Brightness">
+      <output id="bright-out"></output>
+    </div>
+  </section>
+  <section class="media" id="media" hidden>
+    <div class="m-text"><b id="m-title"></b><span id="m-artist"></span></div>
+    <div class="m-keys">
+      <button type="button" class="key-btn" data-media="previous" aria-label="Previous">⏮</button>
+      <button type="button" class="key-btn" data-media="play-pause" id="m-play" aria-label="Play or pause">⏯</button>
+      <button type="button" class="key-btn" data-media="next" aria-label="Next">⏭</button>
+    </div>
+  </section>
+  <button type="button" class="notifs" id="notifs"><span data-icon="bell" data-icon-size="16"></span><span id="n-text">Notifications</span><span class="grow"></span><span class="count" id="n-count"></span></button>
+</div>
+<script src="../shared/dv.js"></script>
+<script src="../shared/dvicons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

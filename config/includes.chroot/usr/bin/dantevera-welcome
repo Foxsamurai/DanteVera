@@ -1,12 +1,12 @@
 #!/bin/sh
-# Greeting shown when the desktop starts. The first time, it opens DanteVera Setup.
+# Greeting shown when the desktop starts. The first time, it opens the step-by-step welcome.
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}"
 state="${XDG_STATE_HOME:-$HOME/.local/state}/dantevera"
 [ -f "$cfg/hypr/dantevera-theme.conf" ] || dantevera-theme signal-red --no-reload
 sleep 2
 if [ ! -f "$state/welcome-shown" ]; then
     mkdir -p "$state" && touch "$state/welcome-shown"
-    exec dantevera-setup
+    exec dantevera-hello
 fi
 if [ -d /run/live ]; then
     notify-send -i dantevera "Welcome to DanteVera" "Super+Alt+Space opens the menu. Choose Install DanteVera there when you're ready."

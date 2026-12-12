@@ -66,4 +66,36 @@ on('finished', async () => {
   toast('Done');
 });
 
+// ------------------------------------------------------------------ search every app
+let timer = null, lastQ = '';
+$('q').addEventListener('input', () => {
+  clearTimeout(timer);
+  timer = setTimeout(search, 350);
+});
+async function search() {
+  const q = $('q').value.trim();
+  const searching = q.length >= 2;
+  $('groups').hidden = searching; $('results').hidden = !searching;
+  $('intro').hidden = searching;
+  document.querySelector('.foot').hidden = searching;
+  if (!searching || q === lastQ) return;
+  lastQ = q;
+  const box = $('results');
+  box.replaceChildren(el('div', { class: 'lbl head' }, 'Searching Flathub…'));
+  try {
+    const hits = await call('search', { q });
+    if ($('q').value.trim() !== q) return;
+    box.replaceChildren(el('div', { class: 'lbl head' }, hits.length ? `${hits.length} app${hits.length === 1 ? '' : 's'}` : `Nothing found for “${q}”`));
+    const list = el('div', { class: 'grid' });
+    hits.forEach((h) => list.append(el('div', { class: 'app-row hit' + (h.installed ? ' installed' : '') }, el('span'),
+      el('div', {}, el('b', {}, h.name), el('span', { class: 'd' }, h.desc)),
+      el('div', { class: 'hit-acts' },
+        el('button', { type: 'button', class: 'small', onclick: () => call('details', { ref: h.ref }) }, 'Details'),
+        h.installed ? el('span', { class: 'state' }, el('span', { class: 'led on' }), 'Installed')
+          : el('button', { type: 'button', class: 'small primary', onclick: async (e) => { e.currentTarget.textContent = 'Installing'; e.currentTarget.disabled = true; await call('install_ref', { ref: h.ref, name: h.name }); } }, 'Install')))));
+    box.append(list);
+  } catch (e) { box.replaceChildren(el('div', { class: 'lbl head' }, e.message)); }
+}
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('q').value = ''; lastQ = ''; search(); } });
+
 refresh();
