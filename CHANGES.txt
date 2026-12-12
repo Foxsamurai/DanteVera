@@ -9,3 +9,4 @@
 2026-12-12 1.0.13 Login screen starts in the DanteVera (Hyprland) session by default
 2026-12-12 1.0.14 Update 7: right-click Cut/Copy/Paste, Xfce Terminal, self-repairing updates
 2026-12-12 1.0.15 Installed PCs get the new helper apps (terminal, backups, Wi-Fi tools) through updates
+2026-12-12 1.0.16 Remove misc:vfr (gone in Hyprland 0.55) to clear the config error
