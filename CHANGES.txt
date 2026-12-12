@@ -19,3 +19,4 @@
 2026-12-12 1.0.23 Update 10: Windows-style maximize (no more focus-stealing maximized windows), Alt+drag
 2026-12-12 1.0.24 Title bars: no doubled bars (GTK apps and Firefox keep a single title bar)
 2026-12-12 1.0.25 Update 11: Task Manager (Ctrl+Shift+Esc) and sign-in startup apps
+2026-12-12 1.0.26 Update 12: Windows-style taskbar (icon buttons, pinned apps merge with their open windows)
