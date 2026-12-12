@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Open a downloaded Linux app the way Windows opens a setup file: double-click, confirm, done.
+#   .deb       → installs it with apt (which also fetches anything it needs), asks for your password
+#   .AppImage  → marks it runnable and starts it (optionally adds it to Start)
+# Usage: dantevera-open-package FILE
+set -u
+file="${1:-}"
+[[ -f "$file" ]] || { notify-send -i dantevera "Open app" "File not found: $file"; exit 1; }
+file=$(realpath "$file")
+name=$(basename "$file")
+ask() { # PROMPT OPTIONS...
+    local prompt=$1; shift
+    printf '%s\n' "$@" | fuzzel --dmenu --prompt "$prompt  " --lines "$#" --width 60 2>/dev/null
+}
+
+case "${name,,}" in
+    *.deb)
+        pkg=$(dpkg-deb -f "$file" Package 2>/dev/null); ver=$(dpkg-deb -f "$file" Version 2>/dev/null)
+        [[ -n "$pkg" ]] || { notify-send -i dantevera "Install app" "$name isn't a working app package."; exit 1; }
+        desc=$(dpkg-deb -f "$file" Description 2>/dev/null | head -1)
+        choice=$(ask "Install \"$pkg\" $ver?" "Install (asks for your password)" "Cancel") || exit 0
+        [[ "$choice" == Install* ]] || exit 0
+        # shellcheck disable=SC2016  # the inner script gets its values as $1 $2 $3
+        exec dantevera-terminal --title "Install $pkg" -e bash -c '
+            echo "Installing $1 ${2:+— $2}"; echo
+            echo "Only install apps from places you trust: they get full access to this computer."; echo
+            if sudo apt-get install -y "$3"; then echo; echo "Done. Find it in Start."; else echo; echo "It didn'"'"'t install. The lines above say why."; fi
+            echo; read -rp "Press Enter to close" _' _ "$pkg" "$desc" "$file" ;;
+    *.appimage)
+        if ! ldconfig -p 2>/dev/null | grep -q 'libfuse.so.2'; then
+            choice=$(ask "\"$name\" needs AppImage support first" "Install AppImage support (asks for your password)" "Cancel") || exit 0
+            [[ "$choice" == Install* ]] || exit 0
+            # shellcheck disable=SC2016
+            dantevera-terminal --title "AppImage support" -e bash -c 'sudo apt-get install -y libfuse2t64; echo; read -rp "Press Enter to close" _'
+        fi
+        if [[ ! -x "$file" ]]; then
+            choice=$(ask "Run \"$name\"?" "Run it" "Run it and add it to Start" "Cancel") || exit 0
+            [[ "$choice" == Run* ]] || exit 0
+            chmod +x "$file"
+            if [[ "$choice" == *Start ]]; then
+                apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"; mkdir -p "$apps"
+                printf '[Desktop Entry]\nType=Application\nName=%s\nExec="%s"\nIcon=application-x-executable\nComment=AppImage\n' \
+                    "${name%.*}" "$file" > "$apps/appimage-${name%.*}.desktop"
+            fi
+        fi
+        cd "$(dirname "$file")" && exec "$file" ;;
+    *)
+        exec xdg-open "$file" ;;
+esac

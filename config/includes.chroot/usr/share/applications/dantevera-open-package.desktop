@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install or run app
+Comment=Install a .deb app or run an AppImage (asks first)
+Exec=dantevera-open-package %f
+Icon=system-software-install
+NoDisplay=true
+MimeType=application/vnd.debian.binary-package;application/x-deb;application/x-debian-package;application/vnd.appimage;application/x-iso9660-appimage;application/x-appimage;

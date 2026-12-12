@@ -192,6 +192,18 @@ power-profiles-daemon
 # Intel laptops (Surface): smarter cooling instead of sudden slowdowns, and video played by the
 # graphics chip (smoother, longer battery) in Firefox and VLC
 thermald
+# Everyday compatibility: AppImages, RAR files, Office documents that look right (fonts with the
+# same sizes as Calibri/Cambria/Arial/Times), thumbnails in Files, USB sticks (FAT32), printers
+libfuse2t64
+unar
+fonts-crosextra-carlito
+fonts-crosextra-caladea
+fonts-liberation2
+tumbler
+ffmpegthumbnailer
+dosfstools
+cups-pk-helper
+ipp-usb
 intel-media-va-driver
 mesa-va-drivers
 mesa-utils

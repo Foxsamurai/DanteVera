@@ -29,8 +29,8 @@ function renderList() {
   $('list-head').textContent = q ? 'Best match' : 'All apps';
   if (q) {
     shownList = apps.map((a) => [score(a, q), a]).filter(([s]) => s >= 0).sort((x, y) => x[0] - y[0] || x[1].name.localeCompare(y[1].name)).map(([, a]) => a);
-  } else {
-    shownList = apps;
+  } else {  // A to Z, so the letter headings each appear once
+    shownList = [...apps].sort((x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base' }));
   }
   sel = Math.min(sel, Math.max(0, shownList.length - 1));
   if (q) settingsHits(q, list);

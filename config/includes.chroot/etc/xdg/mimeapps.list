@@ -1,4 +1,10 @@
 [Default Applications]
+application/vnd.debian.binary-package=dantevera-open-package.desktop
+application/x-deb=dantevera-open-package.desktop
+application/x-debian-package=dantevera-open-package.desktop
+application/vnd.appimage=dantevera-open-package.desktop
+application/x-iso9660-appimage=dantevera-open-package.desktop
+application/x-appimage=dantevera-open-package.desktop
 application/x-ms-dos-executable=dantevera-windows-run.desktop
 application/x-msdownload=dantevera-windows-run.desktop
 application/x-msi=dantevera-windows-run.desktop
