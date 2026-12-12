@@ -43,6 +43,22 @@ SHA512: e8a98de0b488c715d5c19e23d4b9c5ab1d39d41d6e901dd3bb7c2ea834be369ba17ecdc9
 Description: DanteVera update source and signing key
  Lets apt download DanteVera updates from https://foxsamurai.github.io/DanteVera and checks they were signed by you.
 
+Package: dantevera-dxvk
+Architecture: all
+Version: 3.2.1
+Priority: optional
+Section: otherosfs
+Maintainer: DanteVera <actions@users.noreply.github.com>
+Filename: pool/main/dantevera-dxvk_3.2.1_all.deb
+Size: 10525338
+MD5sum: abf5828acaf8dc5dfb8f79116d77bc81
+SHA1: 2dcb09d337400cc8b9ed2e830dd6cac1c6fc3d1d
+SHA256: 5f367cf81d4b3deb827b997fa813394fd2818f66f5342dcbeb88f20bf48c7c30
+SHA512: a32486d05d60a245a838011fda89b042c30cb524b7c47f0606904bd0704d12574468fd1f3df5d2c5db6d75dc63be57fed8ff9a088bf3ea339d25d0b2330c9f15
+Description: DXVK for Windows games in DanteVera
+ Official DXVK 3.2.1 (Direct3D 8/9/10/11 through Vulkan) for Wine. DanteVera's
+ "Run Windows program" links it into Wine automatically.
+
 Package: dantevera-hyprbars
 Architecture: amd64
 Version: 0.55.2+dv4
