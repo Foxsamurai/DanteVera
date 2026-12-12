@@ -17,8 +17,8 @@ permissions:
   contents: write
   pages: write
 
-concurrency:
-  group: publish
+concurrency:   # each publisher queues on its own; pushes to the site retry if another got there first
+  group: ${{ github.workflow }}
   cancel-in-progress: false
 
 jobs:
@@ -77,18 +77,22 @@ jobs:
           NOTE: ${{ github.event.inputs.note || github.event.head_commit.message }}
         run: |
           set -e
-          if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
-            git clone -q --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" site
-          else
-            mkdir site && git -C site init -q -b gh-pages
-            git -C site remote add origin "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git"
-            touch site/.nojekyll
-          fi
-          packaging/publish-site.sh site "$VER" "$(printf '%s' "$NOTE" | head -1)"
-          cd site
-          git add -A
-          git -c user.name="DanteVera publisher" -c user.email="actions@users.noreply.github.com" commit -qm "DanteVera $VER"
-          git push -q origin gh-pages
+          for try in 1 2 3 4 5; do
+            rm -rf site
+            if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
+              git clone -q --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" site
+            else
+              mkdir site && git -C site init -q -b gh-pages
+              git -C site remote add origin "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git"
+              touch site/.nojekyll
+            fi
+            packaging/publish-site.sh site "$VER" "$(printf '%s' "$NOTE" | head -1)"
+            git -C site add -A
+            git -C site -c user.name="DanteVera publisher" -c user.email="actions@users.noreply.github.com" commit -qm "DanteVera $VER"
+            git -C site push -q origin gh-pages && { ok=1; break; }
+            echo "The site changed meanwhile; trying again"; sleep $((try * 10))
+          done
+          [ "${ok:-}" ] || { echo "::error::Couldn't publish to the site"; exit 1; }
           echo "Published DanteVera $VER" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Turn on GitHub Pages (first time)

@@ -164,11 +164,15 @@ jobs:
           PASS: ${{ secrets.DV_SIGNING_PASSPHRASE }}
         run: |
           set -e
-          git clone -q --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" site
-          cp newdeb/*.deb site/pool/main/
-          packaging/publish-site.sh site --reindex "Title bars for Hyprland ${{ needs.build.outputs.upstream }}"
-          cd site
-          git add -A
-          git -c user.name="DanteVera publisher" -c user.email="actions@users.noreply.github.com" commit -qm "Title bars for Hyprland ${{ needs.build.outputs.upstream }}"
-          git push -q origin gh-pages
+          for try in 1 2 3 4 5; do
+            rm -rf site
+            git clone -q --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" site
+            cp newdeb/*.deb site/pool/main/
+            packaging/publish-site.sh site --reindex "Title bars for Hyprland ${{ needs.build.outputs.upstream }}"
+            git -C site add -A
+            git -C site -c user.name="DanteVera publisher" -c user.email="actions@users.noreply.github.com" commit -qm "Title bars for Hyprland ${{ needs.build.outputs.upstream }}"
+            git -C site push -q origin gh-pages && { ok=1; break; }
+            echo "The site changed meanwhile; trying again"; sleep $((try * 10))
+          done
+          [ "${ok:-}" ] || { echo "::error::Couldn't publish to the site"; exit 1; }
           echo "Published title bars for Hyprland ${{ needs.build.outputs.upstream }}" >> "$GITHUB_STEP_SUMMARY"
