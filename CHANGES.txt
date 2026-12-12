@@ -1,1 +1,2 @@
 2026-12-11 1.0.5 First release
+2026-12-12 1.0.6 Update 2: Windows-style desktop and automatic display size
