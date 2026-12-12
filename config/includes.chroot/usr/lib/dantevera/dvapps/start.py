@@ -149,4 +149,14 @@ class StartBackend:
                 "restart": ["systemctl", "reboot"], "shutdown": ["systemctl", "poweroff"]}
         if action not in cmds:
             raise RuntimeError("Unknown power action")
+        if action in ("logout", "restart", "shutdown"):
+            save_desktop()
         return self._run(*cmds[action])
+
+
+def save_desktop():
+    """Remember where the desktop icons are before the session ends."""
+    try:
+        subprocess.run(["dantevera-desktop", "save"], capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass

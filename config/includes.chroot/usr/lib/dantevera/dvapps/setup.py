@@ -265,7 +265,7 @@ echo "Done. Restart the computer to start using the NVIDIA driver."
     num=$(sudo efibootmgr 2>/dev/null | grep -m1 -i "Windows Boot Manager" | grep -oP '^Boot\K[0-9A-Fa-f]{4}')
     if [ -n "$num" ] && sudo efibootmgr --bootnext "$num" >/dev/null; then
         echo "Restarting into Windows (this time only; next time DanteVera starts as usual)."
-        sleep 2; systemctl reboot; return 0
+        dantevera-desktop save; sleep 1; systemctl reboot; return 0
     fi
     # 2nd choice: DanteVera's boot menu.
     local entry
@@ -278,7 +278,7 @@ echo "Done. Restart the computer to start using the NVIDIA driver."
     fi
     if [ -n "$entry" ]; then
         echo "Restarting into: $entry (this time only)"
-        sudo grub-reboot "$entry" && sleep 2 && systemctl reboot; return 0
+        sudo grub-reboot "$entry" && { dantevera-desktop save; sleep 1; systemctl reboot; }; return 0
     fi
     echo "Couldn't find Windows' boot entry on this computer."
     echo "You can still pick Windows by hand: restart and hold Volume Down (Surface) or press F12/Esc while it starts."

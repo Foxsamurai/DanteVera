@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # The DanteVera desktop: icons and shortcuts from ~/Desktop, drawn behind your windows.
 # Usage: dantevera-desktop start     start the desktop icons (at login)
+#        dantevera-desktop save      remember where the icons are (before signing out or restarting)
+#        dantevera-desktop refresh   move the icon grid away from the taskbar after it moved
 #        dantevera-desktop show      jump to an empty workspace to see the desktop (Super+D)
 #        dantevera-desktop wallpaper FILE
 set -u
@@ -11,6 +13,23 @@ SETTINGS="$CFG/pcmanfm-qt/$PROFILE/settings.conf"
 DEFAULT_WP=/usr/share/wallpapers/DanteVera/contents/images/3840x2160.png
 
 running() { pgrep -u "$USER" -f "pcmanfm-qt.*--desktop" >/dev/null; }
+
+# Space around the icon grid: a little more on the taskbar's side, so icons never touch it.
+# (pcmanfm-qt reads left, top, right, bottom.)
+margins() {
+    local bar
+    bar=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("taskbar","top"))' \
+          "$CFG/dantevera/desktop.json" 2>/dev/null || echo top)
+    if [[ "$bar" == bottom ]]; then echo "20, 20, 20, 32"; else echo "20, 32, 20, 20"; fi
+}
+
+# The icons' positions are written when the desktop closes cleanly (not when the session is cut
+# off), so this closes it cleanly and waits.
+save() {
+    running || return 0
+    pkill -TERM -u "$USER" -f "pcmanfm-qt.*--desktop"
+    for _ in $(seq 30); do running || return 0; sleep 0.1; done
+}
 
 set_key() { # set_key SECTION KEY VALUE in $SETTINGS
     python3 - "$SETTINGS" "$1" "$2" "$3" <<'PY'
@@ -58,7 +77,20 @@ case "${1:-start}" in
         wp=$(cat "$CFG/dantevera/wallpaper" 2>/dev/null)
         [[ -f "$wp" ]] || wp="$DEFAULT_WP"
         set_key Desktop Wallpaper "$wp"
+        set_key Desktop WorkAreaMargins "$(margins)"
         exec pcmanfm-qt --profile="$PROFILE" --desktop ;;
+    save)
+        save ;;
+    refresh)
+        [[ -f "$SETTINGS" ]] || exit 0
+        want=$(margins)
+        grep -qxF "WorkAreaMargins=$want" "$SETTINGS" && exit 0
+        if running; then
+            save
+            (setsid "$0" start >/dev/null 2>&1 &)
+        else
+            set_key Desktop WorkAreaMargins "$want"
+        fi ;;
     show)
         hyprctl dispatch workspace empty >/dev/null ;;
     wallpaper)
@@ -67,5 +99,5 @@ case "${1:-start}" in
         set_key Desktop Wallpaper "$2"
         running && pcmanfm-qt --profile="$PROFILE" --set-wallpaper="$2" --wallpaper-mode=zoom >/dev/null 2>&1 &
         ;;
-    *) sed -n '2,6p' "$0"; exit 1 ;;
+    *) sed -n '2,8p' "$0"; exit 1 ;;
 esac

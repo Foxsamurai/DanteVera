@@ -406,7 +406,10 @@ def apply(s=None, quiet=False):
         subprocess.Popen(["dantevera-desktop", "start"], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     elif not s["icons"] and icons_running:
-        subprocess.run(["pkill", "-u", str(os.getuid()), "-f", "pcmanfm-qt.*--desktop"], capture_output=True)
+        subprocess.run(["dantevera-desktop", "save"], capture_output=True, timeout=10)
+    elif icons_running:  # taskbar moved: give the icons room on its side
+        subprocess.Popen(["dantevera-desktop", "refresh"], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return s
 
 

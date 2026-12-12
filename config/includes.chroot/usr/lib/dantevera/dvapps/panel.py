@@ -185,5 +185,15 @@ class PowerBackend:
         if action not in cmds:
             raise ValueError("Unknown action")
         if not self.fake:
+            if action in ("logout", "restart", "shutdown", "update-restart"):
+                save_desktop()
             spawn(*cmds[action])
         return {"ok": True}
+
+
+def save_desktop():
+    """Remember where the desktop icons are before the session ends."""
+    try:
+        subprocess.run(["dantevera-desktop", "save"], capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
