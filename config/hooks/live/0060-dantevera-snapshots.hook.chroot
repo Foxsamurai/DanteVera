@@ -45,7 +45,7 @@ btrfsSubvolumes:
       subvolume: /@log
 YAML
 fi
-chmod 0755 /usr/lib/dantevera/snapshots-setup /usr/lib/dantevera/snapshot-before-apt /usr/lib/dantevera/firewall-setup /usr/lib/dantevera/dualboot-setup /usr/lib/dantevera/titlebars-setup /usr/lib/dantevera/pin-check /usr/lib/dantevera/set-pin
+chmod 0755 /usr/lib/dantevera/snapshots-setup /usr/lib/dantevera/snapshot-before-apt /usr/lib/dantevera/firewall-setup /usr/lib/dantevera/dualboot-setup /usr/lib/dantevera/titlebars-setup /usr/lib/dantevera/pin-check /usr/lib/dantevera/set-pin /usr/lib/dantevera/popup-click
 systemctl enable dantevera-snapshots-setup.service 2>/dev/null || true
 systemctl enable dantevera-firewall-setup.service 2>/dev/null || true
 systemctl enable dantevera-dualboot.service 2>/dev/null || true

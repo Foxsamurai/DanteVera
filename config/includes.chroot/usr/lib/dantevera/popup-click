@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs on every left click (Hyprland bindn, the click still goes through). If the Start menu or
+# quick settings is open and the click landed outside it, close it, like Windows.
+run="${XDG_RUNTIME_DIR:-/tmp}"
+for app in start panel; do
+    [ -e "$run/dantevera-$app.open" ] || continue
+    cur=$(hyprctl cursorpos 2>/dev/null) || exit 0
+    geo=$(hyprctl clients 2>/dev/null | awk -v c="org.dantevera.$app" '
+        /^Window /{at=""; sz=""; hit=0}
+        /^[[:space:]]*at: /{at=$2}
+        /^[[:space:]]*size: /{sz=$2}
+        /^[[:space:]]*class: /{hit=($2==c)}
+        hit && at!="" && sz!="" {print at "," sz; exit}')
+    inside=$(printf '%s\n' "$cur,$geo" | tr -d ' ' | awk -F, 'NF==6 {x=$1;y=$2; print (x>=$3 && x<$3+$5 && y>=$4 && y<$4+$6) ? 1 : 0}')
+    [ "$inside" = 0 ] || continue
+    python3 - "$run/dantevera-$app.sock" <<'PY' 2>/dev/null || true
+import socket, sys
+s = socket.socket(socket.AF_UNIX); s.settimeout(1); s.connect(sys.argv[1]); s.sendall(b"away")
+PY
+done

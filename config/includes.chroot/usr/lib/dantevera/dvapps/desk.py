@@ -213,6 +213,8 @@ def desktop_conf(s, monitors):
             "windowrule = float on, pin on, size 634 300, match:class org.dantevera.snap", ""]
     if s["super_start"]:
         out += ["# Tap Super on its own to open Start", "bindr = SUPER, SUPER_L, exec, dantevera-start", ""]
+    out += ["# Clicking anywhere else closes Start and quick settings (the click still goes through)",
+            "bindn = , mouse:272, exec, /usr/lib/dantevera/popup-click", ""]
     if s["titlebars"]:
         out += ["# Title bars (hyprbars plugin, built by DanteVera for this Hyprland)",
                 f"plugin = {HYPRBARS}" if hyprbars_installed() else "exec-once = hyprpm reload -n",
@@ -232,8 +234,7 @@ def desktop_conf(s, monitors):
                 "    }",
                 "}",
                 "windowrule = hyprbars:no_bar on, match:class org.dantevera.(start|panel|power|snap)",
-                "# Firefox draws its own title bar (with tabs); don't add a second one",
-                "windowrule = hyprbars:no_bar on, match:class firefox.*", ""]
+                "# Firefox is switched to the system title bar (this one), tabs just below", ""]
         if s["mode"] == "tiled":
             out += ["windowrule = hyprbars:no_bar on, match:float false", ""]
     return "\n".join(out)
@@ -343,6 +344,32 @@ def _swaync(top):
         subprocess.run(["swaync-client", "-R"], capture_output=True)
 
 
+FF_MARK = "// DanteVera title bars"
+
+
+def _firefox_titlebar(ours):
+    """With DanteVera's title bars, Firefox uses the system title bar (ours, so it drags, snaps and
+    maximizes like every other window) and keeps its tabs just below. Without them, Firefox draws
+    its own again. Takes effect the next time Firefox starts."""
+    for base in (HOME / ".mozilla/firefox", HOME / ".mozilla/firefox-esr"):
+        for prefs in base.glob("*/prefs.js"):
+            uj = prefs.parent / "user.js"
+            try:
+                lines = uj.read_text().splitlines() if uj.exists() else []
+            except OSError:
+                continue
+            had = any(FF_MARK in ln for ln in lines)
+            if not ours and not had:
+                continue
+            want = f'user_pref("browser.tabs.inTitlebar", {0 if ours else 1}); {FF_MARK}'
+            new = [ln for ln in lines if FF_MARK not in ln] + [want]
+            if new != lines:
+                try:
+                    uj.write_text("\n".join(new) + "\n")
+                except OSError:
+                    pass
+
+
 def apply(s=None, quiet=False):
     """Write the generated files and tell Hyprland and Waybar to pick them up."""
     s = s or load()
@@ -358,6 +385,7 @@ def apply(s=None, quiet=False):
         subprocess.run(["pkill", "-SIGUSR2", "-x", "waybar"], capture_output=True)
     _swaync(s["taskbar"] == "top")
     _gnome_settings(s)
+    _firefox_titlebar(bool(s["titlebars"]) and hyprbars_installed())
     if changed_h and _sock(".socket.sock"):
         hypr(f"setcursor {_cursor_theme()} {int(s['cursor_size'])}")
     icons_running = subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", "pcmanfm-qt.*--desktop"],

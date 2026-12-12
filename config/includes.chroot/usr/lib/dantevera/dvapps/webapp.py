@@ -72,12 +72,23 @@ def run_native(app, bridge, title, size, popup=False, transient=False):
 
     state = {"win": None, "shown_once": False, "auto_hid": 0.0}
 
+    flag = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), f"dantevera-{app}.open")
+
     def show_popup(win):
         win.present()
+        if popup:  # lets a click anywhere else on the screen close it (popup-click)
+            try:
+                open(flag, "w").close()
+            except OSError:
+                pass
         GLib.timeout_add(30, lambda: (bridge.emit("shown", {}), False)[1])
 
     def hide_popup(win):
         win.set_visible(False)
+        try:
+            os.unlink(flag)
+        except OSError:
+            pass
         if transient:  # one-off screens (power) quit instead of waiting in the background
             win.get_application().quit()
 
@@ -87,7 +98,11 @@ def run_native(app, bridge, title, size, popup=False, transient=False):
         win = state["win"]
         if win is None:
             return False
-        if cmd == "hide" or (cmd == "toggle" and win.get_visible()):
+        if cmd == "away":  # clicked somewhere else on the screen (the desktop, the taskbar…)
+            if win.get_visible():
+                state["auto_hid"] = time.monotonic()
+                hide_popup(win)
+        elif cmd == "hide" or (cmd == "toggle" and win.get_visible()):
             hide_popup(win)
         elif cmd == "toggle" and time.monotonic() - state["auto_hid"] < 0.35:
             pass  # the click that closed it (focus moved to the Start key) shouldn't reopen it
@@ -106,16 +121,16 @@ def run_native(app, bridge, title, size, popup=False, transient=False):
         win = Gtk.ApplicationWindow(application=gapp, title=title)
         state["win"] = win
         win.set_default_size(*size)
-        if popup:
-            win.set_decorated(False)
-            win.set_resizable(False)
-        else:
+        if not popup:
             try:  # DanteVera's title bars are on: use them instead of drawing a second one
                 from . import desk
                 if desk.load()["titlebars"] and desk.hyprbars_installed():
                     win.set_decorated(False)
             except Exception:
                 pass
+        if popup:
+            win.set_decorated(False)
+            win.set_resizable(False)
 
             def on_active(w, _pspec):  # clicking anywhere else closes it, like Windows' Start
                 import time
@@ -230,7 +245,7 @@ def serve_control(app, handler):
                     cmd = conn.recv(64).decode().strip()
                 except OSError:
                     continue
-                if cmd in ("toggle", "show", "hide", "search"):
+                if cmd in ("toggle", "show", "hide", "search", "away"):
                     handler(cmd)
     threading.Thread(target=loop, daemon=True).start()
 
