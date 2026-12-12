@@ -31,3 +31,4 @@
 2026-12-12 1.0.35 Start: hide other desktops' settings apps so Settings is DanteVera's
 2026-12-12 1.0.36 Start: power buttons send the request before the menu hides
 2026-12-12 1.0.37 .exe files always open through DanteVera's run box (with DXVK option)
+2026-12-12 1.0.38 Windows programs: problem report option and a log for every run
