@@ -15,3 +15,4 @@
 2026-12-12 1.0.19 Update 8: click-to-focus, raise on focus, float every window, title-bar buttons, taskbar minimize
 2026-12-12 1.0.20 Update 9: power button lock/hold-off, on-request login keyboard, taskbar keeper, migration and robustness fixes
 2026-12-12 1.0.21 Automatic updates include DanteVera's own updates
+2026-12-12 1.0.22 dantevera-report (desktop diagnosis); window helper floats windows already open at start
