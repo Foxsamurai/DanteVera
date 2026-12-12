@@ -258,11 +258,32 @@ echo "Done. Restart the computer to start using the NVIDIA driver."
                 fake_set(gpu=dict(fs["gpu"], nvidia_loaded=True, nvidia_package=None) if fs else None)
             return self._terminal(key, "NVIDIA driver", script, after)
         if key == "windows":
-            script = r"""entry=$(grep -m1 -oP "menuentry '\K[^']*Windows[^']*" /boot/grub/grub.cfg)
-if [ -z "$entry" ]; then echo "Windows isn't in the boot menu yet. Updating it…"; sudo update-grub; entry=$(grep -m1 -oP "menuentry '\K[^']*Windows[^']*" /boot/grub/grub.cfg); fi
-[ -n "$entry" ] || { echo "Couldn't find Windows on this computer."; exit 1; }
-echo "Restarting into: $entry (next start only; after that DanteVera is the default again)"
-sudo grub-reboot "$entry" && sleep 2 && systemctl reboot
+            script = r"""restart_windows() {
+    # 1st choice: tell the computer's firmware to start Windows Boot Manager next time, once.
+    # Works even if Windows isn't in DanteVera's boot menu.
+    local num
+    num=$(sudo efibootmgr 2>/dev/null | grep -m1 -i "Windows Boot Manager" | grep -oP '^Boot\K[0-9A-Fa-f]{4}')
+    if [ -n "$num" ] && sudo efibootmgr --bootnext "$num" >/dev/null; then
+        echo "Restarting into Windows (this time only; next time DanteVera starts as usual)."
+        sleep 2; systemctl reboot; return 0
+    fi
+    # 2nd choice: DanteVera's boot menu.
+    local entry
+    entry=$(sudo grep -m1 -oP "menuentry '\K[^']*Windows[^']*" /boot/grub/grub.cfg)
+    if [ -z "$entry" ]; then
+        echo "Adding Windows to the boot menu…"
+        sudo sed -i 's/^#\?GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' /etc/default/grub
+        sudo update-grub
+        entry=$(sudo grep -m1 -oP "menuentry '\K[^']*Windows[^']*" /boot/grub/grub.cfg)
+    fi
+    if [ -n "$entry" ]; then
+        echo "Restarting into: $entry (this time only)"
+        sudo grub-reboot "$entry" && sleep 2 && systemctl reboot; return 0
+    fi
+    echo "Couldn't find Windows' boot entry on this computer."
+    echo "You can still pick Windows by hand: restart and hold Volume Down (Surface) or press F12/Esc while it starts."
+}
+restart_windows
 """
             return self._terminal(key, "Restart into Windows", script)
         if key == "repair_updates":
