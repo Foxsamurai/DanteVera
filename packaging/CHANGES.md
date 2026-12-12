@@ -1,5 +1,13 @@
 # DanteVera changes
 
+## Update 7 · right-click and updates that fix themselves
+- Right-click text in any DanteVera app for Cut, Copy, Paste and Select all
+- The terminal is now Xfce Terminal in DanteVera colors: right-click for Copy and Paste
+  (Ctrl+Shift+C / Ctrl+Shift+V also work). foot stays as the backup.
+- If a PC's update source is missing, the taskbar shows UPD ! and Settings → Update turns it back on in one click
+- The login screen starts in DanteVera's desktop even when other desktops are installed
+- Settings → Background lists DanteVera's pictures first
+
 ## Update 6 · Wi-Fi in quick settings, backups
 - Quick settings: the arrow on the Wi-Fi tile lists networks right there; tap one, type the password, done
 - Start search finds settings too: type "wifi", "brightness" or "wallpaper"

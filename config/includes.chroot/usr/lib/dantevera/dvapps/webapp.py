@@ -146,6 +146,11 @@ def run_native(app, bridge, title, size, popup=False, transient=False):
         settings = view.get_settings()
         settings.set_enable_developer_extras(True)
         settings.set_allow_file_access_from_file_urls(True)
+        settings.set_javascript_can_access_clipboard(True)  # the right-click Cut / Copy / Paste menu
+
+        def on_context_menu(*_a):  # the page draws its own right-click menu (shared/dv.js)
+            return not os.environ.get("DV_DEBUG")
+        view.connect("context-menu", on_context_menu)
 
         def js(script):
             view.evaluate_javascript(script, -1, None, None, None, None, None)

@@ -51,6 +51,8 @@ gir1.2-gtk-4.0
 gir1.2-webkit-6.0
 alacritty
 foot
+# The main terminal: right-click menu with Copy and Paste
+xfce4-terminal
 thunar
 thunar-archive-plugin
 file-roller

@@ -48,6 +48,59 @@ const DV = (() => {
     })();
   }
 
+  // Right-click menu for text, like Windows: Cut, Copy, Paste, Select all.
+  // Apps that draw their own menu (Start's pin menu) call preventDefault first and win.
+  (function textMenu() {
+    let menu = null;
+    const hide = () => { if (menu) { menu.remove(); menu = null; } };
+    const editable = (n) => n && (n.isContentEditable || (n.tagName === 'TEXTAREA') ||
+      (n.tagName === 'INPUT' && /^(text|search|url|email|tel|number|password|)$/i.test(n.type)));
+    async function paste(target) {
+      target.focus();
+      if (document.execCommand('paste')) return;
+      try {  // browser test mode
+        const t = await navigator.clipboard.readText();
+        document.execCommand('insertText', false, t);
+      } catch (e) { /* not allowed here */ }
+    }
+    document.addEventListener('contextmenu', (e) => {
+      if (e.defaultPrevented) return;
+      const target = e.target;
+      const ed = editable(target);
+      const sel = String(window.getSelection() || '') ||
+        (ed && target.selectionStart !== target.selectionEnd ? 'x' : '');
+      e.preventDefault();
+      hide();
+      if (!ed && !sel) return;
+      const pw = ed && target.type === 'password';
+      const items = [
+        ['Cut', 'Ctrl+X', ed && sel && !pw, () => { target.focus(); document.execCommand('cut'); }],
+        ['Copy', 'Ctrl+C', sel && !pw, () => document.execCommand('copy')],
+        ['Paste', 'Ctrl+V', ed, () => paste(target)],
+        ['Select all', 'Ctrl+A', true, () => { if (ed) { target.focus(); target.select ? target.select() : document.execCommand('selectAll'); } else document.execCommand('selectAll'); }],
+      ];
+      menu = document.createElement('div');
+      menu.className = 'dv-menu';
+      menu.setAttribute('role', 'menu');
+      items.forEach(([label, keys, enabled, fn]) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.setAttribute('role', 'menuitem'); b.disabled = !enabled;
+        b.innerHTML = '<span></span><kbd></kbd>';
+        b.firstChild.textContent = label; b.lastChild.textContent = keys;
+        b.addEventListener('mousedown', (ev) => ev.preventDefault());  // keep the text selected
+        b.addEventListener('click', () => { hide(); fn(); });
+        menu.append(b);
+      });
+      document.body.append(menu);
+      const r = menu.getBoundingClientRect();
+      menu.style.left = Math.min(e.clientX, innerWidth - r.width - 6) + 'px';
+      menu.style.top = Math.min(e.clientY, innerHeight - r.height - 6) + 'px';
+    });
+    document.addEventListener('mousedown', (e) => { if (menu && !menu.contains(e.target)) hide(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+    window.addEventListener('blur', hide);
+  })();
+
   // Small helpers shared by the apps.
   function el(tag, attrs = {}, ...kids) {
     const n = document.createElement(tag);

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Open a terminal: foot (fast, Wayland-native, works in every VM).
-# Alacritty is kept as a second choice, because some graphics drivers make it crash on
-# Hyprland ("invalid arguments for wl_surface.attach").
+# Open a terminal. First choice: Xfce Terminal, which has a right-click menu (Copy, Paste,
+# Select all) and Ctrl+Shift+C / Ctrl+Shift+V. Then foot (fast, works in every VM), then Alacritty.
+# Each one waits until it's closed, so scripts can open a terminal and continue afterwards.
 # Usage: dantevera-terminal [--title TITLE] [-e COMMAND ARGS...]
+#        DV_TERMINAL=foot dantevera-terminal    use a specific one
 set -u
 title="Terminal"
 args=()
@@ -14,11 +15,18 @@ while (( $# )); do
     esac
 done
 
-if command -v foot >/dev/null; then
-    if (( ${#args[@]} )); then exec foot --title "$title" "${args[@]}"; else exec foot --title "$title"; fi
-fi
-if command -v alacritty >/dev/null; then
-    if (( ${#args[@]} )); then exec alacritty --title "$title" -e "${args[@]}"; else exec alacritty --title "$title"; fi
-fi
+pref="${DV_TERMINAL:-$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/dantevera/terminal" 2>/dev/null)}"
+for t in $pref xfce4-terminal foot alacritty; do
+    command -v "$t" >/dev/null || continue
+    case "$t" in
+        xfce4-terminal)
+            if (( ${#args[@]} )); then exec xfce4-terminal --disable-server --title="$title" -x "${args[@]}"
+            else exec xfce4-terminal --disable-server --title="$title"; fi ;;
+        foot)
+            if (( ${#args[@]} )); then exec foot --title "$title" "${args[@]}"; else exec foot --title "$title"; fi ;;
+        alacritty)
+            if (( ${#args[@]} )); then exec alacritty --title "$title" -e "${args[@]}"; else exec alacritty --title "$title"; fi ;;
+    esac
+done
 notify-send -i dantevera "Terminal" "No terminal app is installed." 2>/dev/null
 exit 1

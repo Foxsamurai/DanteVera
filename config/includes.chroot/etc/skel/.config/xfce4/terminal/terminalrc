@@ -1,0 +1,17 @@
+[Configuration]
+FontName=IBM Plex Mono 11
+ColorForeground=#e8e8e3
+ColorBackground=#111315
+ColorCursor=#e0301e
+ColorCursorUseDefault=FALSE
+ColorSelection=#e8e8e3
+ColorSelectionBackground=#34393f
+ColorSelectionUseDefault=FALSE
+ColorBoldIsBright=TRUE
+ColorPalette=#202327;#e0301e;#7cc38e;#f2a900;#7fa7c9;#c98aa0;#8fc1c0;#b4b8bc;#5b6270;#ff6a55;#a8e0b5;#ffc23a;#a9c6df;#e0b0c2;#b8dcdb;#e8e8e3
+MiscMenubarDefault=FALSE
+MiscToolbarDefault=FALSE
+MiscConfirmClose=FALSE
+MiscShowUnsafePasteDialog=FALSE
+MiscDefaultGeometry=100x30
+ScrollingLines=10000

@@ -249,6 +249,19 @@ echo "Restarting into: $entry (next start only; after that DanteVera is the defa
 sudo grub-reboot "$entry" && sleep 2 && systemctl reboot
 """
             return self._terminal(key, "Restart into Windows", script)
+        if key == "repair_updates":
+            script = """set -e
+echo "Turning DanteVera updates back on (adds the signed update source from foxsamurai.github.io)."
+echo
+wget -qO /tmp/dv-key.deb https://foxsamurai.github.io/DanteVera/dantevera-archive-keyring.deb
+sudo apt-get install -y --reinstall /tmp/dv-key.deb
+sudo apt-get update
+echo
+sudo apt-get -y full-upgrade
+echo
+echo "Done. Log out and back in to finish."
+"""
+            return self._terminal(key, "Turn on updates", script)
         if key == "surface":
             return self._terminal(key, "Surface support", SURFACE_SCRIPT, lambda: fake_set(surface_kernel=True))
         if key == "titlebars":

@@ -19,6 +19,10 @@ case "${1:-}" in
     --count)
         read -r a f < <(count); echo $((a + f)) ;;
     --waybar)
+        if [[ ! -f /etc/apt/sources.list.d/dantevera.sources ]]; then
+            echo '{"text":"<span size='"'"'8.5pt'"'"' letter_spacing='"'"'1800'"'"' foreground='"'"'#9AA0A8'"'"'>UPD</span> <span foreground='"'"'#F2A900'"'"'>!</span>","class":"available","tooltip":"DanteVera updates are switched off. Click to turn them on."}'
+            exit 0
+        fi
         read -r a f < <(count)
         n=$((a + f))
         if (( n == 0 )); then
@@ -34,6 +38,9 @@ case "${1:-}" in
         fi
         echo "$n" > "$STATE" ;;
     "")
+        if [[ ! -f /etc/apt/sources.list.d/dantevera.sources ]] && command -v dantevera-settings >/dev/null; then
+            exec dantevera-settings update
+        fi
         script='
 echo "Updating DanteVera."
 if [ -f /etc/timeshift/timeshift.json ]; then echo "A snapshot is taken first, so you can undo this from Update → Snapshots."; fi

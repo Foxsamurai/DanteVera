@@ -227,3 +227,18 @@ input, select, textarea { transition: border-color 120ms ease-out; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Right-click menu for text (dv.js) */
+.dv-menu {
+  position: fixed; z-index: 1000; min-width: 200px; padding: 4px; display: flex; flex-direction: column;
+  background: var(--g2); border: 1px solid #454B53; box-shadow: 0 14px 34px rgba(0, 0, 0, .6); animation: dv-rise 120ms var(--settle) both;
+}
+.dv-menu button {
+  min-height: 32px; padding: 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 24px;
+  background: transparent; border: none; box-shadow: none; border-radius: 0; text-transform: none; letter-spacing: 0;
+  font: 13px var(--sans); color: var(--ink); filter: none; transform: none;
+}
+.dv-menu button:hover:not(:disabled) { background: var(--accent); color: #fff; }
+.dv-menu button:disabled { opacity: .4; }
+.dv-menu kbd { font: 11px var(--mono); color: var(--muted); }
+.dv-menu button:hover:not(:disabled) kbd { color: #FFD6CE; }

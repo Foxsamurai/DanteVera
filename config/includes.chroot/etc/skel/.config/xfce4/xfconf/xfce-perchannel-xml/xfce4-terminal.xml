@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DanteVera terminal: Lab Instrument colors, right-click menu with Copy and Paste -->
+<channel name="xfce4-terminal" version="1.0">
+  <property name="font-name" type="string" value="IBM Plex Mono 11"/>
+  <property name="font-use-system" type="bool" value="false"/>
+  <property name="color-use-theme" type="bool" value="false"/>
+  <property name="color-background" type="string" value="#111315"/>
+  <property name="color-foreground" type="string" value="#e8e8e3"/>
+  <property name="color-cursor" type="string" value="#e0301e"/>
+  <property name="color-cursor-use-default" type="bool" value="false"/>
+  <property name="color-selection" type="string" value="#e8e8e3"/>
+  <property name="color-selection-background" type="string" value="#34393f"/>
+  <property name="color-selection-use-default" type="bool" value="false"/>
+  <property name="color-bold-is-bright" type="bool" value="true"/>
+  <property name="color-palette" type="string" value="#202327;#e0301e;#7cc38e;#f2a900;#7fa7c9;#c98aa0;#8fc1c0;#b4b8bc;#5b6270;#ff6a55;#a8e0b5;#ffc23a;#a9c6df;#e0b0c2;#b8dcdb;#e8e8e3"/>
+  <property name="misc-menubar-default" type="bool" value="false"/>
+  <property name="misc-toolbar-default" type="bool" value="false"/>
+  <property name="misc-borders-default" type="bool" value="true"/>
+  <property name="misc-cursor-blinks" type="bool" value="true"/>
+  <property name="misc-cursor-shape" type="string" value="TERMINAL_CURSOR_SHAPE_BLOCK"/>
+  <property name="misc-default-geometry" type="string" value="100x30"/>
+  <property name="misc-confirm-close" type="bool" value="false"/>
+  <property name="misc-show-unsafe-paste-dialog" type="bool" value="false"/>
+  <property name="misc-right-click-action" type="string" value="TERMINAL_RIGHT_CLICK_ACTION_CONTEXT_MENU"/>
+  <property name="scrolling-bar" type="string" value="TERMINAL_SCROLLBAR_RIGHT"/>
+  <property name="scrolling-lines" type="uint" value="10000"/>
+  <property name="title-mode" type="string" value="TERMINAL_TITLE_REPLACE"/>
+</channel>

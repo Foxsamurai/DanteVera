@@ -531,7 +531,11 @@ class SettingsBackend:
         u = self.sys.updates()
         st = self.setup.rpc_state()
         a = self.sys.about()
-        return [
+        repair = [] if u["source_ok"] else [{"rows": [row(
+            "DanteVera updates are switched off on this PC",
+            "Its update source is missing (it can happen with an older USB stick). One click turns it back on and installs everything new.",
+            buttons(("Turn on updates", "setup", "repair_updates", True)), warn("No update source"))]}]
+        return repair + [
             {"rows": [
                 row("DanteVera " + a["version"], "System and app updates come from DanteVera's signed update server, Debian and Flathub.",
                     buttons(("Install updates", "launch", "dantevera-updates", True)) if u["waiting"] else buttons(("Check again", "refresh", None)),
