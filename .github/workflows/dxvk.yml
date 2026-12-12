@@ -1,0 +1,105 @@
+# DXVK (Direct3D 8/9/10/11 for Windows games, through Vulkan), packaged from the official release
+# as dantevera-dxvk. Debian's own DXVK build doesn't plug into Wine's Windows folder, so DanteVera
+# ships the official Windows DLLs. Checks weekly for a new release and publishes it by itself.
+name: Package DXVK
+
+on:
+  schedule:
+    - cron: "17 11 * * 1"   # Mondays
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/dxvk.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  dxvk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Newest DXVK release
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api repos/doitsujin/dxvk/releases/latest -q .tag_name)
+          ver=${tag#v}
+          echo "ver=$ver" >> "$GITHUB_OUTPUT"
+          owner="${GITHUB_REPOSITORY_OWNER,,}"; repo="${GITHUB_REPOSITORY#*/}"
+          if curl -fsSL "https://$owner.github.io/$repo/dists/stable/main/binary-all/Packages" | \
+               awk '/^Package: dantevera-dxvk$/{p=1} p&&/^Version:/{print $2; p=0}' | grep -qx "$ver"; then
+            echo "build=false" >> "$GITHUB_OUTPUT"; echo "DXVK $ver is already published." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download and package
+        if: steps.rel.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.rel.outputs.ver }}
+        run: |
+          set -e
+          gh release download "v$VER" -R doitsujin/dxvk -p "dxvk-$VER.tar.gz" -D dl
+          tar -xzf "dl/dxvk-$VER.tar.gz" -C dl
+          P=pkg; mkdir -p $P/DEBIAN $P/usr/lib/dantevera/dxvk $P/usr/share/doc/dantevera-dxvk
+          cp -r "dl/dxvk-$VER/x32" "dl/dxvk-$VER/x64" $P/usr/lib/dantevera/dxvk/
+          ls $P/usr/lib/dantevera/dxvk/x32/d3d9.dll $P/usr/lib/dantevera/dxvk/x64/d3d11.dll
+          find $P/usr -type f -exec chmod 0644 {} +
+          echo "DXVK $VER from https://github.com/doitsujin/dxvk/releases (zlib license)" > $P/usr/share/doc/dantevera-dxvk/README
+          cat > $P/DEBIAN/control <<CTL
+          Package: dantevera-dxvk
+          Version: $VER
+          Architecture: all
+          Maintainer: DanteVera <actions@users.noreply.github.com>
+          Section: otherosfs
+          Priority: optional
+          Description: DXVK for Windows games in DanteVera
+           Official DXVK $VER (Direct3D 8/9/10/11 through Vulkan) for Wine. DanteVera's
+           "Run Windows program" links it into Wine automatically.
+          CTL
+          sed -i 's/^          //' $P/DEBIAN/control
+          dpkg-deb --root-owner-group --build $P "dantevera-dxvk_${VER}_all.deb"
+
+      - name: Tools
+        if: steps.rel.outputs.build == 'true'
+        run: (sudo apt-get update -qq || true) && sudo apt-get install -y -qq apt-utils dpkg-dev gnupg >/dev/null
+
+      - name: Import the signing key
+        if: steps.rel.outputs.build == 'true'
+        env:
+          KEY: ${{ secrets.DV_SIGNING_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::No signing key"; exit 1; }
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -m 700 "$GNUPGHOME"
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          printf '%s\n' "$KEY" | gpg --batch --import
+          echo "allow-loopback-pinentry" > "$GNUPGHOME/gpg-agent.conf"
+          gpgconf --kill gpg-agent
+          FPR=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
+          owner="${GITHUB_REPOSITORY_OWNER,,}"; repo="${GITHUB_REPOSITORY#*/}"
+          printf 'GH_USER=%s\nGH_REPO=%s\nREPO_URL=https://%s.github.io/%s\nKEY_FPR=%s\n' \
+            "$GITHUB_REPOSITORY_OWNER" "$GITHUB_REPOSITORY" "$owner" "$repo" "$FPR" > packaging/repo.conf
+
+      - name: Add to the update site
+        if: steps.rel.outputs.build == 'true'
+        env:
+          PASS: ${{ secrets.DV_SIGNING_PASSPHRASE }}
+          VER: ${{ steps.rel.outputs.ver }}
+        run: |
+          set -e
+          git clone -q --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" site
+          cp dantevera-dxvk_*.deb site/pool/main/
+          packaging/publish-site.sh site --reindex "DXVK $VER for Windows games"
+          cd site
+          git add -A
+          git -c user.name="DanteVera publisher" -c user.email="actions@users.noreply.github.com" commit -qm "DXVK $VER"
+          git push -q origin gh-pages
+          echo "Published DXVK $VER" >> "$GITHUB_STEP_SUMMARY"
