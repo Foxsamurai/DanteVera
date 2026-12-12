@@ -125,6 +125,61 @@ def save_pins(p):
     PINS.write_text(json.dumps(p, indent=2))
 
 
+def window_class(app_id):
+    """The window class an app's windows will have (best guess), to match pinned icons with open windows."""
+    stem = app_id[:-8] if app_id.endswith(".desktop") else app_id
+    for d in APP_DIRS:
+        p = d / app_id
+        if p.exists():
+            wm = _parse(p).get("StartupWMClass")
+            if wm:
+                return wm
+            break
+    if stem.startswith("dantevera-"):  # the DanteVera apps (dvapps.webapp): org.dantevera.<name without dashes>
+        return "org.dantevera." + stem[len("dantevera-"):].replace("-", "")
+    return stem
+
+
+def _norm(s):
+    import re
+    return re.sub(r"[^a-z0-9]", "", (s or "").lower())
+
+
+def matches(app_id, window):
+    """Does this open window belong to this app?"""
+    want = _norm(window_class(app_id))
+    for k in ("class", "initialClass"):
+        got = _norm(window.get(k))
+        if got and want and (got == want or got.endswith(want) or want.endswith(got)):
+            return True
+    return False
+
+
+def launch_or_focus(app_id):
+    """Like a pinned taskbar icon on Windows: open the app, or switch to it if it's open,
+    or minimize it if it's the window you're using (clicking again cycles its windows)."""
+    from . import desk
+    clients = [c for c in desk.hypr_json("clients") or [] if matches(app_id, c)]
+    if not clients:
+        return launch(app_id)
+    active = desk.hypr_json("activewindow") or {}
+    clients.sort(key=lambda c: c.get("focusHistoryID", 99))
+    if active.get("address") == clients[0]["address"]:
+        if len(clients) == 1:
+            desk.hypr(f"dispatch movetoworkspacesilent special:minimized,address:{clients[0]['address']}")
+            return None
+        target = clients[-1]  # several windows: go to the next one
+    else:
+        target = clients[0]
+    if target["workspace"]["name"] == "special:minimized":
+        mons = desk.hypr_json("monitors") or []
+        ws = next((m["activeWorkspace"]["id"] for m in mons if m.get("focused")), 1)
+        desk.hypr(f"dispatch movetoworkspace {ws},address:{target['address']}")
+    desk.hypr(f"dispatch focuswindow address:{target['address']}")
+    desk.hypr(f"dispatch alterzorder top,address:{target['address']}")
+    return None
+
+
 def launch(app_id):
     """Start an app the way the desktop would (Gio handles Exec codes, terminals and Flatpaks)."""
     import gi

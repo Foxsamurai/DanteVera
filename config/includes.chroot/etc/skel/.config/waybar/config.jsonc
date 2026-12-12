@@ -47,20 +47,6 @@
         "tooltip-format": "Show the desktop (Super D)",
         "on-click": "dantevera-desktop show"
     },
-    "wlr/taskbar": {
-        "format": "{icon} {name}",
-        "icon-size": 16,
-        "icon-theme": "Papirus-Dark",
-        "tooltip-format": "{title}",
-        "on-click": "minimize-raise",
-        "on-click-middle": "close",
-        "on-click-right": "fullscreen",
-        "app_ids-mapping": {
-            "org.dantevera.vera": "dantevera-vera",
-            "org.dantevera.glovestudio": "dantevera-glove",
-            "org.dantevera.flashstation": "dantevera-flash"
-        }
-    },
     "custom/updates": {
         "exec": "dantevera-updates --waybar",
         "return-type": "json",

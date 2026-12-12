@@ -198,6 +198,7 @@ def daemon():
                     max_on(c)
         except Exception:
             pass
+    write_running()
     while True:
         path = desk._sock(".socket2.sock")
         if not path:
@@ -236,8 +237,25 @@ def make_floating(addr):
     desk.hypr(f"dispatch focuswindow address:{addr}")
 
 
+RUNNING = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dantevera-windows")
+
+
+def write_running():
+    """Open windows' classes, for the pinned taskbar icons (dantevera-pin)."""
+    try:
+        classes = sorted({c.get("class") or "" for c in desk.hypr_json("clients") or []} - {""})
+        tmp = RUNNING + ".tmp"
+        with open(tmp, "w") as f:
+            f.write("\n".join(classes) + "\n")
+        os.replace(tmp, RUNNING)
+    except OSError:
+        pass
+
+
 def handle(line):
     event, _, data = line.partition(">>")
+    if event in ("openwindow", "closewindow"):
+        write_running()
     try:
         if event == "activewindowv2" and data and data != ",":
             addr = "0x" + data if not data.startswith("0x") else data

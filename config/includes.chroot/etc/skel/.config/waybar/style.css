@@ -48,7 +48,7 @@ window#waybar.bottom { border-bottom: none; border-top: 1px solid #34393F; }
     color: #FFFFFF;
 }
 /* Pinned apps */
-#image { padding: 0 9px; }
+#image { padding: 0 4px; }
 #image:hover { background: #202327; }
 
 #custom-lens {
@@ -84,15 +84,17 @@ window#waybar.bottom { border-bottom: none; border-top: 1px solid #34393F; }
 #custom-desktop { padding: 0 12px; border-left: 1px solid #34393F; border-right: 1px solid #34393F; }
 #custom-desktop:hover { background: #202327; }
 
+/* Open apps: icons only, like Windows. A bar underneath = open; brighter = the one you're using. */
 #taskbar button {
-    padding: 0 12px;
+    padding: 0 9px;
+    margin: 0 1px;
     color: #B4B8BC;
     background: transparent;
-    border-right: 1px solid #34393F;
-    border-bottom: 2px solid transparent;
+    border-bottom: 3px solid #5A6068;
 }
 #taskbar button:hover { background: #202327; }
-#taskbar button.active { color: #E8E8E3; background: #202327; border-bottom: 2px solid @accent; }
+#taskbar button.active { background: #2A2E33; border-bottom: 3px solid @accent; }
+#taskbar button.minimized { border-bottom-color: #34393F; }
 
 #custom-updates, #custom-tailscale, #cpu, #memory, #custom-glove, #network, #bluetooth, #pulseaudio, #tray, #custom-notification, #clock, #custom-power {
     padding: 0 12px;
@@ -133,7 +135,7 @@ window#waybar.bottom { border-bottom: none; border-top: 1px solid #34393F; }
     color: #FFFFFF;
 }
 /* Pinned apps */
-#image { padding: 0 9px; }
+#image { padding: 0 4px; }
 #image:hover { background: #202327; }
 
 #custom-lens {

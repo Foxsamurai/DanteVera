@@ -1,5 +1,10 @@
 # DanteVera changes
 
+## Update 12 · Windows-style taskbar
+- Open apps show as icons; a bar underneath means open, the bright one is the window you're using
+- Pinned apps show a bar when they're open and switch to the open window instead of starting another
+  (click again to minimize; with several windows, clicking goes through them)
+
 ## Update 11 · Task Manager
 - Task Manager (Ctrl + Shift + Esc, or Start): your apps and background processes with CPU and memory,
   End task (closes it, and forces it after 3 seconds if it's frozen), live CPU / memory / disk / network

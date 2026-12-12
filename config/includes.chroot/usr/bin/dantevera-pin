@@ -1,0 +1,14 @@
+#!/bin/sh
+# For a pinned taskbar icon: print the "open" or "closed" picture, then the tooltip.
+# Usage: dantevera-pin CLASS CLOSED.png OPEN.png NAME   (runs every second, so it stays tiny)
+# Open windows' classes come from dantevera-wm (one per line), falling back to asking Hyprland.
+list="${XDG_RUNTIME_DIR:-/tmp}/dantevera-windows"
+norm() { printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9\n'; }
+want=$(norm "$1")
+if [ -f "$list" ]; then classes=$(cat "$list"); else classes=$(hyprctl clients 2>/dev/null | sed -n 's/^[[:space:]]*class: //p'); fi
+state="$2"
+for c in $(norm "$classes"); do
+    case "$c" in *"$want") state="$3"; break ;; esac
+    case "$want" in *"$c") [ -n "$c" ] && state="$3" && break ;; esac
+done
+printf '%s\n%s\n' "$state" "$4"

@@ -220,10 +220,55 @@ def _bar_can_show(icon):
     return True
 
 
+PIN_CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "dantevera" / "pins"
+
+
+def pin_icons(app_id, icon):
+    """Two versions of a pinned app's icon for the taskbar: closed, and open (a bar underneath,
+    like Windows). Returns (closed, open) PNG paths, or None if pictures can't be made here."""
+    try:
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf
+        src = GdkPixbuf.Pixbuf.new_from_file_at_size(icon, 22, 22)
+    except Exception:
+        return None
+    PIN_CACHE.mkdir(parents=True, exist_ok=True)
+    out = []
+    accent = 0xE0301EFF
+    try:  # the accent color of the current theme
+        theme = (CFG / "dantevera" / "theme").read_text().strip()
+        m = re.search(r"^ACCENT=#?([0-9A-Fa-f]{6})", Path(f"/usr/share/dantevera/themes/{theme}").read_text(), re.M)
+        if m:
+            accent = int(m.group(1) + "FF", 16)
+    except OSError:
+        pass
+    for state in ("off", "on"):
+        canvas = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, 26, 30)
+        canvas.fill(0x00000000)
+        src.copy_area(0, 0, src.get_width(), src.get_height(), canvas, 2, 2)
+        if state == "on":
+            canvas.new_subpixbuf(5, 27, 16, 3).fill(accent)
+        path = PIN_CACHE / f"{app_id}-{state}.png"
+        canvas.savev(str(path), "png", [], [])
+        out.append(str(path))
+    return tuple(out)
+
+
+TASKBAR = {
+    "format": "{icon}", "icon-size": 22, "icon-theme": "Papirus-Dark", "tooltip-format": "{title}",
+    "on-click": "minimize-raise", "on-click-middle": "close",
+    "app_ids-mapping": {"org.dantevera.vera": "dantevera-vera", "org.dantevera.glovestudio": "dantevera-glove",
+                        "org.dantevera.flashstation": "dantevera-flash"},
+}
+
+
 def layout(s):
+    """The taskbar's left side: START, pinned apps (which show a bar when open, and switch to the
+    open window when clicked), then other open apps, like Windows."""
     p = desktopapps.pins()
     by_id = {a["id"]: a for a in desktopapps.apps()}
-    mods, defs = ["custom/start"], {}
+    mods, defs, pinned_classes = ["custom/start"], {}, []
     for i, app_id in enumerate(p["taskbar"]):
         a = by_id.get(app_id)
         icon = desktopapps.icon_path(a["icon"]) if a else None
@@ -231,10 +276,18 @@ def layout(s):
             continue
         name = f"image#pin{i}"
         mods.append(name)
-        defs[name] = {"path": icon, "size": 18, "tooltip": True, "tooltip-format": a["name"],
-                      "on-click": f"dantevera-start --launch {app_id}"}
+        icons = pin_icons(app_id, icon)
+        cls = desktopapps.window_class(app_id)
+        if icons:
+            defs[name] = {"exec": f"dantevera-pin '{cls}' '{icons[0]}' '{icons[1]}' '{a['name']}'", "interval": 1,
+                          "size": 26, "tooltip": True, "on-click": f"dantevera-start --launch {app_id}"}
+            pinned_classes.append(cls)
+        else:
+            defs[name] = {"path": icon, "size": 20, "tooltip": True, "tooltip-format": a["name"],
+                          "on-click": f"dantevera-start --launch {app_id}"}
     mods += ["hyprland/workspaces", "custom/desktop", "wlr/taskbar"]
-    data = {"position": s["taskbar"], "modules-left": mods, **defs}
+    taskbar = dict(TASKBAR, **({"ignore-list": pinned_classes} if pinned_classes else {}))
+    data = {"position": s["taskbar"], "modules-left": mods, "wlr/taskbar": taskbar, **defs}
     return "// Written by DanteVera (Settings → Personalization → Taskbar). Change it there.\n" + json.dumps(data, indent=4) + "\n"
 
 

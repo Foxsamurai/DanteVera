@@ -2,7 +2,7 @@
 """The DanteVera Start menu (tap Super, or click START on the taskbar).
   dantevera-start              open or close it
   dantevera-start --hidden     load it in the background at login, so it opens instantly
-  dantevera-start --launch ID  start an app by its .desktop name (used by pinned taskbar icons)
+  dantevera-start --launch ID  open an app, or switch to it if it's open (pinned taskbar icons)
 Add --serve to open it in a browser instead (DV_FAKE=1 for demo apps)."""
 import os
 import socket
@@ -12,7 +12,7 @@ sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
 
 if "--launch" in sys.argv:
     from dvapps import desktopapps
-    desktopapps.launch(sys.argv[sys.argv.index("--launch") + 1])
+    desktopapps.launch_or_focus(sys.argv[sys.argv.index("--launch") + 1])
     sys.exit(0)
 
 if "--serve" not in sys.argv and "--hidden" not in sys.argv:
