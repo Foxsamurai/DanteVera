@@ -8,3 +8,4 @@
 2026-12-12 1.0.12 Settings/welcome: DanteVera wallpapers first, one size per picture
 2026-12-12 1.0.13 Login screen starts in the DanteVera (Hyprland) session by default
 2026-12-12 1.0.14 Update 7: right-click Cut/Copy/Paste, Xfce Terminal, self-repairing updates
+2026-12-12 1.0.15 Installed PCs get the new helper apps (terminal, backups, Wi-Fi tools) through updates
