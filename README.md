@@ -240,6 +240,18 @@ Change any of it in **Settings → Personalization** (Super + I).
 - **Login screen:** the glossy DanteVera login screen is in
   `config/includes.chroot/usr/share/sddm/themes/dantevera/`.
 
+## Version numbers
+
+Updates are numbered `MAJOR.MINOR.N`; `N` counts up with every published update.
+
+| Change | Example | What it means |
+| --- | --- | --- |
+| Last number | 1.0.49 → 1.0.50 | Fixes and small polish (automatic) |
+| Middle number | 1.0 → 1.1 | A batch of new features on the same foundation |
+| First number | 1 → 2 | A new foundation: the move to Debian 14 "forky" |
+
+To start a new line, run `packaging/start-version.sh 1.1` and commit `packaging/VERSION` and `packaging/BUILD`; the next update is 1.1.1.
+
 ## Updates for installed PCs (GitHub)
 
 This kit lives at **github.com/Foxsamurai/DanteVera**. Whenever the kit changes there, GitHub builds

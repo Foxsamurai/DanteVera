@@ -8,7 +8,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 KIT="$(dirname "$HERE")"
 SRC="$KIT/config/includes.chroot"
 OUT="$HERE/out"
-VER="$(cat "$HERE/VERSION").${1:-$(cat "$HERE/BUILD")}"
+VER="$(cat "$HERE/VERSION").${1:-0}"
 [[ "${1:-}" == 0~local ]] && VER="0~local"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -60,6 +60,11 @@ find "$P" -type f \( -name '*.py' -o -name '*.sh' -o -name '*.conf' -o -name '*.
 chmod 0755 "$P"/usr/bin/* "$P"/usr/lib/dantevera/snapshots-setup "$P"/usr/lib/dantevera/snapshot-before-apt "$P"/usr/lib/dantevera/firewall-setup "$P"/usr/lib/dantevera/dualboot-setup "$P"/usr/lib/dantevera/titlebars-setup "$P"/usr/lib/dantevera/pin-check "$P"/usr/lib/dantevera/set-pin "$P"/usr/lib/dantevera/popup-click "$P"/usr/bin/dantevera-open-package
 find "$P/usr/share/dantevera/migrations" -name '*.sh' -exec chmod 0755 {} + 2>/dev/null || true
 echo "$VER" > "$P/usr/share/dantevera/VERSION"
+# The system's name and version line follows packaging/VERSION (1.0, 1.1, 2.0 …).
+LINE="$(cat "$HERE/VERSION")"
+[[ -f "$P/usr/share/dantevera/os-release" ]] && sed -i -E \
+    -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"DanteVera $LINE (Lab)\"/" \
+    -e "s/^VERSION_ID=.*/VERSION_ID=\"$LINE\"/" -e "s/^VERSION=.*/VERSION=\"$LINE (Lab)\"/" "$P/usr/share/dantevera/os-release"
 cp "$HERE/CHANGES.md" "$P/usr/share/dantevera/CHANGES.md"
 (cd "$P" && find etc -type f | sed 's#^#/#') > "$P/DEBIAN/conffiles"
 install -m 0755 "$HERE/debian-dantevera/postinst" "$P/DEBIAN/postinst"
