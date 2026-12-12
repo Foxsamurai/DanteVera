@@ -40,3 +40,4 @@
 2026-12-12 1.0.43 Restart into Windows: use the firmware's one-time boot first, boot menu as fallback, never close silently
 2026-12-12 1.0.44 Install .deb apps and run AppImages by double-click; Office-compatible fonts, RAR, thumbnails, printers; Start A-Z fix; power screen layout
 2026-12-12 1.0.45 One look for every app: sentence-case labels and buttons, larger text, simple cards (matches Settings); Flash Station list fix
+2026-12-12 1.0.46 Desktop icons: keep their places across restarts (save before power actions), space the grid away from the taskbar on whichever side it is
