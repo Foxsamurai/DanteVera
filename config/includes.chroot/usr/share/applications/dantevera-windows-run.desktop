@@ -5,4 +5,4 @@ Comment=Run a Windows .exe or .msi with Wine (asks first)
 Exec=dantevera-windows-run %f
 Icon=dantevera-windows
 NoDisplay=true
-MimeType=application/x-ms-dos-executable;application/x-msdownload;application/x-msi;application/x-ms-shortcut;application/vnd.microsoft.portable-executable;
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/x-msi;application/x-ms-shortcut;application/vnd.microsoft.portable-executable;application/x-msdos-program;
