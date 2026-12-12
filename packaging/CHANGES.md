@@ -4,6 +4,8 @@
 - Power button: press to lock, hold for 5 seconds to shut down (after a restart)
 - Login screen: the on-screen keyboard only appears when you press the ⌨ key (bottom right)
 - The taskbar comes back by itself if it closes, and a simple taskbar is shown if your bar settings can't load
+- DanteVera updates now install by themselves (daily, in the background, after a snapshot) when
+  automatic updates are on in Settings → Update
 - Fixed: updates that stopped halfway now finish; Settings → Accounts and the welcome no longer fail to open
   on some PCs; Default apps shows a message instead of failing
 

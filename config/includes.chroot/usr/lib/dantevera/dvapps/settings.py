@@ -543,7 +543,7 @@ class SettingsBackend:
                 row("DanteVera " + a["version"], "System and app updates come from DanteVera's signed update server, Debian and Flathub.",
                     buttons(("Install updates", "launch", "dantevera-updates", True)) if u["waiting"] else buttons(("Check again", "refresh", None)),
                     warn(f"{u['waiting']} updates ready") if u["waiting"] else ok("You're up to date")),
-                row("Automatic security updates", "Installs security fixes in the background. A snapshot is taken first.",
+                row("Automatic updates", "Security fixes and DanteVera updates install by themselves once a day in the background, after a snapshot. New settings apply at your next login.",
                     buttons(("Turn off" if st["auto_updates"] else "Turn on", "setup", "auto_updates")), ok("On") if st["auto_updates"] else warn("Off")),
             ]},
             {"title": "What's new", "notes": u["changes"]},

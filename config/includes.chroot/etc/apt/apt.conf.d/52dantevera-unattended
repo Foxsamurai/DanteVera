@@ -1,0 +1,11 @@
+// DanteVera updates install by themselves too, together with Debian's security fixes, once a day
+// in the background (a snapshot is taken first). New settings apply at your next login.
+// Turn automatic updates off in Settings → Update.
+Unattended-Upgrade::Origins-Pattern {
+    "origin=DanteVera,label=DanteVera";
+};
+// Never stop to ask about a changed system file: keep yours, use ours only where you didn't change it.
+Dpkg::Options {
+    "--force-confdef";
+    "--force-confold";
+};
