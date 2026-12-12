@@ -31,6 +31,7 @@ Rectangle {
     property string userReal: ""
     property string sessionName: ""
     property bool busy: false
+    property bool showKeyboard: false
     readonly property string shownName: userReal !== "" ? userReal : userName
 
     // Read the chosen user's and session's names from the models through hidden lists.
@@ -223,6 +224,14 @@ Rectangle {
         anchors.right: parent.right; anchors.bottom: parent.bottom
         anchors.margins: 36 * root.u
         spacing: 10 * root.u
+        visible: !(osk.item && osk.item.visible)
+        Key {
+            visible: osk.status === Loader.Ready
+            width: 54 * root.u; height: 42 * root.u
+            label: "⌨"
+            labelSize: 20 * root.u
+            onClicked: { root.showKeyboard = !root.showKeyboard; password.forceActiveFocus() }
+        }
         Text {
             visible: sessionModel.rowCount() > 1
             anchors.verticalCenter: parent.verticalCenter
@@ -260,6 +269,29 @@ Rectangle {
     // The clock in your region's style (12- or 24-hour), without AM/PM, like Windows' lock screen
     function timeNow() {
         return Qt.formatTime(new Date(), Qt.locale().timeFormat(Locale.ShortFormat)).replace(/\s*[AaPp]\.?[Mm]\.?$/, "")
+    }
+
+    // On-screen keyboard: only when you ask for it (the ⌨ key, bottom right). Tries the Qt 6 and
+    // the Qt 5 versions; if neither is installed, the key simply isn't shown.
+    Loader {
+        id: osk
+        width: Math.min(root.width, 1100 * root.u)
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.height - (item && item.visible ? item.height : 0)
+        z: 10
+        source: "KeyboardQt6.qml"
+        onStatusChanged: if (status === Loader.Error && source.toString().indexOf("Qt6") >= 0) source = "KeyboardQt5.qml"
+        onLoaded: item.wanted = Qt.binding(function () { return root.showKeyboard })
+    }
+    Key {
+        visible: root.showKeyboard && osk.status === Loader.Ready
+        z: 11
+        anchors.right: parent.right; anchors.rightMargin: 24 * root.u
+        y: osk.y - height - 12 * root.u
+        width: 150 * root.u; height: 40 * root.u
+        label: "HIDE KEYBOARD"
+        labelSize: 12 * root.u
+        onClicked: root.showKeyboard = false
     }
 
     function login() {

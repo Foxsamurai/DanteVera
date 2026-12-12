@@ -207,6 +207,16 @@ def desktop_conf(s, monitors):
 
 
 # ------------------------------------------------------------------ taskbar
+def _bar_can_show(icon):
+    """Waybar's image module needs a picture loader: PNG always works, SVG only with librsvg's loader."""
+    if not icon or icon.endswith(".xpm"):
+        return False
+    if icon.endswith(".svg"):
+        import glob
+        return bool(glob.glob("/usr/lib/*/gdk-pixbuf-2.0/*/loaders/libpixbufloader*svg*.so"))
+    return True
+
+
 def layout(s):
     p = desktopapps.pins()
     by_id = {a["id"]: a for a in desktopapps.apps()}
@@ -214,7 +224,7 @@ def layout(s):
     for i, app_id in enumerate(p["taskbar"]):
         a = by_id.get(app_id)
         icon = desktopapps.icon_path(a["icon"]) if a else None
-        if not a or not icon or icon.endswith(".xpm"):
+        if not a or not _bar_can_show(icon):
             continue
         name = f"image#pin{i}"
         mods.append(name)

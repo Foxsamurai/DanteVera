@@ -1,6 +1,6 @@
 # Update 4: quick settings panel, power screen, volume/brightness pop-ups, the Store,
 # matching colors in other apps, the new lock screen with PIN support, and the step-by-step welcome.
-dv_refresh .config/hypr/desktop.conf
+[ -f "$HOME/.config/hypr/desktop.conf" ] || dv_refresh .config/hypr/desktop.conf   # written by dantevera-desk; only create it if missing
 dantevera-desk apply >/dev/null 2>&1 || true
 dv_refresh .config/hypr/hyprland.conf
 dv_refresh .config/hypr/hyprlock.conf

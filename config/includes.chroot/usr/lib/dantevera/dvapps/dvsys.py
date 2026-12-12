@@ -419,9 +419,12 @@ class Sys:
         terminal("Uninstall " + app["name"], f"echo 'Removing {app['name']} (package {pkg}).'\necho\nsudo apt remove {pkg}")
 
     def defaults(self):
-        import gi
-        gi.require_version("Gio", "2.0")
-        from gi.repository import Gio
+        try:
+            import gi
+            gi.require_version("Gio", "2.0")
+            from gi.repository import Gio
+        except (ImportError, ValueError):
+            return []
         out = []
         for kind, label, mime in DEFAULT_KINDS:
             cur = Gio.AppInfo.get_default_for_type(mime, False)
@@ -484,7 +487,8 @@ class Sys:
         return 'Unattended-Upgrade "1"' in read("/etc/apt/apt.conf.d/20dantevera-periodic")
 
     def has_pin(self):
-        return os.path.exists(f"/etc/dantevera/pin/{os.environ.get('USER') or os.getlogin()}")
+        import pwd
+        return os.path.exists(f"/etc/dantevera/pin/{pwd.getpwuid(os.getuid()).pw_name}")
 
     def set_pin(self, pin):
         """Asks for your password (pkexec), then stores the PIN hashed. pin=None removes it."""

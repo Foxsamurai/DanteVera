@@ -1,0 +1,16 @@
+// DanteVera's simple taskbar: used only if your own bar settings fail to load.
+{
+    "layer": "top",
+    "position": "top",
+    "height": 36,
+    "modules-left": ["custom/start", "hyprland/workspaces", "wlr/taskbar"],
+    "modules-right": ["tray", "pulseaudio", "network", "battery", "clock", "custom/power"],
+    "custom/start": { "format": "START", "on-click": "dantevera-start", "tooltip-format": "Start" },
+    "hyprland/workspaces": { "format": "{id}" },
+    "wlr/taskbar": { "format": "{icon} {name}", "icon-size": 16, "on-click": "minimize-raise", "on-click-middle": "close" },
+    "pulseaudio": { "format": "VOL {volume}%", "on-click": "dantevera-panel" },
+    "network": { "format-wifi": "WIFI", "format-ethernet": "NET", "format-disconnected": "OFFLINE", "on-click": "dantevera-panel" },
+    "battery": { "format": "BAT {capacity}%", "on-click": "dantevera-panel" },
+    "clock": { "format": "{:%H:%M}", "on-click": "swaync-client -t -sw" },
+    "custom/power": { "format": "PWR", "on-click": "dantevera-power", "tooltip-format": "Power" }
+}

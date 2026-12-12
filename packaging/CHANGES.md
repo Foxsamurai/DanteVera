@@ -1,5 +1,12 @@
 # DanteVera changes
 
+## Update 9 · power button, keyboard, a taskbar that stays
+- Power button: press to lock, hold for 5 seconds to shut down (after a restart)
+- Login screen: the on-screen keyboard only appears when you press the ⌨ key (bottom right)
+- The taskbar comes back by itself if it closes, and a simple taskbar is shown if your bar settings can't load
+- Fixed: updates that stopped halfway now finish; Settings → Accounts and the welcome no longer fail to open
+  on some PCs; Default apps shows a message instead of failing
+
 ## Update 8 · windows behave like Windows
 - Click a window to focus it; the window you click or Alt+Tab to comes to the front
 - Every window floats in floating mode, so nothing gets stuck behind (Firefox included)

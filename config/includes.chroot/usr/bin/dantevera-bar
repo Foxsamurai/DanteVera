@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Starts the taskbar (Waybar) and keeps it there. If it closes, it comes back; if your bar
+# settings stop it from starting, a simple built-in bar is shown instead so you're never
+# left without Start, your open apps and the clock.
+set -u
+SAFE=/usr/share/dantevera/waybar-safe.jsonc
+SAFE_CSS="${XDG_CONFIG_HOME:-$HOME/.config}/waybar/style.css"
+pgrep -u "$(id -u)" -f "dantevera-bar" | grep -vqx "$$" && pgrep -u "$(id -u)" -x waybar >/dev/null && exit 0
+fails=0
+while :; do
+    start=$(date +%s)
+    if (( fails >= 2 )); then
+        notify-send -a DanteVera -i dantevera "Taskbar" "Your taskbar settings didn't load, so the simple taskbar is shown. Settings → Personalization → Taskbar can reset it." 2>/dev/null
+        waybar -c "$SAFE" -s "$SAFE_CSS" >/dev/null 2>&1
+    else
+        waybar >/dev/null 2>&1
+    fi
+    # A bar that ran for a while and was closed (e.g. reloaded) just restarts.
+    if (( $(date +%s) - start < 8 )); then fails=$((fails + 1)); else fails=0; fi
+    (( fails > 6 )) && exit 1   # something is badly wrong; don't spin
+    sleep 1
+done

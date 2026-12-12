@@ -446,9 +446,12 @@ class SettingsBackend:
                  appicon=desktopapps.icon_data_uri(a["icon"]) if not self.fake else None) for a in apps]}]
 
     def _p_defaults(self):
+        kinds = self.sys.defaults()
+        if not kinds:
+            return [{"rows": [row("Default apps", "Couldn't read the list of apps on this computer.", None, warn("Unavailable"))]}]
         return [{"rows": [row(d["label"], None, select("default:" + d["kind"], d["current"], [[o["name"], o["id"]] for o in d["options"]])
                               if d["options"] else None, None if d["options"] else info("No app installed for this"))
-                          for d in self.sys.defaults()]}]
+                          for d in kinds]}]
 
     # ------------------------------------------------------------------ Accounts
     def _p_accounts(self):
