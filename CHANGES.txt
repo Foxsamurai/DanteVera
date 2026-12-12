@@ -2,3 +2,4 @@
 2026-12-12 1.0.6 Update 2: Windows-style desktop and automatic display size
 2026-12-12 1.0.7 Update 3: Settings app, like Windows Settings
 2026-12-12 1.0.8 Settings: use the DanteVera settings icon
+2026-12-12 1.0.9 Update 4: PIN, quick settings, power screen, Store, welcome, matching apps
