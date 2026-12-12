@@ -11,3 +11,4 @@
 2026-12-12 1.0.15 Installed PCs get the new helper apps (terminal, backups, Wi-Fi tools) through updates
 2026-12-12 1.0.16 Remove misc:vfr (gone in Hyprland 0.55) to clear the config error
 2026-12-12 1.0.17 Migration 007: refresh first, then remove the vfr line
+2026-12-12 1.0.18 Power screen: Restart into Windows on dual-boot PCs
