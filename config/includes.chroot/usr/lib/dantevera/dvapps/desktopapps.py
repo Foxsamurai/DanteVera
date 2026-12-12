@@ -19,7 +19,11 @@ APP_DIRS = [Path("/usr/share/applications"), Path("/usr/local/share/applications
             DATA / "applications"]
 # Shown elsewhere: the Store replaces GNOME Software (its Details button still opens it),
 # and DanteVera has its own installer launcher.
-HIDDEN = {"org.gnome.Software.desktop", "install-debian.desktop", "calamares.desktop"}
+HIDDEN = {"org.gnome.Software.desktop", "install-debian.desktop", "calamares.desktop",
+          # other desktops' settings apps (pulled in with an extra desktop): DanteVera's Settings is the one
+          "org.gnome.Settings.desktop", "gnome-control-center.desktop", "xfce-settings-manager.desktop",
+          "lxqt-config.desktop", "systemsettings.desktop", "kdesystemsettings.desktop", "mate-control-center.desktop",
+          "cinnamon-settings.desktop", "lxde-control-center.desktop"}
 ICON_THEMES = ["Papirus-Dark", "Papirus", "hicolor", "Adwaita"]
 ICON_ROOTS = [Path("/usr/share/icons"), DATA / "icons", Path("/var/lib/flatpak/exports/share/icons"),
               DATA / "flatpak/exports/share/icons"]
