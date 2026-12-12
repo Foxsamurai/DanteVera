@@ -1,5 +1,5 @@
 #!/bin/sh
-# DanteVera live-build configuration (Debian 13 "trixie", amd64, KDE Plasma)
+# DanteVera live-build configuration (Debian 13 "trixie", amd64, Hyprland)
 set -e
 
 lb config noauto \
