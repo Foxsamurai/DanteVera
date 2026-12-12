@@ -3,3 +3,4 @@
 2026-12-12 1.0.7 Update 3: Settings app, like Windows Settings
 2026-12-12 1.0.8 Settings: use the DanteVera settings icon
 2026-12-12 1.0.9 Update 4: PIN, quick settings, power screen, Store, welcome, matching apps
+2026-12-12 1.0.10 Update 5: easy-install helper, Wi-Fi doctor, USB Wi-Fi firmware, Surface support
