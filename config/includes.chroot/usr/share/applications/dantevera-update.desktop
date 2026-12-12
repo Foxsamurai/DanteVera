@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Update DanteVera
+Comment=Check for and install every update (system, DanteVera and apps)
+Exec=dantevera-updates
+Icon=system-software-update
+Categories=System;Settings;
+Keywords=update;upgrade;apt;

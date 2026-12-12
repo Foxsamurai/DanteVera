@@ -1,0 +1,11 @@
+[Unit]
+Description=DanteVera: check for new updates every 3 hours
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=3h
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

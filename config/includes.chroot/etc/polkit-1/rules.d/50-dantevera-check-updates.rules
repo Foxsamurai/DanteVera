@@ -1,0 +1,10 @@
+// Anyone signed in at this computer may ask for a check for new updates (only refreshes the list
+// of available packages; installing still asks for the password).
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") == "dantevera-check-updates.service" &&
+        action.lookup("verb") == "start" &&
+        subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});

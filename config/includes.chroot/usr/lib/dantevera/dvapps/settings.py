@@ -548,7 +548,8 @@ class SettingsBackend:
 
     # ------------------------------------------------------------------ Update
     def _p_update(self):
-        u = self.sys.updates()
+        u = self.sys.updates(check=getattr(self, "_check_now", False))
+        self._check_now = False
         st = self.setup.rpc_state()
         a = self.sys.about()
         repair = [] if u["source_ok"] else [{"rows": [row(
@@ -557,8 +558,8 @@ class SettingsBackend:
             buttons(("Turn on updates", "setup", "repair_updates", True)), warn("No update source"))]}]
         return repair + [
             {"rows": [
-                row("DanteVera " + a["version"], "System and app updates come from DanteVera's signed update server, Debian and Flathub.",
-                    buttons(("Install updates", "launch", "dantevera-updates", True)) if u["waiting"] else buttons(("Check again", "refresh", None)),
+                row("DanteVera " + a["version"], "System and app updates come from DanteVera's signed update server, Debian and Flathub. DanteVera looks for new ones every 3 hours; Check for updates looks right now.",
+                    buttons(("Install updates", "launch", "dantevera-updates", True)) if u["waiting"] else buttons(("Check for updates", "check_updates", None)),
                     warn(f"{u['waiting']} updates ready") if u["waiting"] else ok("You're up to date")),
                 row("Automatic updates", "Security fixes and DanteVera updates install by themselves once a day in the background, after a snapshot. New settings apply at your next login.",
                     buttons(("Turn off" if st["auto_updates"] else "Turn on", "setup", "auto_updates")), ok("On") if st["auto_updates"] else warn("Off")),
@@ -641,6 +642,8 @@ class SettingsBackend:
             return {"goto": arg}
         elif action == "refresh":
             pass
+        elif action == "check_updates":  # really look online (the page then shows what it found)
+            self._check_now = True
         elif action == "bt_scan":
             self.busy.add("scan")
             try:

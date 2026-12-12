@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # DanteVera updates: the arrow in the top bar shows how many are waiting.
 # Usage: dantevera-updates            update everything in a terminal (system + Flatpak apps)
+#        dantevera-updates --check    look for new updates now (no password), then print how many
 #        dantevera-updates --count    print the number of waiting updates
 #        dantevera-updates --waybar   JSON for the top bar (and a notification when new ones arrive)
 set -u
@@ -16,6 +17,11 @@ count() {
 }
 
 case "${1:-}" in
+    --check)
+        # Refresh the list of available packages (allowed without a password, see polkit rule).
+        systemctl start dantevera-check-updates.service 2>/dev/null || true
+        pkill -RTMIN+9 waybar 2>/dev/null || true
+        read -r a f < <(count); echo $((a + f)) ;;
     --count)
         read -r a f < <(count); echo $((a + f)) ;;
     --waybar)

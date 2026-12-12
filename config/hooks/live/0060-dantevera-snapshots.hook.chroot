@@ -49,5 +49,6 @@ chmod 0755 /usr/lib/dantevera/snapshots-setup /usr/lib/dantevera/snapshot-before
 systemctl enable dantevera-snapshots-setup.service 2>/dev/null || true
 systemctl enable dantevera-firewall-setup.service 2>/dev/null || true
 systemctl enable dantevera-dualboot.service 2>/dev/null || true
+systemctl enable dantevera-check-updates.timer 2>/dev/null || true
 # Faster startup: don't wait for the network to be fully online before the desktop.
 systemctl disable NetworkManager-wait-online.service 2>/dev/null || true

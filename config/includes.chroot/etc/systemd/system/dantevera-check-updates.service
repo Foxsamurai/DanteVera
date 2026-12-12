@@ -1,0 +1,10 @@
+[Unit]
+Description=DanteVera: check for new updates (refresh the package lists)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/apt-get update -qq
+TimeoutStartSec=5min
+Nice=10

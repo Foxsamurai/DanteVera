@@ -471,8 +471,8 @@ class Sys:
         run(["gsettings", "set", "org.gnome.DejaDup", "periodic", "true" if on else "false"], check=True)
 
     # ------------------------------------------------------------ updates / security
-    def updates(self):
-        _, n = run(["dantevera-updates", "--count"], timeout=90)
+    def updates(self, check=False):
+        _, n = run(["dantevera-updates", "--check" if check else "--count"], timeout=360 if check else 90)
         changes = read("/usr/share/dantevera/CHANGES.md")
         return {"waiting": int(n) if n.isdigit() else 0, "changes": changes,
                 "source_ok": os.path.exists("/etc/apt/sources.list.d/dantevera.sources")}
@@ -644,7 +644,7 @@ class FakeSys(Sys):
     def timezones(self): return ["America/Chicago", "America/Denver", "America/Los_Angeles", "America/New_York", "Europe/London", "UTC"]
     def set_timezone(self, zone): self.s["zone"] = zone
     def set_ntp(self, on): self.s["ntp"] = on
-    def updates(self): return {"source_ok": True, "waiting": 3, "changes": read(Path(__file__).resolve().parents[5] / "packaging/CHANGES.md") or "## Update 3\n- Settings app"}
+    def updates(self, check=False): return {"source_ok": True, "waiting": 3, "changes": read(Path(__file__).resolve().parents[5] / "packaging/CHANGES.md") or "## Update 3\n- Settings app"}
     def firewall(self): return True
     def snapshots(self): return True
     def auto_updates(self): return True
