@@ -17,6 +17,15 @@
 .item .acts { display: flex; gap: 8px; }
 .item button { min-height: 34px; font-size: 11px; }
 .item button.working { color: #1A1300; border-color: #FFD36E; background: linear-gradient(180deg, #FFC23A 0%, var(--amber) 50%, #C98A00 100%); }
+.sec.wide { grid-column: 1 / -1; }
+.seg { display: flex; gap: 3px; padding: 3px; background: #0B0C0D; border: 1px solid var(--line); flex-wrap: wrap; }
+.item .seg button { min-height: 30px; padding: 0 12px; background: transparent; border: none; box-shadow: none; color: var(--muted); }
+.item .seg button:hover { color: var(--ink); }
+.item .seg button.on {
+  color: var(--ink); border: 1px solid #454B53; border-bottom-color: #0B0C0D; border-radius: 2px;
+  background: linear-gradient(180deg, #3A3F46 0%, var(--g3) 45%, #24272B 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -2px 0 var(--accent);
+}
+.item button.switch { min-height: 0; width: 44px; padding: 3px; justify-content: flex-start; }
 @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
 
 /* Motion */

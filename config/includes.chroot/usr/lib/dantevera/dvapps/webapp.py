@@ -59,7 +59,7 @@ def safe_graphics():
         return False
 
 
-def run_native(app, bridge, title, size):
+def run_native(app, bridge, title, size, popup=False):
     if safe_graphics():
         os.environ.setdefault("GSK_RENDERER", "cairo")
         os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
@@ -70,13 +70,50 @@ def run_native(app, bridge, title, size):
     gi.require_version("WebKit", "6.0")
     from gi.repository import Gdk, GLib, Gtk, WebKit
 
+    state = {"win": None, "shown_once": False, "auto_hid": 0.0}
+
+    def show_popup(win):
+        win.present()
+        GLib.timeout_add(30, lambda: (bridge.emit("shown", {}), False)[1])
+
+    def popup_command(cmd):
+        """toggle / show / hide / search: from dantevera-start (control socket) or a second launch."""
+        import time
+        win = state["win"]
+        if win is None:
+            return False
+        if cmd == "hide" or (cmd == "toggle" and win.get_visible()):
+            win.set_visible(False)
+        elif cmd == "toggle" and time.monotonic() - state["auto_hid"] < 0.35:
+            pass  # the click that closed it (focus moved to the Start key) shouldn't reopen it
+        elif not win.get_visible():
+            show_popup(win)
+        return False
+
     def on_activate(gapp):
-        existing = gapp.get_active_window()
-        if existing:  # launched again (e.g. Super+A twice): bring the open window forward
-            existing.present()
+        existing = state["win"] or gapp.get_active_window()
+        if existing:
+            if popup:  # the Start menu: pressing Super again closes it
+                popup_command("toggle")
+                return
+            existing.present()  # launched again (e.g. Super+A twice): bring the open window forward
             return
         win = Gtk.ApplicationWindow(application=gapp, title=title)
+        state["win"] = win
         win.set_default_size(*size)
+        if popup:
+            win.set_decorated(False)
+            win.set_resizable(False)
+
+            def on_active(w, _pspec):  # clicking anywhere else closes it, like Windows' Start
+                import time
+                if w.is_active():
+                    state["shown_once"] = True
+                elif state["shown_once"] and w.get_visible():
+                    state["auto_hid"] = time.monotonic()
+                    w.set_visible(False)
+            win.connect("notify::is-active", on_active)
+            win.connect("close-request", lambda w: (w.set_visible(False), True)[1])
 
         # Transparent window so Hyprland's blur shows through the glossy panels.
         css = Gtk.CssProvider()
@@ -90,7 +127,10 @@ def run_native(app, bridge, title, size):
 
         view = WebKit.WebView()
         view.set_background_color(Gdk.RGBA(red=0, green=0, blue=0, alpha=0))
-        view.connect("close", lambda *_: win.close())  # window.close() from the page
+        if popup:
+            view.connect("close", lambda *_: win.set_visible(False))  # window.close() hides the menu
+        else:
+            view.connect("close", lambda *_: win.close())  # window.close() from the page
         settings = view.get_settings()
         settings.set_enable_developer_extras(True)
         settings.set_allow_file_access_from_file_urls(True)
@@ -126,11 +166,48 @@ def run_native(app, bridge, title, size):
         manager.connect("script-message-received::dv", on_message)
         view.load_uri("file://" + os.path.join(APPS_DIR, app, "index.html"))
         win.set_child(view)
-        win.present()
+        if popup:
+            gapp.hold()  # stay ready in the background so Start opens instantly
+            serve_control(app, lambda cmd: GLib.idle_add(popup_command, cmd))
+            if "--hidden" not in sys.argv:
+                show_popup(win)
+        else:
+            win.present()
 
     gapp = Gtk.Application(application_id="org.dantevera." + app.replace("-", ""))
     gapp.connect("activate", on_activate)
     gapp.run([sys.argv[0]])
+
+
+def control_path(app):
+    return os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), f"dantevera-{app}.sock")
+
+
+def serve_control(app, handler):
+    """A tiny socket so the Start key opens the menu instantly, without starting Python + GTK again."""
+    import socket
+    path = control_path(app)
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(path)
+    os.chmod(path, 0o600)
+    srv.listen(4)
+
+    def loop():
+        while True:
+            conn, _ = srv.accept()
+            with conn:
+                conn.settimeout(1)
+                try:
+                    cmd = conn.recv(64).decode().strip()
+                except OSError:
+                    continue
+                if cmd in ("toggle", "show", "hide", "search"):
+                    handler(cmd)
+    threading.Thread(target=loop, daemon=True).start()
 
 
 # --------------------------------------------------------------------------- browser mode
@@ -200,7 +277,7 @@ def run_serve(app, bridge, port):
     server.serve_forever()
 
 
-def run(app, backend_cls, title, size=(1240, 820)):
+def run(app, backend_cls, title, size=(1240, 820), popup=False):
     """Entry point used by /usr/bin/dantevera-<app>."""
     bridge = Bridge(backend_cls())
     if "--serve" in sys.argv:
@@ -209,7 +286,7 @@ def run(app, backend_cls, title, size=(1240, 820)):
         run_serve(app, bridge, port)
     else:
         try:
-            run_native(app, bridge, title, size)
+            run_native(app, bridge, title, size, popup)
         except (ImportError, ValueError) as e:
             sys.exit(f"{title} needs GTK 4 and WebKitGTK 6 (gir1.2-webkit-6.0): {e}\n"
                      f"Or run with --serve and open it in a browser.")

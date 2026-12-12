@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""The DanteVera Start menu (tap Super, or click START on the taskbar).
+  dantevera-start              open or close it
+  dantevera-start --hidden     load it in the background at login, so it opens instantly
+  dantevera-start --launch ID  start an app by its .desktop name (used by pinned taskbar icons)
+Add --serve to open it in a browser instead (DV_FAKE=1 for demo apps)."""
+import os
+import socket
+import sys
+
+sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
+
+if "--launch" in sys.argv:
+    from dvapps import desktopapps
+    desktopapps.launch(sys.argv[sys.argv.index("--launch") + 1])
+    sys.exit(0)
+
+if "--serve" not in sys.argv and "--hidden" not in sys.argv:
+    # Already running? Just tell it to open or close: much faster than starting again.
+    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dantevera-start.sock")
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(1)
+            s.connect(path)
+            s.sendall(b"toggle")
+        sys.exit(0)
+    except OSError:
+        pass
+
+from dvapps.webapp import run  # noqa: E402
+from dvapps.start import StartBackend  # noqa: E402
+
+run("start", StartBackend, "Start", size=(680, 600), popup=True)

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start</title>
+<link rel="stylesheet" href="../shared/dv.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="start" id="start">
+  <nav class="rail" aria-label="Places and power">
+    <div>
+      <button type="button" class="rail-btn" id="user" title="You"><span class="avatar" id="avatar">D</span></button>
+    </div>
+    <div>
+      <button type="button" class="rail-btn" data-place="documents" title="Documents" data-icon="files"></button>
+      <button type="button" class="rail-btn" data-place="pictures" title="Pictures" data-icon="look"></button>
+      <button type="button" class="rail-btn" data-place="setup" title="Setup" data-icon="settings"></button>
+      <button type="button" class="rail-btn power" id="power" title="Power" data-icon="power"></button>
+    </div>
+  </nav>
+  <section class="all">
+    <label class="search"><svg class="glass" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+      <input id="q" type="search" placeholder="Type to search apps" autocomplete="off" spellcheck="false" aria-label="Search apps">
+    </label>
+    <div class="lbl head" id="list-head">All apps</div>
+    <div class="list scroll" id="list" role="listbox" aria-label="Apps"></div>
+  </section>
+  <section class="pinned">
+    <div class="row"><span class="lbl ink">Pinned</span><span class="ticks grow"></span></div>
+    <div class="tiles" id="tiles"></div>
+    <p class="hint">Right-click an app to pin it here or to the taskbar.</p>
+  </section>
+  <div class="powermenu" id="powermenu" hidden role="menu">
+    <button type="button" data-power="lock">Lock<span class="key">Super L</span></button>
+    <button type="button" data-power="sleep">Sleep</button>
+    <button type="button" data-power="logout">Sign out</button>
+    <button type="button" data-power="restart">Restart</button>
+    <button type="button" data-power="shutdown" class="danger">Shut down</button>
+  </div>
+  <div class="ctx" id="ctx" hidden role="menu"></div>
+</div>
+<script src="../shared/dv.js"></script>
+<script src="../shared/dvicons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,278 @@
+"""Desktop settings: display size, window style, taskbar, Start key, desktop icons, title bars.
+
+Settings live in ~/.config/dantevera/desktop.json. From them this writes three small files
+that the DanteVera configs include, so your own edits elsewhere are never touched:
+  ~/.config/hypr/display.conf     the monitor scale
+  ~/.config/hypr/desktop.conf     window style, Start menu rules, title bars
+  ~/.config/waybar/layout.jsonc   taskbar position and pinned apps
+"""
+import json
+import os
+import re
+import socket
+import subprocess
+from pathlib import Path
+
+from . import desktopapps
+
+HOME = Path.home()
+CFG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+SETTINGS = CFG / "dantevera" / "desktop.json"
+DISPLAY_CONF = CFG / "hypr" / "display.conf"
+DESKTOP_CONF = CFG / "hypr" / "desktop.conf"
+LAYOUT = CFG / "waybar" / "layout.jsonc"
+DEFAULTS = {"scale": "auto", "mode": "floating", "taskbar": "top", "super_start": True, "icons": True, "titlebars": False}
+SCALES = ["auto", "1", "1.25", "1.5", "1.75", "2"]
+START_W, START_H = 680, 600
+BAR_H = 36
+
+
+def load():
+    try:
+        data = json.loads(SETTINGS.read_text())
+    except (OSError, ValueError):
+        data = {}
+    return {**DEFAULTS, **{k: v for k, v in data.items() if k in DEFAULTS}}
+
+
+def save(s):
+    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+    SETTINGS.write_text(json.dumps(s, indent=2) + "\n")
+
+
+# ------------------------------------------------------------------ Hyprland IPC
+def _sock(name):
+    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+    run = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    if not sig:
+        return None
+    for base in (Path(run) / "hypr" / sig, Path("/tmp/hypr") / sig):
+        if (base / name).exists():
+            return str(base / name)
+    return None
+
+
+def hypr(cmd):
+    """Send one request to Hyprland (e.g. 'j/monitors', 'dispatch ...'). Returns the reply text."""
+    path = _sock(".socket.sock")
+    if not path:
+        return ""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.settimeout(3)
+        s.connect(path)
+        s.sendall(cmd.encode())
+        out = b""
+        while True:
+            chunk = s.recv(65536)
+            if not chunk:
+                break
+            out += chunk
+    return out.decode(errors="replace")
+
+
+def hypr_json(what):
+    try:
+        return json.loads(hypr("j/" + what) or "null")
+    except ValueError:
+        return None
+
+
+# ------------------------------------------------------------------ display size
+def _edid_size_cm(connector):
+    """Physical screen size from the monitor's EDID (bytes 21-22, in cm)."""
+    for d in Path("/sys/class/drm").glob(f"card*-{connector}"):
+        try:
+            e = (d / "edid").read_bytes()
+        except OSError:
+            continue
+        if len(e) >= 23 and e[21] and e[22]:
+            return e[21], e[22]
+    return None
+
+
+def valid_scale(target, w, h):
+    """Hyprland wants a scale in 1/120 steps that divides the resolution evenly; pick the nearest."""
+    best = None
+    for k in range(120, 361):
+        if (w * 120) % k or (h * 120) % k:
+            continue
+        d = abs(k / 120 - target)
+        if best is None or d < best[0]:
+            best = (d, k)
+    return round(best[1] / 120, 6) if best else 1
+
+
+def auto_scale(mon):
+    """Windows-like default size: about 130 dots per inch is 100%; laptops round to quarter steps."""
+    w, h = mon["width"], mon["height"]
+    if mon.get("transform", 0) % 2:
+        w, h = h, w
+    size = _edid_size_cm(mon["name"])
+    if not size:
+        target = 2 if w >= 3200 else 1.5 if w >= 2500 else 1
+    else:
+        dpi = w / (size[0] / 2.54)
+        target = max(1, min(3, round(dpi / 130 * 4) / 4))
+        if dpi < 150 and w <= 1920:  # ordinary desktop monitors stay at 100%
+            target = 1
+    return valid_scale(target, w, h)
+
+
+def display_conf(s, monitors):
+    lines = ["# Written by DanteVera (Setup → Desktop → Display size). Change it there, or in custom.conf."]
+    for m in monitors or []:
+        if s["scale"] == "auto":
+            sc = auto_scale(m)
+        else:
+            w, h = m["width"], m["height"]
+            sc = valid_scale(float(s["scale"]), w, h)
+        lines.append(f"monitor = {m['name']}, preferred, auto, {sc:g}")
+    lines.append("monitor = , preferred, auto, auto")
+    return "\n".join(lines) + "\n"
+
+
+# ------------------------------------------------------------------ windows / start menu / title bars
+def desktop_conf(s, monitors):
+    out = ["# Written by DanteVera (Setup → Desktop). Change it there; your own rules go in custom.conf.", ""]
+    if s["mode"] == "floating":
+        out += ["# Floating windows, like Windows: drag, resize, snap with Super+arrows",
+                "windowrule = float on, match:class .*", ""]
+    top = s["taskbar"] == "top"
+    y = BAR_H + 6
+    out += ["# The Start menu",
+            f"windowrule = float on, pin on, size {START_W} {START_H}, "
+            + (f"move 8 {y}" if top else f"move 8 monitor_h-{START_H + y}")
+            + ", match:class org.dantevera.start", ""]
+    if s["super_start"]:
+        out += ["# Tap Super on its own to open Start", "bindr = SUPER, SUPER_L, exec, dantevera-start", ""]
+    if s["titlebars"]:
+        out += ["# Title bars (hyprbars plugin)",
+                "exec-once = hyprpm reload -n",
+                "plugin {",
+                "    hyprbars {",
+                "        bar_height = 30",
+                "        bar_color = rgb(181A1D)",
+                "        col.text = rgb(E8E8E3)",
+                "        bar_text_font = IBM Plex Sans",
+                "        bar_text_size = 10",
+                "        bar_part_of_window = true",
+                "        bar_precedence_over_border = true",
+                "        on_double_click = dantevera-wm maximize",
+                "        hyprbars-button = rgb(E0301E), 16, ✕, hyprctl dispatch killactive, rgb(FFFFFF)",
+                "        hyprbars-button = rgb(2A2E33), 16, □, dantevera-wm maximize, rgb(E8E8E3)",
+                "        hyprbars-button = rgb(2A2E33), 16, –, dantevera-wm minimize, rgb(E8E8E3)",
+                "    }",
+                "}",
+                "windowrule = hyprbars:no_bar on, match:class org.dantevera.start", ""]
+        if s["mode"] == "tiled":
+            out += ["windowrule = hyprbars:no_bar on, match:float false", ""]
+    return "\n".join(out)
+
+
+# ------------------------------------------------------------------ taskbar
+def layout(s):
+    p = desktopapps.pins()
+    by_id = {a["id"]: a for a in desktopapps.apps()}
+    mods, defs = ["custom/start"], {}
+    for i, app_id in enumerate(p["taskbar"]):
+        a = by_id.get(app_id)
+        icon = desktopapps.icon_path(a["icon"]) if a else None
+        if not a or not icon or icon.endswith(".xpm"):
+            continue
+        name = f"image#pin{i}"
+        mods.append(name)
+        defs[name] = {"path": icon, "size": 18, "tooltip": True, "tooltip-format": a["name"],
+                      "on-click": f"dantevera-start --launch {app_id}"}
+    mods += ["hyprland/workspaces", "custom/desktop", "wlr/taskbar"]
+    data = {"position": s["taskbar"], "modules-left": mods, **defs}
+    return "// Written by DanteVera (Setup → Desktop → Taskbar). Change it there.\n" + json.dumps(data, indent=4) + "\n"
+
+
+# ------------------------------------------------------------------ apply
+def _write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    old = path.read_text() if path.exists() else None
+    if old != text:
+        path.write_text(text)
+        return True
+    return False
+
+
+def _swaync(top):
+    path = CFG / "swaync" / "config.json"
+    try:
+        text = path.read_text()
+    except OSError:
+        return
+    new = re.sub(r'"positionY":\s*"\w+"', f'"positionY": "{"top" if top else "bottom"}"', text)
+    if new != text:
+        path.write_text(new)
+        subprocess.run(["swaync-client", "-R"], capture_output=True)
+
+
+def apply(s=None, quiet=False):
+    """Write the generated files and tell Hyprland and Waybar to pick them up."""
+    s = s or load()
+    monitors = hypr_json("monitors") or []
+    changed_h = _write(DISPLAY_CONF, display_conf(s, monitors))
+    changed_h |= _write(DESKTOP_CONF, desktop_conf(s, monitors))
+    changed_w = _write(LAYOUT, layout(s))
+    if changed_h and _sock(".socket.sock"):
+        hypr("reload")
+        if s["mode"] == "floating":
+            float_existing()
+    if changed_w:
+        subprocess.run(["pkill", "-SIGUSR2", "-x", "waybar"], capture_output=True)
+    _swaync(s["taskbar"] == "top")
+    icons_running = subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", "pcmanfm-qt.*--desktop"],
+                                   capture_output=True).returncode == 0
+    if s["icons"] and not icons_running and _sock(".socket.sock"):
+        subprocess.Popen(["dantevera-desktop", "start"], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif not s["icons"] and icons_running:
+        subprocess.run(["pkill", "-u", str(os.getuid()), "-f", "pcmanfm-qt.*--desktop"], capture_output=True)
+    return s
+
+
+def float_existing():
+    """Switching to floating: float the windows already open (rules only touch new ones)."""
+    for c in hypr_json("clients") or []:
+        if not c.get("floating") and c.get("mapped", True) and c["workspace"]["id"] > 0:
+            hypr(f"dispatch setfloating address:{c['address']}")
+
+
+def tile_existing():
+    for c in hypr_json("clients") or []:
+        if c.get("floating") and not c.get("pinned") and c["workspace"]["id"] > 0 \
+                and c.get("class") != "org.dantevera.start":
+            hypr(f"dispatch settiled address:{c['address']}")
+
+
+def set_value(key, value):
+    s = load()
+    if key not in DEFAULTS:
+        raise ValueError(f"Unknown setting: {key}")
+    if isinstance(DEFAULTS[key], bool):
+        value = value if isinstance(value, bool) else str(value).lower() in ("1", "on", "true", "yes")
+    elif key == "scale":
+        value = str(value).rstrip("%")
+        if value != "auto":
+            v = float(value)
+            value = f"{v / 100 if v > 4 else v:g}"
+    elif key == "mode" and value not in ("floating", "tiled"):
+        raise ValueError("mode is floating or tiled")
+    elif key == "taskbar" and value not in ("top", "bottom"):
+        raise ValueError("taskbar is top or bottom")
+    old_mode = s["mode"]
+    s[key] = value
+    save(s)
+    apply(s)
+    if key == "mode" and value == "tiled" and old_mode == "floating":
+        tile_existing()
+    return s
+
+
+def current_scales():
+    """What each monitor is using now, for Setup to show (e.g. 'auto picked 175%')."""
+    return [{"name": m["name"], "scale": m.get("scale", 1), "width": m["width"], "height": m["height"]}
+            for m in hypr_json("monitors") or []]

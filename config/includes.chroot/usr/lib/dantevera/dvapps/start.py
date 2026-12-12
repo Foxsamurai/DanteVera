@@ -1,0 +1,117 @@
+"""The Start menu: every app A-Z, pinned tiles, search, places and power.
+DV_FAKE=1 shows demo apps (for testing in a browser)."""
+import os
+import pwd
+import subprocess
+from pathlib import Path
+
+from . import desk, desktopapps
+
+HOME = Path.home()
+FAKE_APPS = [
+    ("dantevera-vera.desktop", "Vera", "AI assistant"), ("firefox-esr.desktop", "Firefox ESR", "Web browser"),
+    ("thunar.desktop", "Files", "File manager"), ("dantevera-glove-studio.desktop", "Glove Studio", "Glove setup"),
+    ("dantevera-flash-station.desktop", "Flash Station", "Flash boards"), ("dantevera-games.desktop", "Games", "Your games"),
+    ("dantevera-terminal.desktop", "Terminal", "Command line"), ("dantevera-setup.desktop", "DanteVera Setup", "Settings"),
+    ("org.gnome.Software.desktop", "App store", "Get software"), ("dantevera-get-apps.desktop", "Get apps", "Popular apps"),
+    ("org.inkscape.Inkscape.desktop", "Inkscape", "Vector drawing"), ("org.kde.kdeconnect.app.desktop", "KDE Connect", "Phone link"),
+    ("openscad.desktop", "OpenSCAD", "3D CAD"), ("PrusaSlicer.desktop", "PrusaSlicer", "3D printing"),
+    ("org.remmina.Remmina.desktop", "Remmina", "Remote desktop"), ("timeshift-gtk.desktop", "Timeshift", "Snapshots"),
+    ("vlc.desktop", "VLC", "Media player"), ("com.obsproject.Studio.desktop", "OBS Studio", "Record and stream"),
+]
+PLACES = {"documents": "DOCUMENTS", "pictures": "PICTURES", "downloads": "DOWNLOAD"}
+
+
+def xdg_dir(kind):
+    try:
+        out = subprocess.run(["xdg-user-dir", kind], capture_output=True, text=True, timeout=3).stdout.strip()
+        if out:
+            return out
+    except Exception:
+        pass
+    return str(HOME / kind.capitalize())
+
+
+class StartBackend:
+    def __init__(self):
+        self.fake = bool(os.environ.get("DV_FAKE"))
+        self.emit = lambda *a: None
+        self._apps = None
+        self._stamp = None
+        self._fake_pins = None
+
+    def _dirs_stamp(self):
+        return tuple(int(d.stat().st_mtime) if d.is_dir() else 0 for d in desktopapps.APP_DIRS)
+
+    def rpc_apps(self):
+        """All apps with icons. Cached until an app is installed or removed."""
+        if self.fake:
+            return [{"id": i, "name": n, "comment": c, "keywords": "", "generic": "", "icon": None} for i, n, c in FAKE_APPS]
+        stamp = self._dirs_stamp()
+        if self._apps is None or stamp != self._stamp:
+            self._stamp = stamp
+            self._apps = [{"id": a["id"], "name": a["name"], "comment": a["comment"], "generic": a["generic"],
+                           "keywords": a["keywords"], "icon": desktopapps.icon_data_uri(a["icon"])}
+                          for a in desktopapps.apps()]
+        return self._apps
+
+    def rpc_user(self):
+        name = os.environ.get("USER") or pwd.getpwuid(os.getuid()).pw_name
+        try:
+            full = pwd.getpwnam(name).pw_gecos.split(",")[0]
+        except KeyError:
+            full = ""
+        return {"name": full or name, "login": name}
+
+    def rpc_pins(self):
+        if self.fake:
+            if self._fake_pins is None:
+                self._fake_pins = {k: list(v) for k, v in desktopapps.DEFAULT_PINS.items()}
+            return self._fake_pins
+        return desktopapps.pins()
+
+    def rpc_pin(self, id, where, on):
+        p = self.rpc_pins()
+        lst = p[where]
+        if on and id not in lst:
+            lst.append(id)
+        if not on and id in lst:
+            lst.remove(id)
+        if not self.fake:
+            desktopapps.save_pins(p)
+            if where == "taskbar":
+                desk.apply()
+        return p
+
+    def rpc_move_pin(self, id, to):
+        p = self.rpc_pins()
+        if id in p["start"]:
+            p["start"].remove(id)
+            p["start"].insert(max(0, min(int(to), len(p["start"]))), id)
+            if not self.fake:
+                desktopapps.save_pins(p)
+        return p
+
+    def rpc_launch(self, id):
+        if not self.fake:
+            desktopapps.launch(id)
+        return {"ok": True}
+
+    def _run(self, *cmd):
+        if not self.fake:
+            subprocess.Popen(list(cmd), start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"ok": True}
+
+    def rpc_open(self, place):
+        if place == "setup":
+            return self._run("dantevera-setup")
+        if place == "home":
+            return self._run("thunar", str(HOME))
+        return self._run("thunar", xdg_dir(PLACES.get(place, "DOCUMENTS")))
+
+    def rpc_power(self, action):
+        cmds = {"lock": ["hyprlock"], "logout": ["hyprctl", "dispatch", "exit"], "sleep": ["systemctl", "suspend"],
+                "restart": ["systemctl", "reboot"], "shutdown": ["systemctl", "poweroff"]}
+        if action not in cmds:
+            raise RuntimeError("Unknown power action")
+        return self._run(*cmds[action])

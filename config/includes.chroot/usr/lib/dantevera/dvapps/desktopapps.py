@@ -1,0 +1,139 @@
+"""Installed apps (from .desktop files), their icon files, and the user's pins.
+Shared by the Start menu and the taskbar."""
+import base64
+import json
+import os
+from pathlib import Path
+
+HOME = Path.home()
+CFG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
+PINS = CFG / "dantevera" / "pinned.json"
+DEFAULT_PINS = {
+    "start": ["dantevera-vera.desktop", "firefox-esr.desktop", "thunar.desktop", "dantevera-glove-studio.desktop",
+              "dantevera-flash-station.desktop", "dantevera-games.desktop", "dantevera-terminal.desktop", "dantevera-setup.desktop"],
+    "taskbar": ["thunar.desktop", "firefox-esr.desktop", "dantevera-vera.desktop", "dantevera-games.desktop"],
+}
+APP_DIRS = [Path("/usr/share/applications"), Path("/usr/local/share/applications"),
+            Path("/var/lib/flatpak/exports/share/applications"), DATA / "flatpak/exports/share/applications",
+            DATA / "applications"]
+ICON_THEMES = ["Papirus-Dark", "Papirus", "hicolor", "Adwaita"]
+ICON_ROOTS = [Path("/usr/share/icons"), DATA / "icons", Path("/var/lib/flatpak/exports/share/icons"),
+              DATA / "flatpak/exports/share/icons"]
+ICON_SIZES = ["scalable", "64x64", "48x48", "128x128", "256x256", "32x32", "512x512"]
+_icon_cache = {}
+
+
+def _parse(path):
+    """Read the [Desktop Entry] group of a .desktop file."""
+    entry, group = {}, None
+    try:
+        for line in path.read_text(errors="replace").splitlines():
+            line = line.strip()
+            if line.startswith("["):
+                group = line
+                continue
+            if group == "[Desktop Entry]" and "=" in line and not line.startswith("#"):
+                k, v = line.split("=", 1)
+                entry.setdefault(k.strip(), v.strip())
+    except OSError:
+        pass
+    return entry
+
+
+def apps():
+    """All visible apps, newest location wins, sorted by name."""
+    found = {}
+    desktops = set(filter(None, os.environ.get("XDG_CURRENT_DESKTOP", "Hyprland").split(":")))
+    for d in APP_DIRS:
+        if not d.is_dir():
+            continue
+        for f in sorted(d.glob("*.desktop")):
+            e = _parse(f)
+            if e.get("Type") != "Application" or e.get("NoDisplay") == "true" or e.get("Hidden") == "true":
+                continue
+            only = set(filter(None, e.get("OnlyShowIn", "").split(";")))
+            never = set(filter(None, e.get("NotShowIn", "").split(";")))
+            if (only and not only & desktops) or (never & desktops):
+                continue
+            found[f.name] = {"id": f.name, "path": str(f), "name": e.get("Name", f.stem),
+                             "generic": e.get("GenericName", ""), "comment": e.get("Comment", ""),
+                             "keywords": e.get("Keywords", ""), "icon": e.get("Icon", ""),
+                             "categories": e.get("Categories", "")}
+    return sorted(found.values(), key=lambda a: a["name"].lower())
+
+
+def icon_path(name):
+    """Find the file for an icon name (or return it if it's already a path)."""
+    if not name:
+        return None
+    if name in _icon_cache:
+        return _icon_cache[name]
+    result = None
+    if name.startswith("/") and os.path.exists(name):
+        result = name
+    else:
+        for root in ICON_ROOTS:
+            for theme in ICON_THEMES:
+                for size in ICON_SIZES:
+                    for ext in ("svg", "png"):
+                        p = root / theme / size / "apps" / f"{name}.{ext}"
+                        if p.exists():
+                            result = str(p)
+                            break
+                    if result:
+                        break
+                if result:
+                    break
+            if result:
+                break
+        if not result:
+            for ext in ("svg", "png", "xpm"):
+                p = Path("/usr/share/pixmaps") / f"{name}.{ext}"
+                if p.exists():
+                    result = str(p)
+                    break
+    _icon_cache[name] = result
+    return result
+
+
+def icon_data_uri(name):
+    p = icon_path(name)
+    if not p or p.endswith(".xpm"):
+        return None
+    try:
+        data = Path(p).read_bytes()
+    except OSError:
+        return None
+    mime = "image/svg+xml" if p.endswith(".svg") else "image/png"
+    return f"data:{mime};base64,{base64.b64encode(data).decode()}"
+
+
+def pins():
+    try:
+        p = json.loads(PINS.read_text())
+        return {"start": list(p.get("start", [])), "taskbar": list(p.get("taskbar", []))}
+    except (OSError, ValueError):
+        return {k: list(v) for k, v in DEFAULT_PINS.items()}
+
+
+def save_pins(p):
+    PINS.parent.mkdir(parents=True, exist_ok=True)
+    PINS.write_text(json.dumps(p, indent=2))
+
+
+def launch(app_id):
+    """Start an app the way the desktop would (Gio handles Exec codes, terminals and Flatpaks)."""
+    import gi
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio
+    info = None
+    for d in APP_DIRS:
+        p = d / app_id
+        if p.exists():
+            info = Gio.DesktopAppInfo.new_from_filename(str(p))
+    if info is None:
+        info = Gio.DesktopAppInfo.new(app_id)
+    if info is None:
+        raise RuntimeError(f"App not found: {app_id}")
+    info.launch([], None)

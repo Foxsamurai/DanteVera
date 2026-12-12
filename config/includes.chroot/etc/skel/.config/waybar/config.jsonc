@@ -2,15 +2,11 @@
 // Labels are drawn with Pango markup; colors match the DanteVera apps.
 {
     "layer": "top",
-    "position": "top",
+    // Position and the left side (Start, pinned apps) come from layout.jsonc,
+    // which Setup → Desktop writes. Everything else is here.
+    "include": ["~/.config/waybar/layout.jsonc"],
     "height": 36,
     "spacing": 0,
-    "modules-left": [
-        "custom/lens",
-        "hyprland/workspaces",
-        "custom/desktop",
-        "wlr/taskbar"
-    ],
     "modules-center": [],
     "modules-right": [
         "custom/updates",
@@ -26,6 +22,12 @@
         "clock",
         "custom/power"
     ],
+    "custom/start": {
+        "format": "<span size='8.5pt' letter_spacing='1800'>START</span>",
+        "tooltip-format": "Start (tap Super) · right-click for the DanteVera menu",
+        "on-click": "dantevera-start",
+        "on-click-right": "dantevera-menu"
+    },
     "custom/lens": {
         "format": " ",
         "tooltip-format": "DanteVera menu (Super Alt Space)",

@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""DanteVera desktop settings from the command line (Setup → Desktop does the same).
+  dantevera-desk                     show the settings
+  dantevera-desk apply               rewrite the generated files (runs at login)
+  dantevera-desk scale auto|100|125|150|175|200
+  dantevera-desk mode floating|tiled
+  dantevera-desk taskbar top|bottom
+  dantevera-desk super_start on|off  icons on|off  titlebars on|off"""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
+from dvapps import desk  # noqa: E402
+
+args = sys.argv[1:]
+try:
+    if not args:
+        print(json.dumps(desk.load(), indent=2))
+    elif args[0] == "apply":
+        desk.apply()
+    elif len(args) == 2:
+        print(json.dumps(desk.set_value(args[0], args[1]), indent=2))
+    else:
+        sys.exit(__doc__)
+except ValueError as e:
+    sys.exit(f"dantevera-desk: {e}")

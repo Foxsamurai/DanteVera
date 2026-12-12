@@ -67,6 +67,7 @@ The live user is `dante` and the password is `live`. To install, open the menu
 
 | Keys | Does |
 |---|---|
+| Super (tap) / Super + S | Start menu (type to search) |
 | Super + A | Ask Vera (AI assistant) |
 | Super + Alt + Space | DanteVera menu |
 | Super + Space | Search apps |
@@ -78,12 +79,16 @@ The live user is `dante` and the password is `live`. To install, open the menu
 | Super + E / B / G | Files / Browser / Glove Studio |
 | Super + Shift + G | Games menu |
 | Super + Shift + F | Flash Station |
-| Super + W | Close window |
+| Super + W / Alt + F4 | Close window |
+| Super + H | Minimize window (click it in the taskbar to bring it back) |
+| Super + I | Setup |
 | Super + F / T | Fullscreen / float a window |
 | Super + 1…5 | Switch workspace (Shift moves the window there) |
-| Super + arrows | Move focus (Shift moves the window) |
-| Super + Ctrl + L | Lock |
-| Print / Shift + Print | Screenshot an area / the whole screen |
+| Super + ← / → | Snap the window to a half (tiled mode: move focus) |
+| Super + ↑ / ↓ | Maximize / restore or minimize |
+| Super + Shift + arrows | Move the window |
+| Super + L | Lock |
+| Print or Super + Shift + S / Shift + Print | Screenshot an area / the whole screen |
 | Super + Shift + R | Start or stop a screen recording |
 | Super + K | Show all shortcuts |
 
@@ -179,8 +184,21 @@ add icons, edit `tools/dv_icons.py` and run `python3 tools/make-icons.py`.
 
 ## The desktop
 
-- **Taskbar:** your open programs appear in the top bar next to the workspaces. Click one to switch to it,
-  middle-click to close it. The screen icon before them (or Super+D) shows the desktop.
+It works like Windows: a **Start** menu, a taskbar, and windows you drag, resize and snap.
+Change any of it in **Setup → Desktop** (Super + I).
+
+- **Start:** tap Super, or click START on the taskbar. All apps A–Z on the left, your pinned tiles on the
+  right; just start typing to search, Enter opens the top match. Right-click any app to pin it to Start or
+  to the taskbar. Power (lock, sleep, sign out, restart, shut down) is at the bottom left.
+- **Windows:** floating by default. Drag apps by their title bar (or anywhere with Super held), snap them to
+  a half with Super + ← / →, maximize with Super + ↑, minimize with Super + ↓ or Super + H. Prefer windows
+  that arrange themselves? Setup → Desktop → Window style → **Tiled**. Minimize/maximize/close buttons on
+  every window: Setup → Desktop → Title bars (built once, needs internet).
+- **Display size:** automatic, the size Windows would pick for your screen (200% on a Surface). Change it
+  in Setup → Desktop → Display size; it applies at once.
+- **Taskbar:** top by default; Setup → Desktop → Taskbar moves it to the bottom. Pinned apps sit next
+  to START, then your workspaces and open programs. Click a program to switch to it, middle-click to
+  close it. The screen icon (or Super+D) shows the desktop.
 - **Desktop icons:** anything in `~/Desktop` appears on the desktop, including shortcuts (`.desktop` files),
   folders and files. Right-click the desktop to create things. Change icon size and more under
   Setup → Desktop icons.

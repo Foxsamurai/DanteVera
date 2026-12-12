@@ -57,7 +57,7 @@ cp -a "$HERE/defaults-history/." "$P/usr/share/dantevera/defaults-history/"
 find "$P" -type f \( -name '*.py' -o -name '*.sh' -o -name '*.conf' -o -name '*.css' -o -name '*.js' -o -name '*.html' \
     -o -name '*.json' -o -name '*.jsonc' -o -name '*.desktop' -o -name '*.service' -o -name '*.qml' -o -name '*.toml' -o -name '*.ini' \
     -o -path '*/usr/bin/*' -o -path '*/usr/lib/dantevera/*' -o -path '*/etc/*' \) ! -name '*.png' ! -name '*.svg' -exec sed -i 's/\r$//' {} +
-chmod 0755 "$P"/usr/bin/* "$P"/usr/lib/dantevera/snapshots-setup "$P"/usr/lib/dantevera/snapshot-before-apt "$P"/usr/lib/dantevera/firewall-setup "$P"/usr/lib/dantevera/dualboot-setup
+chmod 0755 "$P"/usr/bin/* "$P"/usr/lib/dantevera/snapshots-setup "$P"/usr/lib/dantevera/snapshot-before-apt "$P"/usr/lib/dantevera/firewall-setup "$P"/usr/lib/dantevera/dualboot-setup "$P"/usr/lib/dantevera/titlebars-setup
 find "$P/usr/share/dantevera/migrations" -name '*.sh' -exec chmod 0755 {} + 2>/dev/null || true
 echo "$VER" > "$P/usr/share/dantevera/VERSION"
 (cd "$P" && find etc -type f | sed 's#^#/#') > "$P/DEBIAN/conffiles"

@@ -82,7 +82,7 @@ cp "$LIST_OK" "build/$LIST_SRC"
 # Fix things that break if the files passed through Windows.
 find build/auto build/config -type f \( -name '*.chroot' -o -name '*.toml' -o -name '*.desc' \
 	-o -name '*.desktop' -o -name '*.rules' -o -name '*.cfg' -o -path '*/auto/*' \
-	-o -path '*/usr/bin/*' -o -path '*/live/config/*' -o -name '*.script' -o -name '*.py' -o -name '*.conf' -o -name '*.css' -o -name '*.js' -o -name '*.html' -o -name '*.jsonc' -o -name '*.ini' -o -name '*.qml' -o -name '*.json' -o -name '*.service' -o -path '*/usr/lib/dantevera/snapshot*' -o -path '*/usr/lib/dantevera/firewall-setup' -o -path '*/usr/lib/dantevera/dualboot-setup' -o -path '*/usr/lib/dantevera/transcribe.py' -o -path '*/sysctl.d/*' -o -path '*/apt.conf.d/*' \) \
+	-o -path '*/usr/bin/*' -o -path '*/live/config/*' -o -name '*.script' -o -name '*.py' -o -name '*.conf' -o -name '*.css' -o -name '*.js' -o -name '*.html' -o -name '*.jsonc' -o -name '*.ini' -o -name '*.qml' -o -name '*.json' -o -name '*.service' -o -path '*/usr/lib/dantevera/snapshot*' -o -path '*/usr/lib/dantevera/firewall-setup' -o -path '*/usr/lib/dantevera/dualboot-setup' -o -path '*/usr/lib/dantevera/titlebars-setup' -o -path '*/usr/lib/dantevera/transcribe.py' -o -path '*/sysctl.d/*' -o -path '*/apt.conf.d/*' \) \
 	-exec sed -i 's/\r$//' {} +
 chmod +x build/auto/* build/config/hooks/live/*.hook.chroot \
 	build/config/includes.chroot/usr/bin/* build/config/includes.chroot/usr/lib/live/config/*

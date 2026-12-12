@@ -23,6 +23,34 @@ tooltip {
 }
 tooltip label { font-family: "IBM Plex Mono", monospace; font-weight: 400; color: #E8E8E3; }
 
+window#waybar.bottom { border-bottom: none; border-top: 1px solid #34393F; }
+
+/* START key: a raised key with the lens mark, red while held */
+#custom-start {
+    background-image: url("/usr/share/icons/hicolor/scalable/apps/dantevera-lens-mark.svg"),
+                      linear-gradient(180deg, #3A3F46 0%, #2A2E33 45%, #24272B 100%);
+    background-size: 17px 17px, 100% 100%;
+    background-repeat: no-repeat;
+    background-position: 9px center, center;
+    padding: 0 12px 0 32px;
+    margin: 4px 6px;
+    color: #E8E8E3;
+    border: 1px solid #454B53;
+    border-bottom-color: #0B0C0D;
+    border-radius: 3px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+#custom-start:hover { border-color: #5A6068; }
+#custom-start:active {
+    background-image: url("/usr/share/icons/hicolor/scalable/apps/dantevera-lens-mark.svg"),
+                      linear-gradient(180deg, #F0513C 0%, #E0301E 50%, #B8200F 100%);
+    border-color: #FF7A66;
+    color: #FFFFFF;
+}
+/* Pinned apps */
+#image { padding: 0 9px; }
+#image:hover { background: #202327; }
+
 #custom-lens {
     background-image: url("/usr/share/icons/hicolor/scalable/apps/dantevera-lens-mark.svg");
     background-size: 20px 20px;
@@ -80,7 +108,35 @@ tooltip label { font-family: "IBM Plex Mono", monospace; font-weight: 400; color
 #pulseaudio.muted { color: #9AA0A8; }
 
 /* Tactile feedback: quick color changes, keys sink when pressed */
-#workspaces button, #taskbar button, #custom-desktop, #custom-notification, #custom-power, #clock, #custom-lens {
+#workspaces button, #taskbar button, #custom-desktop, #custom-notification, #custom-power, #clock, window#waybar.bottom { border-bottom: none; border-top: 1px solid #34393F; }
+
+/* START key: a raised key with the lens mark, red while held */
+#custom-start {
+    background-image: url("/usr/share/icons/hicolor/scalable/apps/dantevera-lens-mark.svg"),
+                      linear-gradient(180deg, #3A3F46 0%, #2A2E33 45%, #24272B 100%);
+    background-size: 17px 17px, 100% 100%;
+    background-repeat: no-repeat;
+    background-position: 9px center, center;
+    padding: 0 12px 0 32px;
+    margin: 4px 6px;
+    color: #E8E8E3;
+    border: 1px solid #454B53;
+    border-bottom-color: #0B0C0D;
+    border-radius: 3px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+#custom-start:hover { border-color: #5A6068; }
+#custom-start:active {
+    background-image: url("/usr/share/icons/hicolor/scalable/apps/dantevera-lens-mark.svg"),
+                      linear-gradient(180deg, #F0513C 0%, #E0301E 50%, #B8200F 100%);
+    border-color: #FF7A66;
+    color: #FFFFFF;
+}
+/* Pinned apps */
+#image { padding: 0 9px; }
+#image:hover { background: #202327; }
+
+#custom-lens {
     transition: background-color 120ms ease-out, color 120ms ease-out, box-shadow 90ms ease-out;
 }
 #workspaces button:active, #taskbar button:active, #custom-desktop:active, #custom-notification:active, #custom-power:active {

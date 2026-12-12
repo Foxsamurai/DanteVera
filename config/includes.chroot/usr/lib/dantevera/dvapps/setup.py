@@ -9,6 +9,8 @@ import subprocess
 import threading
 from pathlib import Path
 
+from . import desk
+
 HOME = Path.home()
 CFG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
@@ -101,7 +103,26 @@ class SetupBackend:
             "windows": read("/var/lib/dantevera/windows").strip(),
             "shared": os.path.ismount("/mnt/Shared"),
             "busy": self.busy,
+            "desk": self._desk_state(),
         }
+
+    def _desk_state(self):
+        if self.fake:
+            st = getattr(self, "_fake_desk", None) or dict(desk.DEFAULTS)
+            self._fake_desk = st
+            return dict(st, monitors=[{"name": "eDP-1", "scale": 2, "width": 2736, "height": 1824}],
+                        titlebars_possible=True)
+        return dict(desk.load(), monitors=desk.current_scales(), titlebars_possible=shutil.which("hyprpm") is not None)
+
+    def rpc_desk(self, key, value):
+        """Desktop settings apply straight away (no terminal, no password)."""
+        if self.fake:
+            self._desk_state()
+            self._fake_desk[key] = value
+        else:
+            desk.set_value(key, value)
+        self.emit("changed", {"key": "desk"})
+        return self._desk_state()
 
     def _fake_state(self):
         st = getattr(self, "_fs", None)
@@ -115,7 +136,7 @@ class SetupBackend:
                 "dictation": False, "fingerprint": False, "vera": True, "gaming_tweaks": True, "busy": None,
                 "windows": "/dev/nvme0n1p1@/EFI/Microsoft/Boot/bootmgfw.efi:Windows Boot Manager:Windows:efi", "shared": True,
             }
-        return dict(st, busy=self.busy)
+        return dict(st, busy=self.busy, desk=self._desk_state())
 
     # ---------------------------------------------------------------- actions
     def _terminal(self, key, title, script, after=None):
@@ -191,6 +212,19 @@ echo "Restarting into: $entry (next start only; after that DanteVera is the defa
 sudo grub-reboot "$entry" && sleep 2 && systemctl reboot
 """
             return self._terminal(key, "Restart into Windows", script)
+        if key == "titlebars":
+            if self.rpc_state()["desk"]["titlebars"]:
+                if self.fake:
+                    self._fake_desk["titlebars"] = False
+                else:
+                    desk.set_value("titlebars", False)
+                    sh("hyprpm disable hyprbars")
+                self.emit("changed", {"key": key})
+                return {"ok": True}
+            return self._terminal(key, "Title bars", "/usr/lib/dantevera/titlebars-setup",
+                                  lambda: self.fake and self._fake_desk.update(titlebars=True))
+        if key == "pins":
+            return self._launch("dantevera-start")
         if key == "shared":
             return self._launch("thunar", "/mnt/Shared")
         if key == "kernel":

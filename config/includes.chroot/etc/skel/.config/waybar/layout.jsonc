@@ -1,0 +1,5 @@
+// Written by DanteVera (Setup → Desktop → Taskbar). Change it there.
+{
+    "position": "top",
+    "modules-left": ["custom/start", "hyprland/workspaces", "custom/desktop", "wlr/taskbar"]
+}

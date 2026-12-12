@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Games
+GenericName=Game launcher
+Comment=Steam, Heroic, Lutris and your Windows games
+Exec=dantevera-menu games
+Icon=applications-games
+Terminal=false
+Categories=Game;
+Keywords=steam;play;gaming;

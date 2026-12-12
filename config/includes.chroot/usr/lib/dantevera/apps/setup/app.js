@@ -13,7 +13,25 @@ function sections(s) {
     if (g.vendor === 'amd' || g.vendor === 'intel') return { text: `${GPU_NAMES[g.vendor]} · built-in driver, nothing to install`, cls: 'ok' };
     return { text: 'No graphics card found', cls: '' };
   };
+  const d = s.desk;
+  const pct = (v) => Math.round(v * 100) + '%';
+  const picked = d.monitors.length ? d.monitors.map((m) => pct(m.scale)).join(' / ') : '';
+  const desktop = ['Desktop', [
+    ['Window style', 'Floating: drag, resize and snap windows like Windows (Super + arrows). Tiled: windows arrange themselves side by side; Super+T floats one.',
+      () => null, { seg: 'mode', value: d.mode, options: [['Floating', 'floating'], ['Tiled', 'tiled']] }],
+    ['Display size', 'How big everything is. Auto picks the size Windows would recommend for this screen' + (d.scale === 'auto' && picked ? ` (${picked} here).` : '.'),
+      () => (picked ? { text: 'Now ' + picked, cls: '' } : null),
+      { seg: 'scale', value: d.scale, options: [['Auto', 'auto'], ['100%', '1'], ['125%', '1.25'], ['150%', '1.5'], ['175%', '1.75'], ['200%', '2']] }],
+    ['Taskbar', 'Where the taskbar sits. Right-click any app in Start to pin it to the taskbar.',
+      () => null, { seg: 'taskbar', value: d.taskbar, options: [['Top', 'top'], ['Bottom', 'bottom']] }],
+    ['Start menu on the Super key', 'Tap Super on its own to open Start, like the Windows key. Super + S searches.', () => null, { sw: 'super_start', on: d.super_start }],
+    ['Desktop icons', 'Icons and shortcuts from your Desktop folder.', () => null, { sw: 'icons', on: d.icons }],
+    ['Title bars', 'Minimize, maximize and close buttons on every floating window. Built once for your Hyprland version (about 10 minutes, needs internet).',
+      () => (d.titlebars ? { text: 'On', cls: 'ok' } : d.titlebars_possible ? null : { text: 'Not available on this Hyprland', cls: '' }),
+      d.titlebars_possible ? [[d.titlebars ? 'Turn off' : 'Build and turn on', 'titlebars']] : []],
+  ]];
   return [
+    desktop,
     ['Hardware', [
       ['Graphics driver', (g.names[0] || 'Graphics card'), gpuRead,
         g.vendor === 'nvidia' && !g.nvidia_loaded ? [['Install NVIDIA driver', 'nvidia', true]] : []],
@@ -73,11 +91,11 @@ function render() {
   const grid = $('grid');
   grid.innerHTML = '';
   sections(s).forEach(([title, items]) => {
-    const sec = el('section', { class: 'panel screws sec' }, el('h2', {}, title));
+    const sec = el('section', { class: 'panel screws sec' + (title === 'Desktop' ? ' wide' : '') }, el('h2', {}, title));
     items.forEach(([name, desc, readFn, acts]) => {
       const r = readFn();
       const read = r ? el('div', { class: 'read ' + (r.cls || '') }, r.cls ? el('span', { class: 'led ' + (r.cls === 'ok' ? 'on' : 'amber') }) : null, r.text) : null;
-      const buttons = acts.map(([label, key, primary]) => {
+      const buttons = !Array.isArray(acts) ? [control(acts)] : acts.map(([label, key, primary]) => {
         const working = s.busy === key;
         return el('button', {
           type: 'button', class: (primary ? 'primary ' : '') + (working ? 'working' : ''),
@@ -91,6 +109,25 @@ function render() {
   });
   $('status').textContent = s.busy ? 'Working · see the terminal' : 'Ready';
   $('status-led').className = 'led ' + (s.busy ? 'amber' : 'on');
+}
+
+// Segmented switch (one of several) or a two-position toggle; both apply at once.
+function control(c) {
+  if (c.sw) {
+    return el('button', { type: 'button', class: 'switch' + (c.on ? ' on' : ''), role: 'switch', 'aria-checked': String(c.on), onclick: () => setDesk(c.sw, !c.on) }, el('span'));
+  }
+  return el('div', { class: 'seg', role: 'group' }, c.options.map(([label, value]) =>
+    el('button', { type: 'button', 'aria-pressed': String(c.value === value), class: c.value === value ? 'on' : '', onclick: () => setDesk(c.seg, value) }, label)));
+}
+
+async function setDesk(key, value) {
+  try {
+    state.desk = await call('desk', { key, value });
+    render();
+    if (key === 'scale') toast('Display size changed');
+  } catch (e) {
+    toast(e.message);
+  }
 }
 
 async function act(key) {

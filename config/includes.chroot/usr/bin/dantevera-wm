@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Windows-style window handling on Hyprland.
+  dantevera-wm daemon          runs at login: restores minimized windows when you click them in
+                               the taskbar, and keeps new floating windows on screen
+  dantevera-wm minimize        hide the active window (it stays in the taskbar)
+  dantevera-wm maximize        maximize or restore the active window
+  dantevera-wm snap left|right|up|down
+                               floating: snap to a half / maximize / restore-or-minimize
+                               tiled: move focus that way"""
+import os
+import socket
+import sys
+import time
+
+sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
+from dvapps import desk  # noqa: E402
+
+GAP = 8
+MIN_WS = "special:minimized"
+
+
+def active():
+    c = desk.hypr_json("activewindow")
+    return c if c and c.get("address") else None
+
+
+def monitor_of(c):
+    mons = desk.hypr_json("monitors") or []
+    for m in mons:
+        if m["id"] == c.get("monitor"):
+            return m
+    return mons[0] if mons else None
+
+
+def usable(m):
+    """The monitor's area minus the taskbar, in layout coordinates."""
+    w, h = m["width"] / m["scale"], m["height"] / m["scale"]
+    if m.get("transform", 0) % 2:
+        w, h = h, w
+    left, top, right, bottom = (m.get("reserved") or [0, 0, 0, 0])[:4]
+    return m["x"] + left + GAP, m["y"] + top + GAP, w - left - right - 2 * GAP, h - top - bottom - 2 * GAP
+
+
+def place(c, x, y, w, h):
+    a = c["address"]
+    desk.hypr(f"dispatch resizewindowpixel exact {int(w)} {int(h)},address:{a}")
+    desk.hypr(f"dispatch movewindowpixel exact {int(x)} {int(y)},address:{a}")
+
+
+def is_max(c):
+    return c.get("fullscreen") == 1  # 1 = maximized, 2 = fullscreen
+
+
+def minimize():
+    c = active()
+    if c:
+        desk.hypr(f"dispatch movetoworkspacesilent {MIN_WS},address:{c['address']}")
+
+
+def maximize():
+    if active():
+        desk.hypr("dispatch fullscreen 1")
+
+
+def snap(direction):
+    c = active()
+    if not c:
+        return
+    if not c.get("floating"):
+        desk.hypr(f"dispatch movefocus {direction[0]}")
+        return
+    if direction == "up":
+        if not is_max(c):
+            desk.hypr("dispatch fullscreen 1")
+        return
+    if direction == "down":
+        if is_max(c):
+            desk.hypr("dispatch fullscreen 1")
+        else:
+            minimize()
+        return
+    if is_max(c):
+        desk.hypr("dispatch fullscreen 1")
+        time.sleep(0.05)
+    m = monitor_of(c)
+    if not m:
+        return
+    x, y, w, h = usable(m)
+    half = (w - GAP) / 2
+    place(c, x if direction == "left" else x + half + GAP, y, half, h)
+
+
+# ------------------------------------------------------------------ daemon
+def restore(addr):
+    """A minimized window was activated (taskbar click): bring it back where you are."""
+    mons = desk.hypr_json("monitors") or []
+    m = next((m for m in mons if m.get("focused")), mons[0] if mons else None)
+    if not m:
+        return
+    ws = m["activeWorkspace"]["id"]
+    if (m.get("specialWorkspace") or {}).get("name") == MIN_WS:
+        desk.hypr("dispatch togglespecialworkspace minimized")
+    desk.hypr(f"dispatch movetoworkspace {ws},address:{addr}")
+    desk.hypr(f"dispatch focuswindow address:{addr}")
+
+
+def keep_on_screen(addr):
+    c = next((c for c in desk.hypr_json("clients") or [] if c["address"] == addr), None)
+    if not c or not c.get("floating") or c.get("class") == "org.dantevera.start" or c.get("pinned"):
+        return
+    m = monitor_of(c)
+    if not m:
+        return
+    x, y, w, h = usable(m)
+    cw, ch = c["size"]
+    if cw > w or ch > h:  # bigger than the screen (common after changing the display size)
+        nw, nh = min(cw, w * 0.9), min(ch, h * 0.9)
+        place(c, x + (w - nw) / 2, y + (h - nh) / 2, nw, nh)
+
+
+def daemon():
+    while True:
+        path = desk._sock(".socket2.sock")
+        if not path:
+            time.sleep(2)
+            continue
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+                s.connect(path)
+                buf = b""
+                while True:
+                    chunk = s.recv(4096)
+                    if not chunk:
+                        break
+                    buf += chunk
+                    while b"\n" in buf:
+                        line, buf = buf.split(b"\n", 1)
+                        handle(line.decode(errors="replace"))
+        except OSError:
+            pass
+        time.sleep(1)
+
+
+def handle(line):
+    event, _, data = line.partition(">>")
+    try:
+        if event == "activewindowv2" and data and data != ",":
+            addr = "0x" + data if not data.startswith("0x") else data
+            c = active()
+            if c and c["address"] == addr and c["workspace"]["name"] == MIN_WS:
+                restore(addr)
+        elif event == "openwindow":
+            addr = "0x" + data.split(",", 1)[0]
+            time.sleep(0.12)  # let the app pick its size first
+            keep_on_screen(addr)
+    except Exception as e:  # never let one odd event stop the daemon
+        print("dantevera-wm:", e, file=sys.stderr)
+
+
+def main(argv):
+    if not argv:
+        sys.exit(__doc__)
+    cmd = argv[0]
+    if cmd == "daemon":
+        daemon()
+    elif cmd == "minimize":
+        minimize()
+    elif cmd == "maximize":
+        maximize()
+    elif cmd == "snap" and len(argv) == 2 and argv[1] in ("left", "right", "up", "down"):
+        snap(argv[1])
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

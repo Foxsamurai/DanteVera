@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Title bars for floating windows (minimize / maximize / close), using Hyprland's official
+# hyprbars plugin. It has to be built for your exact Hyprland version, so this downloads the
+# sources and compiles them once (about 10 minutes, needs internet). If anything fails,
+# nothing changes: your desktop keeps working without title bars.
+set -euo pipefail
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+
+if ! command -v hyprpm >/dev/null; then
+    echo "hyprpm (Hyprland's plugin manager) isn't part of this Hyprland package, so title bars can't be built."
+    echo "Apps with their own title bars (Firefox, Files, the DanteVera apps) still have them,"
+    echo "and every window can be moved with Super + drag and snapped with Super + arrows."
+    exit 1
+fi
+
+say "Installing build tools (asks for your password)"
+src=/etc/apt/sources.list.d/dantevera-sources.list
+if ! grep -qs "deb-src" "$src"; then
+    echo "deb-src http://deb.debian.org/debian trixie-backports main" | sudo tee "$src" >/dev/null
+fi
+sudo apt-get update
+sudo apt-get install -y build-essential cmake meson ninja-build pkg-config git cpio
+sudo apt-get build-dep -y -t trixie-backports hyprland || echo "(some build parts missing; trying anyway)"
+
+say "Downloading Hyprland's headers for your version"
+hyprpm update
+
+say "Building the title bar plugin"
+yes | hyprpm add https://github.com/hyprwm/hyprland-plugins || true
+hyprpm enable hyprbars
+hyprpm reload -n
+
+dantevera-desk titlebars on >/dev/null
+say "Done. Floating windows now have title bars."
+echo "After a Hyprland update, run this again from Setup if the title bars disappear."

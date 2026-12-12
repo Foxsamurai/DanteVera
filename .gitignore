@@ -3,3 +3,4 @@ output/
 repo-site/
 packaging/out/
 *.iso
+__pycache__/
