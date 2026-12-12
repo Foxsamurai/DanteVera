@@ -42,3 +42,4 @@
 2026-12-12 1.0.45 One look for every app: sentence-case labels and buttons, larger text, simple cards (matches Settings); Flash Station list fix
 2026-12-12 1.0.46 Desktop icons: keep their places across restarts (save before power actions), space the grid away from the taskbar on whichever side it is
 2026-12-12 1.0.47 Updates: Check for updates really looks online (no password), automatic check every 3 hours, Update DanteVera launcher
+2026-12-12 1.0.48 Pointer stays put when windows open; maximized windows always get the keyboard; desktop icons reach the right edge
