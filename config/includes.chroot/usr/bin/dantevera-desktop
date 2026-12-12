@@ -14,13 +14,45 @@ DEFAULT_WP=/usr/share/wallpapers/DanteVera/contents/images/3840x2160.png
 
 running() { pgrep -u "$USER" -f "pcmanfm-qt.*--desktop" >/dev/null; }
 
-# Space around the icon grid: a little more on the taskbar's side, so icons never touch it.
-# (pcmanfm-qt reads left, top, right, bottom.)
+# Space around the icon grid. The grid fills from the left in whole columns, so whatever is left
+# over at the right (less than one column) would be a strip no icon can use. When the column width
+# is known (from where icons were placed before), that leftover is split between both sides, so the
+# right-most column sits as close to the right edge as the first one does to the left. A little
+# more room goes on the taskbar's side. (pcmanfm-qt reads left, top, right, bottom.)
 margins() {
-    local bar
-    bar=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("taskbar","top"))' \
-          "$CFG/dantevera/desktop.json" 2>/dev/null || echo top)
-    if [[ "$bar" == bottom ]]; then echo "16, 16, 4, 32"; else echo "16, 32, 4, 16"; fi
+    python3 - "$CFG/dantevera/desktop.json" "$CFG/pcmanfm-qt/$PROFILE/desktop-items-0.conf" <<'PY'
+import json, re, subprocess, sys
+try:
+    bar = json.load(open(sys.argv[1])).get("taskbar", "top")
+except (OSError, ValueError):
+    bar = "top"
+side, top, bottom = 16, (32 if bar != "bottom" else 16), (32 if bar == "bottom" else 16)
+left = right = side
+try:
+    xs = sorted({int(m.group(1)) for m in re.finditer(r"pos=@Point\((-?\d+) -?\d+\)", open(sys.argv[2]).read())})
+    steps = [b - a for a, b in zip(xs, xs[1:]) if b - a > 40]
+    pitch = min(steps) if steps else 0
+    mons = json.loads(subprocess.run(["hyprctl", "-j", "monitors"], capture_output=True, text=True, timeout=3).stdout or "[]")
+    m = min(mons, key=lambda m: m["id"]) if mons else None
+    if pitch and m:
+        w = (m["height"] if m.get("transform", 0) % 2 else m["width"]) / m["scale"]
+        spare = (w - 2 * side) % pitch
+        left = right = side + int(spare // 2)
+except (OSError, ValueError, subprocess.SubprocessError, KeyError):
+    pass
+print(f"{left}, {top}, {right}, {bottom}")
+PY
+}
+
+# Shortcuts on the desktop open without a "do you trust this?" warning sign: they're yours.
+trust_launchers() {
+    local desk f
+    desk="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
+    for f in "$desk"/*.desktop; do
+        [[ -f "$f" && ! -L "$f" ]] || continue
+        chmod u+x "$f" 2>/dev/null
+        gio set "$f" metadata::trust true 2>/dev/null
+    done
 }
 
 # The icons' positions are written when the desktop closes cleanly (not when the session is cut
@@ -78,6 +110,7 @@ case "${1:-start}" in
         [[ -f "$wp" ]] || wp="$DEFAULT_WP"
         set_key Desktop Wallpaper "$wp"
         set_key Desktop WorkAreaMargins "$(margins)"
+        trust_launchers
         exec pcmanfm-qt --profile="$PROFILE" --desktop ;;
     save)
         save ;;
