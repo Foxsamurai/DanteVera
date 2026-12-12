@@ -519,7 +519,7 @@ class FakeSys(Sys):
                   "dnd": False, "profile": "balanced", "idle": {"lock": 10, "screen": 15, "sleep": 0},
                   "bt": True, "bt_conn": {"AA:BB:CC:11:22:33": True, "AA:BB:CC:44:55:66": False}, "wifi": True,
                   "active": "Home-5G", "air": False, "theme": "signal-red", "wall": "/usr/share/wallpapers/DanteVera/contents/images/3840x2160.png",
-                  "zone": "America/Los_Angeles", "ntp": True, "hostname": "dante-surface", "mon": {}, "desk": dict(desk.DEFAULTS),
+                  "zone": "America/Los_Angeles", "ntp": True, "hostname": "dante-surface", "mon": {}, "desk": dict(desk.DEFAULTS, titlebars=False),
                   "defaults": {"browser": "firefox-esr.desktop", "files": "thunar.desktop", "images": "ristretto.desktop",
                                "video": "vlc.desktop", "music": "vlc.desktop", "pdf": "org.gnome.Papers.desktop", "text": "org.gnome.TextEditor.desktop"}}
 

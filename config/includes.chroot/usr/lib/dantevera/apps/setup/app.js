@@ -26,9 +26,11 @@ function sections(s) {
       () => null, { seg: 'taskbar', value: d.taskbar, options: [['Top', 'top'], ['Bottom', 'bottom']] }],
     ['Start menu on the Super key', 'Tap Super on its own to open Start, like the Windows key. Super + S searches.', () => null, { sw: 'super_start', on: d.super_start }],
     ['Desktop icons', 'Icons and shortcuts from your Desktop folder.', () => null, { sw: 'icons', on: d.icons }],
-    ['Title bars', 'Minimize, maximize and close buttons on every floating window. Built once for your Hyprland version (about 10 minutes, needs internet).',
-      () => (d.titlebars ? { text: 'On', cls: 'ok' } : d.titlebars_possible ? null : { text: 'Not available on this Hyprland', cls: '' }),
-      d.titlebars_possible ? [[d.titlebars ? 'Turn off' : 'Build and turn on', 'titlebars']] : []],
+    ['Title bars', d.titlebars_how === 'build'
+        ? 'Minimize, maximize and close buttons on every floating window. Built once for your Hyprland version (about 10 minutes, needs internet).'
+        : 'A bar on every window: drag it to move the window, with minimize, maximize and close. Made by DanteVera for your Hyprland version.',
+      () => (d.titlebars ? { text: 'On', cls: 'ok' } : d.titlebars_possible ? null : { text: 'Not available on this Hyprland yet', cls: '' }),
+      d.titlebars_possible ? [[d.titlebars ? 'Turn off' : { installed: 'Turn on', package: 'Install and turn on' }[d.titlebars_how] || 'Build and turn on', 'titlebars']] : []],
   ]];
   return [
     desktop,

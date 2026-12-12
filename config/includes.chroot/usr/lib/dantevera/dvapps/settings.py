@@ -426,15 +426,29 @@ class SettingsBackend:
                                                                     buttons(("Open Start", "launch", "dantevera-start")))]},
         ]
 
+    def _titlebars_row(self, d, st):
+        how = st.get("titlebars_how")
+        if how == "installed":
+            return row("Title bars", "A bar on every window: drag it to move the window, double-click to maximize, "
+                       "with minimize, maximize and close buttons. Updated together with Hyprland.",
+                       buttons(("Turn off" if d["titlebars"] else "Turn on", "setup", "titlebars")),
+                       ok("On") if d["titlebars"] else None)
+        if how == "package":
+            return row("Title bars", "A bar on every window: drag it to move the window, with minimize, maximize and close. "
+                       "DanteVera builds them for your Hyprland version; this installs them (needs internet).",
+                       buttons(("Turn off" if d["titlebars"] else "Install and turn on", "setup", "titlebars")),
+                       ok("On") if d["titlebars"] else None)
+        return row("Title bars", "Minimize, maximize and close buttons on every window. Built once for your Hyprland version (about 10 minutes, needs internet).",
+                   buttons(("Turn off" if d["titlebars"] else "Build and turn on", "setup", "titlebars")) if how else None,
+                   ok("On") if d["titlebars"] else None if how else info("Not available on this Hyprland yet"))
+
     def _p_windows(self):
         d = self.sys.desk_get()
         st = self.setup.rpc_state()["desk"]
         return [{"rows": [
             row("Window style", "Floating: drag, resize and snap windows (Super + arrows), like Windows. Tiled: windows arrange themselves side by side.",
                 segment("mode", d["mode"], [["Floating", "floating"], ["Tiled", "tiled"]])),
-            row("Title bars", "Minimize, maximize and close buttons on every window. Built once for your Hyprland version (about 10 minutes, needs internet).",
-                buttons(("Turn off" if d["titlebars"] else "Build and turn on", "setup", "titlebars")) if st["titlebars_possible"] else None,
-                ok("On") if d["titlebars"] else None if st["titlebars_possible"] else info("Not available on this Hyprland")),
+            self._titlebars_row(d, st),
             row("Desktop icons", "Icons and shortcuts from your Desktop folder.", switch("icons", d["icons"])),
         ]}]
 

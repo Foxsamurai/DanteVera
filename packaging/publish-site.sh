@@ -45,8 +45,12 @@ sign() { # sign ARGS...
 sign --clearsign -o dists/stable/InRelease dists/stable/Release
 sign -abs -o dists/stable/Release.gpg dists/stable/Release
 
-echo "$(date -u +%F) $VER $NOTE" >> CHANGES.txt
-[[ "$VER" == --reindex ]] && VER="$(sed -n 's/^Version: //p' dists/stable/main/binary-all/Packages | sort -V | tail -1)"
+if [[ "$VER" == --reindex ]]; then   # the site still shows the newest DanteVera version
+    VER="$(awk '/^Package: dantevera$/{p=1} p&&/^Version:/{print $2; p=0}' dists/stable/main/binary-all/Packages | sort -V | tail -1)"
+    echo "$(date -u +%F) $NOTE" >> CHANGES.txt
+else
+    echo "$(date -u +%F) $VER $NOTE" >> CHANGES.txt
+fi
 cat > index.html <<HTML
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>DanteVera updates</title>
 <style>body{margin:0;background:#111315;color:#E8E8E3;font:15px/1.6 "IBM Plex Sans",system-ui,sans-serif}

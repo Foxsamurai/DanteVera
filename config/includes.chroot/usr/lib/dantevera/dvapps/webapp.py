@@ -109,6 +109,13 @@ def run_native(app, bridge, title, size, popup=False, transient=False):
         if popup:
             win.set_decorated(False)
             win.set_resizable(False)
+        else:
+            try:  # DanteVera's title bars are on: use them instead of drawing a second one
+                from . import desk
+                if desk.load()["titlebars"] and desk.hyprbars_installed():
+                    win.set_decorated(False)
+            except Exception:
+                pass
 
             def on_active(w, _pspec):  # clicking anywhere else closes it, like Windows' Start
                 import time

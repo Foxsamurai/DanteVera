@@ -21,7 +21,7 @@ SETTINGS = CFG / "dantevera" / "desktop.json"
 DISPLAY_CONF = CFG / "hypr" / "display.conf"
 DESKTOP_CONF = CFG / "hypr" / "desktop.conf"
 LAYOUT = CFG / "waybar" / "layout.jsonc"
-DEFAULTS = {"scale": "auto", "mode": "floating", "taskbar": "top", "super_start": True, "icons": True, "titlebars": False,
+DEFAULTS = {"scale": "auto", "mode": "floating", "taskbar": "top", "super_start": True, "icons": True, "titlebars": "auto",
             # Settings app: input, accessibility, per-monitor resolution and rotation
             "kb_layout": "us", "sensitivity": 0.0, "natural_scroll": True, "tap_to_click": True,
             "cursor_size": 24, "reduce_motion": False, "text_scale": 1.0, "monitors": {}, "auto_rotate": True}
@@ -31,15 +31,44 @@ PANEL_W, PANEL_H = 400, 700
 BAR_H = 36
 
 
+# Title bars built by DanteVera for this exact Hyprland (package dantevera-hyprbars)
+HYPRBARS = "/usr/lib/dantevera/hyprbars/hyprbars.so"
+
+
+def hyprbars_installed():
+    return os.path.exists(HYPRBARS)
+
+
+def _hyprpm_built():
+    """Title bars built by hand with hyprpm (the old way)."""
+    import getpass
+    return any(Path(d).is_dir() for d in (f"/var/cache/hyprpm/{getpass.getuser()}/hyprland-plugins",
+                                          HOME / ".local/share/hyprpm/hyprland-plugins"))
+
+
 def load():
     try:
         data = json.loads(SETTINGS.read_text())
     except (OSError, ValueError):
         data = {}
-    return {**DEFAULTS, **{k: v for k, v in data.items() if k in DEFAULTS}}
+    s = {**DEFAULTS, **{k: v for k, v in data.items() if k in DEFAULTS}}
+    if s["titlebars"] == "auto":        # not chosen yet: on when our title bars are installed
+        s["titlebars"] = hyprbars_installed()
+    elif s["titlebars"] and not hyprbars_installed() and not _hyprpm_built():
+        s["titlebars"] = False          # turned on, but the title bars aren't there (e.g. removed)
+    return s
 
 
-def save(s):
+def save(s, only=None):
+    """Write the settings. With only=KEY, just that one is stored as chosen; the rest keep their
+    saved value (so a setting left on "auto", like title bars, stays automatic)."""
+    if only is not None:
+        try:
+            data = json.loads(SETTINGS.read_text())
+        except (OSError, ValueError):
+            data = {}
+        data[only] = s[only]
+        s = data
     SETTINGS.parent.mkdir(parents=True, exist_ok=True)
     SETTINGS.write_text(json.dumps(s, indent=2) + "\n")
 
@@ -185,8 +214,8 @@ def desktop_conf(s, monitors):
     if s["super_start"]:
         out += ["# Tap Super on its own to open Start", "bindr = SUPER, SUPER_L, exec, dantevera-start", ""]
     if s["titlebars"]:
-        out += ["# Title bars (hyprbars plugin)",
-                "exec-once = hyprpm reload -n",
+        out += ["# Title bars (hyprbars plugin, built by DanteVera for this Hyprland)",
+                f"plugin = {HYPRBARS}" if hyprbars_installed() else "exec-once = hyprpm reload -n",
                 "plugin {",
                 "    hyprbars {",
                 "        bar_height = 30",
@@ -397,7 +426,7 @@ def set_value(key, value):
     elif key == "kb_layout":
         if not re.fullmatch(r"[a-z]{2,5}", str(value)):
             raise ValueError("Unknown keyboard layout")
-    elif isinstance(DEFAULTS[key], bool):
+    elif isinstance(DEFAULTS[key], bool) or key == "titlebars":
         value = value if isinstance(value, bool) else str(value).lower() in ("1", "on", "true", "yes")
     elif key == "scale":
         value = str(value).rstrip("%")
@@ -410,7 +439,7 @@ def set_value(key, value):
         raise ValueError("taskbar is top or bottom")
     old_mode = s["mode"]
     s[key] = value
-    save(s)
+    save(s, only=key)
     apply(s)
     if key == "mode" and value == "tiled" and old_mode == "floating":
         tile_existing()

@@ -27,6 +27,21 @@ cursor {
 """
 
 
+def titlebars_how():
+    """How title bars can be had here: "installed" (DanteVera's package is in), "package" (it can be
+    installed from DanteVera updates), "build" (only by building with hyprpm), or None."""
+    if desk.hyprbars_installed():
+        return "installed"
+    try:
+        pol = subprocess.run(["apt-cache", "policy", "dantevera-hyprbars"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        pol = ""
+    m = re.search(r"Candidate:\s*(\S+)", pol)
+    if m and m.group(1) != "(none)":
+        return "package"
+    return "build" if shutil.which("hyprpm") else None
+
+
 def sh(cmd, timeout=10):
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, shell=isinstance(cmd, str))
@@ -144,11 +159,12 @@ class SetupBackend:
 
     def _desk_state(self):
         if self.fake:
-            st = getattr(self, "_fake_desk", None) or dict(desk.DEFAULTS)
+            st = getattr(self, "_fake_desk", None) or dict(desk.DEFAULTS, titlebars=False)
             self._fake_desk = st
             return dict(st, monitors=[{"name": "eDP-1", "scale": 2, "width": 2736, "height": 1824}],
-                        titlebars_possible=True)
-        return dict(desk.load(), monitors=desk.current_scales(), titlebars_possible=shutil.which("hyprpm") is not None)
+                        titlebars_possible=True, titlebars_how="package")
+        how = titlebars_how()
+        return dict(desk.load(), monitors=desk.current_scales(), titlebars_possible=how is not None, titlebars_how=how)
 
     def rpc_desk(self, key, value):
         """Desktop settings apply straight away (no terminal, no password)."""
@@ -265,14 +281,23 @@ echo "Done. Log out and back in to finish."
         if key == "surface":
             return self._terminal(key, "Surface support", SURFACE_SCRIPT, lambda: fake_set(surface_kernel=True))
         if key == "titlebars":
-            if self.rpc_state()["desk"]["titlebars"]:
+            st = self.rpc_state()["desk"]
+            if st["titlebars"] or st["titlebars_how"] == "installed":
+                on = not st["titlebars"]
                 if self.fake:
-                    self._fake_desk["titlebars"] = False
+                    self._fake_desk["titlebars"] = on
                 else:
-                    desk.set_value("titlebars", False)
-                    sh("hyprpm disable hyprbars")
+                    desk.set_value("titlebars", on)
+                    if not on and not desk.hyprbars_installed():
+                        sh("hyprpm disable hyprbars")
                 self.emit("changed", {"key": key})
                 return {"ok": True}
+            if st["titlebars_how"] == "package":
+                script = """echo "Installing DanteVera's title bars (made for your Hyprland version)."
+echo
+sudo apt-get update && sudo apt-get install -y dantevera-hyprbars && dantevera-desk titlebars on >/dev/null && echo && echo "Done. Windows now have title bars."
+"""
+                return self._terminal(key, "Title bars", script, lambda: self.fake and self._fake_desk.update(titlebars=True))
             return self._terminal(key, "Title bars", "/usr/lib/dantevera/titlebars-setup",
                                   lambda: self.fake and self._fake_desk.update(titlebars=True))
         if key == "pins":
