@@ -5,8 +5,10 @@
   dantevera-wm minimize        hide the active window (it stays in the taskbar)
   dantevera-wm maximize        maximize or restore the active window
   dantevera-wm snap left|right|up|down
-                               floating: snap to a half / maximize / restore-or-minimize
-                               tiled: move focus that way"""
+                               floating: snap to halves and quarters / maximize / restore or
+                               minimize, like Windows' Super + arrows; tiled: move focus that way
+  dantevera-wm zone ADDRESS L T R B
+                               put a window into part of the screen (fractions; Super + Z picker)"""
 import json
 import os
 import socket
@@ -129,6 +131,67 @@ def maximize():
         max_on(c)
 
 
+ZONES = {  # name: (left, top, right, bottom) as fractions of the screen above the taskbar
+    "L": (0, 0, .5, 1), "R": (.5, 0, 1, 1), "TL": (0, 0, .5, .5), "TR": (.5, 0, 1, .5),
+    "BL": (0, .5, .5, 1), "BR": (.5, .5, 1, 1),
+}
+# Windows' Super + arrow moves between snap positions
+MOVES = {
+    ("left", None): "L", ("right", None): "R",
+    ("left", "R"): None, ("right", "L"): None,          # back to normal size
+    ("left", "TR"): "TL", ("left", "BR"): "BL", ("right", "TL"): "TR", ("right", "BL"): "BR",
+    ("left", "L"): "L", ("right", "R"): "R",
+    ("up", "L"): "TL", ("up", "R"): "TR", ("up", "BL"): "L", ("up", "BR"): "R",
+    ("down", "L"): "BL", ("down", "R"): "BR", ("down", "TL"): "L", ("down", "TR"): "R",
+}
+
+
+def place_zone(c, rect):
+    """Put a window into part of the screen: rect = (left, top, right, bottom) fractions."""
+    m = monitor_of(c)
+    if not m:
+        return
+    x, y, w, h = usable(m)
+    l, t, r, b = rect
+    px, py = x + w * l + (GAP / 2 if l > 0 else 0), y + h * t + (GAP / 2 if t > 0 else 0)
+    pw = w * (r - l) - (GAP / 2 if l > 0 else 0) - (GAP / 2 if r < 1 else 0)
+    ph = h * (b - t) - (GAP / 2 if t > 0 else 0) - (GAP / 2 if b < 1 else 0)
+    place(c, px, py, pw, ph)
+
+
+def _unmax_quietly(c):
+    st = _state()
+    if st.pop(c["address"], None) is not None:
+        _save(st)
+    if c.get("fullscreen") == 1:
+        desk.hypr(f"dispatch focuswindow address:{c['address']}")
+        desk.hypr("dispatch fullscreenstate 0 0")
+        time.sleep(0.05)
+
+
+def set_zone(c, name, rect=None):
+    """Snap to a named zone (or any rect from the layout picker), remembering the size before
+    snapping so the window can go back to it."""
+    st = _state()
+    a = c["address"]
+    if "pre:" + a not in st and "zone:" + a not in st and a not in st:
+        st["pre:" + a] = [c["at"][0], c["at"][1], c["size"][0], c["size"][1]]
+    st["zone:" + a] = name
+    _save(st)
+    _unmax_quietly(c)
+    place_zone(c, rect or ZONES[name])
+
+
+def unsnap(c):
+    st = _state()
+    a = c["address"]
+    st.pop("zone:" + a, None)
+    pre = st.pop("pre:" + a, None)
+    _save(st)
+    if pre:
+        place(c, *pre)
+
+
 def snap(direction):
     c = active()
     if not c:
@@ -136,29 +199,44 @@ def snap(direction):
     if not c.get("floating"):
         desk.hypr(f"dispatch movefocus {direction[0]}")
         return
-    if direction == "up":
-        if not is_max(c):
-            max_on(c)
-        return
-    if direction == "down":
-        if is_max(c):
+    zone = _state().get("zone:" + c["address"])
+    if is_max(c):
+        if direction == "down":
             max_off(c)
+            return
+        if direction == "up":
+            return
+        zone = None
+    key = (direction, zone if zone in ZONES else None)
+    if key in MOVES:
+        target = MOVES[key]
+        if target is None:
+            unsnap(c)
+        else:
+            set_zone(c, target)
+        return
+    if direction == "up":
+        unsnap_state = _state()
+        unsnap_state.pop("zone:" + c["address"], None)
+        _save(unsnap_state)
+        max_on(c)
+    elif direction == "down":
+        if zone:
+            unsnap(c)
         else:
             minimize()
+
+
+def zone_command(addr, l, t, r, b):
+    """From the layout picker (Super + Z): put that window into a rectangle."""
+    c = next((x for x in desk.hypr_json("clients") or [] if x["address"] == addr), None)
+    if not c:
         return
-    if is_max(c):
-        st = _state()
-        st.pop(c["address"], None)
-        _save(st)
-        if c.get("fullscreen") == 1:
-            desk.hypr("dispatch fullscreenstate 0 0")
-        time.sleep(0.05)
-    m = monitor_of(c)
-    if not m:
-        return
-    x, y, w, h = usable(m)
-    half = (w - GAP) / 2
-    place(c, x if direction == "left" else x + half + GAP, y, half, h)
+    if not c.get("floating"):
+        desk.hypr(f"dispatch setfloating address:{addr}")
+    rect = tuple(max(0.0, min(1.0, float(v))) for v in (l, t, r, b))
+    set_zone(c, "custom", rect)
+    desk.hypr(f"dispatch focuswindow address:{addr}")
 
 
 # ------------------------------------------------------------------ daemon
@@ -274,7 +352,8 @@ def handle(line):
                     max_on(c)
         elif event == "closewindow":
             st = _state()
-            if st.pop("0x" + data.strip().removeprefix("0x"), None):
+            a = "0x" + data.strip().removeprefix("0x")
+            if any(st.pop(k, None) is not None for k in (a, "zone:" + a, "pre:" + a)):
                 _save(st)
         elif event in ("minimize", "minimized"):
             # A minimize button (an app's own, or a taskbar click) asked for it
@@ -310,6 +389,8 @@ def main(argv):
         maximize()
     elif cmd == "snap" and len(argv) == 2 and argv[1] in ("left", "right", "up", "down"):
         snap(argv[1])
+    elif cmd == "zone" and len(argv) == 6:
+        zone_command(argv[1], *argv[2:])
     else:
         sys.exit(__doc__)
 

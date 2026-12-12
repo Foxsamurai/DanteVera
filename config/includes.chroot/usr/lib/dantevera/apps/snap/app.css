@@ -1,0 +1,10 @@
+html, body { background: transparent; }
+body.browser { padding: 40px; }
+.box { width: 600px; padding: 14px 16px 16px; background: var(--g1); border: 1px solid var(--line); box-shadow: 0 20px 50px rgba(0, 0, 0, .6); animation: dv-rise 150ms var(--settle) both; }
+.head { display: flex; align-items: center; margin-bottom: 12px; }
+.hint { font-size: 12px; color: var(--muted); }
+.layouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.layout { position: relative; height: 100px; background: #0B0C0D; border: 1px solid var(--line); }
+.zone { position: absolute; min-height: 0; padding: 0; background: var(--g3); border: 1px solid #454B53; border-radius: 2px; box-shadow: none; }
+.zone:hover, .zone:focus-visible { background: var(--accent); border-color: var(--accent-hi); filter: none; }
+.name { margin-top: 4px; font-size: 11.5px; color: var(--muted); text-align: center; }

@@ -180,7 +180,8 @@ def desktop_conf(s, monitors):
             + (f"move monitor_w-{PANEL_W + 8} {y}" if top else f"move monitor_w-{PANEL_W + 8} monitor_h-{PANEL_H + y}")
             + ", match:class org.dantevera.panel",
             "windowrule = float on, pin on, size monitor_w monitor_h, move 0 0, match:class org.dantevera.power",
-            "windowrule = float on, size 1000 760, match:class org.dantevera.hello", ""]
+            "windowrule = float on, size 1000 760, match:class org.dantevera.hello",
+            "windowrule = float on, pin on, size 634 300, match:class org.dantevera.snap", ""]
     if s["super_start"]:
         out += ["# Tap Super on its own to open Start", "bindr = SUPER, SUPER_L, exec, dantevera-start", ""]
     if s["titlebars"]:
@@ -201,7 +202,7 @@ def desktop_conf(s, monitors):
                 "        hyprbars-button = rgb(2A2E33), 16, –, dantevera-wm minimize, rgb(E8E8E3)",
                 "    }",
                 "}",
-                "windowrule = hyprbars:no_bar on, match:class org.dantevera.(start|panel|power)",
+                "windowrule = hyprbars:no_bar on, match:class org.dantevera.(start|panel|power|snap)",
                 "# Firefox draws its own title bar (with tabs); don't add a second one",
                 "windowrule = hyprbars:no_bar on, match:class firefox.*", ""]
         if s["mode"] == "tiled":

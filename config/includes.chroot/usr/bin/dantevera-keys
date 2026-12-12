@@ -29,7 +29,8 @@ Super + J                Flip split direction
 Super + 1 … 5            Go to workspace
 Super + Shift + 1 … 5    Move window to workspace
 Super + ← / →            Snap window to a half (tiled: move focus)
-Super + ↑ / ↓            Maximize / restore or minimize
+Super + ↑ / ↓            Maximize / restore or minimize (on a half: quarters)
+Super + Z                Snap layouts
 Super + Shift + arrows   Move window
 Super or Alt + drag      Move / resize (left / right mouse)
 Super + L                Lock screen

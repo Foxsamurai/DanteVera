@@ -1,5 +1,10 @@
 # DanteVera changes
 
+## Update 13 · snap layouts
+- Super + Z: pick a layout (halves, two-thirds, thirds, quarters…) and a spot for the window you're using
+- Super + arrows work like Windows: ← / → snap to a half, then ↑ / ↓ make it a quarter; the opposite
+  arrow puts the window back to its old size
+
 ## Update 12 · Windows-style taskbar
 - Open apps show as icons; a bar underneath means open, the bright one is the window you're using
 - Pinned apps show a bar when they're open and switch to the open window instead of starting another
