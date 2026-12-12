@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# A short report about the desktop, for finding problems: window states, config errors and
+# which DanteVera helpers are running. Nothing personal is included.
+# Usage: dantevera-report        (also copies the report to the clipboard)
+set -u
+{
+echo "DanteVera $(dpkg-query -W -f='${Version}' dantevera 2>/dev/null) · Hyprland $(hyprctl version -j 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("tag","?"))' 2>/dev/null)"
+echo "Mode: $(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.config/dantevera/desktop.json"))).get("mode","floating"))' 2>/dev/null || echo "floating (default)")"
+echo "follow_mouse: $(hyprctl getoption input:follow_mouse -j 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("int"))' 2>/dev/null)"
+errs=$(hyprctl configerrors 2>/dev/null | grep -v '^$'); echo "Config errors: ${errs:-none}"
+for p in "dantevera-wm daemon" "dantevera-bar" waybar "dantevera-panel" "dantevera-start" hypridle swaync; do
+    pgrep -u "$(id -u)" -f "$p" >/dev/null && echo "running: $p" || echo "NOT running: $p"
+done
+echo "Windows (class · floating · maximized/fullscreen · workspace):"
+hyprctl clients -j 2>/dev/null | python3 -c '
+import json, sys
+for c in json.load(sys.stdin):
+    fs = {0: "-", 1: "MAXIMIZED", 2: "FULLSCREEN"}.get(c.get("fullscreen", 0), str(c.get("fullscreen")))
+    kind = "floating" if c.get("floating") else "TILED"
+    print("  %-28s %-9s %-11s %s" % (c.get("class") or "?", kind, fs, c["workspace"]["name"]))'
+} | tee /tmp/dantevera-report.txt
+command -v wl-copy >/dev/null && wl-copy < /tmp/dantevera-report.txt && echo "(copied to the clipboard)"

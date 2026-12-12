@@ -119,6 +119,11 @@ def keep_on_screen(addr):
 
 
 def daemon():
+    if floating_mode():  # windows opened before the helper started (e.g. Firefox at login) float too
+        try:
+            desk.float_existing()
+        except Exception:
+            pass
     while True:
         path = desk._sock(".socket2.sock")
         if not path:
