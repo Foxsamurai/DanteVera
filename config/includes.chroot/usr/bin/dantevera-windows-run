@@ -98,6 +98,8 @@ if [[ "${report:-}" ]]; then
     esac
     { echo "---- exit code $? ----"; } >> "$log"
     xdg-open "$log" >/dev/null 2>&1 &
+    # and hand it to Vera, who can read it and explain
+    (setsid dantevera-vera --ask "My Windows program \"$name\" had problems. Please read the report at $log and tell me in plain words what's wrong and how to fix it." >/dev/null 2>&1 &)
     exit 0
 fi
 case "${file,,}" in

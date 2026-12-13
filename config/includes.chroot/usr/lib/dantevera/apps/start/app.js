@@ -34,7 +34,7 @@ function renderList() {
   }
   sel = Math.min(sel, Math.max(0, shownList.length - 1));
   if (q) settingsHits(q, list);
-  if (!shownList.length) { list.append(el('div', { class: 'empty' }, 'No app matches “' + $('q').value + '”.')); return; }
+  if (!shownList.length) { list.append(el('div', { class: 'empty' }, 'No app matches “' + $('q').value + '”.')); askVeraRow(list); return; }
   let letter = null;
   shownList.forEach((a, i) => {
     const L = /[a-z]/i.test(a.name[0]) ? a.name[0].toUpperCase() : '#';
@@ -44,6 +44,14 @@ function renderList() {
       onclick: () => launch(a), oncontextmenu: (e) => menu(e, a),
     }, el('span', { class: 'ic' }, icon(a, 15)), el('span', { class: 'nm' }, a.name, q && a.comment ? el('span', { class: 'sub' }, a.comment) : null)));
   });
+  if (q) askVeraRow(list);
+}
+
+// Last row of a search: hand the words to Vera instead
+function askVeraRow(list) {
+  const q = $('q').value.trim();
+  list.append(el('button', { type: 'button', class: 'entry ask-vera', onclick: async () => { await call('ask_vera', { q }); close(); } },
+    el('span', { class: 'ic' }, dvIcon('vera', 15)), el('span', { class: 'nm' }, 'Ask Vera', el('span', { class: 'sub' }, '“' + q + '”'))));
 }
 
 // Settings pages that match, shown under the apps (newest query wins)
@@ -58,7 +66,8 @@ async function settingsHits(q, list) {
   const box = el('div', { class: 'set-hits' }, el('div', { class: 'lbl letter' }, 'Settings'),
     hits.map((h) => el('button', { type: 'button', class: 'entry', onclick: async () => { await call('open_settings', { page: h.page }); close(); } },
       el('span', { class: 'ic' }, dvIcon(h.icon, 15)), el('span', { class: 'nm' }, h.name, el('span', { class: 'sub' }, h.desc)))));
-  list.append(box);
+  const av = list.querySelector('.ask-vera');
+  if (av) list.insertBefore(box, av); else list.append(box);
 }
 
 function renderTiles() {

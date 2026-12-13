@@ -102,9 +102,14 @@ class StartBackend:
         for c in NAV:
             for sid, name, icon, desc in [(c[0], c[1], c[2], c[3])] + list(c[4]):
                 words = (name + " " + desc + " " + KEYWORDS.get(sid, "")).lower()
-                if q in words:
+                if q in words or q.replace("-", "") in words.replace("-", ""):  # "wifi" finds "Wi-Fi"
                     hits.append({"page": sid, "name": name, "desc": desc, "icon": icon, "rank": 0 if name.lower().startswith(q) else 1})
         return sorted(hits, key=lambda h: h["rank"])[:4]
+
+    def rpc_ask_vera(self, q):
+        from .askvera import ask
+        ask(q)
+        return {"ok": True}
 
     def rpc_open_settings(self, page):
         if not page.isalpha():

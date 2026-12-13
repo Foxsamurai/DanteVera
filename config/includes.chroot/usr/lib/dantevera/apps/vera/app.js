@@ -219,9 +219,14 @@ function resolveApproval(d) {
 }
 
 /* ---------------------------------------------------------------- sending */
+// Look: off → whole screen → an area you drag → off. Vera steps aside while the picture is taken.
+const LOOK_LABEL = { false: 'Look', true: 'Look: screen', area: 'Look: area' };
 function setLook(v) {
   look = v;
-  $('look').setAttribute('aria-pressed', String(v));
+  $('look').setAttribute('aria-pressed', String(!!v));
+  $('look').lastChild.textContent = LOOK_LABEL[v];
+  $('look').title = v === 'area' ? 'When you send, drag a box around what Vera should look at (up close)'
+    : v ? 'Your screen is attached when you send' : 'Attach your screen (click again to pick just an area)';
 }
 
 async function send(text) {
@@ -234,7 +239,7 @@ async function send(text) {
   try {
     const r = await call('send', { text, look });
     addUser(text, r.looked);
-    if (look && !r.looked) addError('Couldn’t take a screenshot, so Vera didn’t see your screen.');
+    if (look && !r.looked) addError(look === 'area' ? 'No area was picked, so Vera didn’t see your screen.' : 'Couldn’t take a screenshot, so Vera didn’t see your screen.');
   } catch (e) {
     addError(e.message);
     setBusy(false);
@@ -263,7 +268,7 @@ function autosize() { input.style.height = 'auto'; input.style.height = Math.min
 input.addEventListener('input', autosize);
 input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
 $('composer').addEventListener('submit', (e) => { e.preventDefault(); send(); });
-$('look').addEventListener('click', () => setLook(!look));
+$('look').addEventListener('click', () => setLook(look === false ? true : look === true ? 'area' : false));
 
 /* ---------------------------------------------------------------- talk (voice typing) */
 let talking = false;
@@ -411,3 +416,12 @@ on('pull_done', async (d) => {
   updateCounts();
   input.focus();
 })();
+
+// Questions handed over by "Ask Vera" buttons elsewhere (Start search, failed installs, game reports)
+async function pendingAsk() {
+  if (busy || !ready()) return;
+  const r = await call('pending_ask');
+  if (r.text) send(r.text);
+}
+window.addEventListener('focus', pendingAsk);
+setTimeout(pendingAsk, 1200);

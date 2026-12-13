@@ -21,7 +21,7 @@ function paint(s) {
     $('hint').textContent = s.ok ? '' : 'You can simply try again.';
     $('close').hidden = false;
     $('close').focus();
-    if (!s.ok && s.status !== 'Cancelled') $('details').open = true;
+    if (!s.ok && s.status !== 'Cancelled') { $('details').open = true; $('askvera').hidden = false; }
   }
 }
 
@@ -33,6 +33,7 @@ on('log', ({ line }) => {
 });
 on('finished', async () => paint(await call('info')));
 $('close').addEventListener('click', () => window.close());
+$('askvera').addEventListener('click', async () => { await call('ask_vera'); window.close(); });
 
 (async () => {
   const s = await call('info');

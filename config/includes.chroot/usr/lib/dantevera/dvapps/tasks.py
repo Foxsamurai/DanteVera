@@ -70,6 +70,14 @@ class TaskBackend:
         return {"title": title, "what": what, **{k: v for k, v in self.state.items() if k != "log"},
                 "log": "\n".join(self.state["log"][-400:])}
 
+    def rpc_ask_vera(self):
+        from .askvera import ask
+        title = TITLES.get(self.job[0], TITLES["install"])[0]
+        tail = "\n".join(self.state["log"][-40:])
+        ask(f"\"{title}\" didn't work ({self.state['message']}). Here are the last lines it printed:\n\n{tail}\n\n"
+            "What went wrong, and how do I fix it?")
+        return {"ok": True}
+
     def rpc_start(self):
         if not self.started:
             self.started = True

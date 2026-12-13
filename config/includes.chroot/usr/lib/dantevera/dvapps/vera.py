@@ -98,10 +98,35 @@ TOOLS = [
      "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
     {"name": "look_at_screen", "description": "Take a screenshot so you can see what is on the user's screen. Asks the user first.",
      "parameters": {"type": "object", "properties": {"why": {"type": "string"}}}},
+    {"name": "change_setting",
+     "description": "Change a DanteVera setting for the user. setting is one of: scale (auto|100|125|150|175|200), "
+                    "text_scale (100-200 percent), cursor_size (24-64), taskbar (top|bottom), titlebars (on|off), icons (desktop icons on|off), "
+                    "natural_scroll (on|off), tap_to_click (on|off), reduce_motion (on|off), auto_rotate (on|off). Asks the user first.",
+     "parameters": {"type": "object", "properties": {"setting": {"type": "string"}, "value": {"type": "string"}}, "required": ["setting", "value"]}},
+    {"name": "open_app", "description": "Open an app by name (for example Settings, Files, Firefox, Store, Task Manager).",
+     "parameters": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}},
+    {"name": "install_app",
+     "description": "Install an app from the Store by name (Discord, Spotify, LibreOffice, Claude, GIMP, OBS…) or by its Flathub id. Asks first; the Installing window shows progress.",
+     "parameters": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}},
+    {"name": "update_computer", "description": "Install all waiting updates (system, DanteVera and apps). Asks first; the Installing window shows progress.",
+     "parameters": {"type": "object", "properties": {}}},
+    {"name": "problem_report", "description": "Get DanteVera's problem report: versions, desktop settings, config errors, running helpers and open windows.",
+     "parameters": {"type": "object", "properties": {}}},
     {"name": "lab_action",
      "description": "Run one of the user's lab actions (lights, printer, Home Assistant…) by its label from ~/.config/dantevera/actions.conf.",
      "parameters": {"type": "object", "properties": {"label": {"type": "string"}}, "required": ["label"]}},
 ]
+
+
+def _guide():
+    try:
+        return Path("/usr/share/dantevera/vera-guide.md").read_text()
+    except OSError:
+        return ""
+
+
+SETTINGS_OK = {"scale", "text_scale", "cursor_size", "taskbar", "titlebars", "icons", "natural_scroll",
+               "tap_to_click", "reduce_motion", "auto_rotate"}
 
 
 def system_prompt(workspace, mode, can_see):
@@ -122,6 +147,8 @@ Desktop: icons from ~/Desktop (pcmanfm-qt), quick settings via dantevera-quick, 
 optional apps via dantevera-get-apps (Flathub), power modes via powerprofilesctl,
 system snapshots with Timeshift (Btrfs; sudo timeshift --list / --create), KDE Connect for the phone. The user's ESP32 glove pairs over Bluetooth; its settings are ~/.config/dantevera/glove.toml.
 Lab actions available: {", ".join(actions) or "none set up yet"}.
+
+{_guide()}
 
 Your workspace is {workspace}. Create scripts, code and notes there; it is yours.
 Permission mode: {"Trusted (changes run without asking, risky things still ask)" if mode == "trusted" else "Careful (every change asks the user first)"}.
@@ -309,6 +336,11 @@ class VeraBackend:
         self.session_allow = set()
         return {"ok": True}
 
+    def rpc_pending_ask(self):
+        """A question handed over by an "Ask Vera" button elsewhere in DanteVera."""
+        from .askvera import take
+        return {"text": take()}
+
     def rpc_stop(self):
         self.stop_flag.set()
         for p in list(self.pending.values()):
@@ -331,8 +363,8 @@ class VeraBackend:
             raise RuntimeError("Vera is still working on the last message")
         msg = {"role": "user", "content": text.strip()}
         if look:
-            shot = self._screenshot()
-            if isinstance(shot, str):
+            shot = self._screenshot(area=(look == "area"))
+            if isinstance(shot, str) and not shot.startswith("ERROR"):
                 msg["images"] = [shot]
         self.messages.append(msg)
         self.busy = True
@@ -461,6 +493,71 @@ class VeraBackend:
                     self._finish(cid, "failed", str(shot)); return f"Screenshot failed: {shot}", None
                 self._finish(cid, "done", "Screenshot taken")
                 return "Screenshot taken; it is attached in the next message.", shot
+            if name == "change_setting":
+                key, val = str(a.get("setting", "")).strip(), str(a.get("value", "")).strip()
+                if key not in SETTINGS_OK:
+                    return f"Unknown setting {key}. Known: {', '.join(sorted(SETTINGS_OK))}.", None
+                if key == "text_scale":
+                    try:
+                        v = float(val.rstrip("%"))
+                        val = str(v / 100 if v > 3 else v)
+                    except ValueError:
+                        return "text_scale needs a percent like 125.", None
+                cid = self._card(call, "Change a setting", f"{key} → {val}", "ask")
+                if not self._ask("setting", "Vera wants to change a setting", f"{key} → {val}", "ask", "setting:" + key):
+                    self._finish(cid, "denied"); return "The user did not allow that change.", None
+                if self.fake:
+                    self._finish(cid, "done", "Changed"); return f"Changed {key} to {val}.", None
+                from . import desk
+                desk.set_value(key, val)
+                self._finish(cid, "done", "Changed")
+                return f"Changed {key} to {val}. It applies right away.", None
+            if name == "open_app":
+                from . import desktopapps
+                want = str(a.get("name", "")).lower().strip()
+                apps = desktopapps.apps()
+                hit = next((x for x in apps if x["name"].lower() == want), None) or \
+                    next((x for x in apps if want and want in x["name"].lower()), None)
+                cid = self._card(call, "Open an app", a.get("name", ""), "safe")
+                if not hit:
+                    self._finish(cid, "failed", "No such app"); return f"No app called {want}. Suggest the Store.", None
+                if not self.fake:
+                    desktopapps.launch_or_focus(hit["id"])
+                self._finish(cid, "done", hit["name"])
+                return f"Opened {hit['name']}.", None
+            if name == "install_app":
+                from .getapps import APPS
+                want = str(a.get("name", "")).strip()
+                hit = next((x for x in APPS if want.lower() in (x[0], x[1].lower(), x[5].lower())), None)
+                if hit:
+                    job = {"flatpak": ["flatpak", hit[5]], "anthropic": ["claude"]}.get(hit[4])
+                    label = hit[1]
+                elif "." in want and " " not in want:  # a Flathub id like org.gimp.GIMP
+                    job, label = ["flatpak", want], want
+                else:
+                    return f"{want} isn't in the Store list; ask the user to search for it in the Store (it lists every Flathub app).", None
+                if not job:
+                    return f"{label} needs its license shown, so ask the user to install it from the Store.", None
+                cid = self._card(call, "Install an app", label, "ask")
+                if not self._ask("install", "Vera wants to install an app", label, "ask", "install:" + label):
+                    self._finish(cid, "denied"); return "The user did not allow installing it.", None
+                if not self.fake:
+                    subprocess.Popen(["dantevera-task", *job], start_new_session=True)
+                self._finish(cid, "done", "Installing window opened")
+                return f"Installing {label}: the Installing window shows progress (and asks for the password if needed).", None
+            if name == "update_computer":
+                cid = self._card(call, "Install updates", "", "ask")
+                if not self._ask("update", "Vera wants to install updates", "All waiting updates", "ask", "update"):
+                    self._finish(cid, "denied"); return "The user did not allow updating.", None
+                if not self.fake:
+                    subprocess.Popen(["dantevera-task", "update"], start_new_session=True)
+                self._finish(cid, "done", "Installing window opened")
+                return "Updating: the Installing window shows progress.", None
+            if name == "problem_report":
+                cid = self._card(call, "Problem report", "dantevera-report", "safe")
+                out = "demo report" if self.fake else subprocess.run(["dantevera-report"], capture_output=True, text=True, timeout=30).stdout
+                self._finish(cid, "done", out)
+                return out[:OUTPUT_LIMIT], None
             if name == "lab_action":
                 label = str(a.get("label", ""))
                 conf = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "dantevera" / "actions.conf"
@@ -510,14 +607,41 @@ class VeraBackend:
             self._finish(cid, "failed", "Timed out after 3 minutes")
             return "The command timed out after 3 minutes."
 
-    def _screenshot(self):
+    def _step_aside(self):
+        """Move Vera's window out of the way for a screenshot; returns how to bring it back."""
+        try:
+            clients = json.loads(subprocess.run(["hyprctl", "-j", "clients"], capture_output=True, text=True, timeout=3).stdout or "[]")
+            me = next((c for c in clients if c.get("class") == "org.dantevera.vera" and c["workspace"]["id"] > 0), None)
+            if not me:
+                return None
+            subprocess.run(["hyprctl", "dispatch", "movetoworkspacesilent", f"special:vera,address:{me['address']}"], capture_output=True)
+            time.sleep(0.35)  # let the screen redraw without Vera
+            return me
+        except (OSError, ValueError, subprocess.SubprocessError, KeyError):
+            return None
+
+    def _come_back(self, me):
+        if me:
+            subprocess.run(["hyprctl", "dispatch", "movetoworkspacesilent", f"{me['workspace']['id']},address:{me['address']}"], capture_output=True)
+            subprocess.run(["hyprctl", "dispatch", "focuswindow", f"address:{me['address']}"], capture_output=True)
+
+    def _screenshot(self, area=False):
         if self.fake:
             return base64.b64encode(b"\x89PNG demo").decode()
         if not shutil.which("grim"):
             return "ERROR: grim is not installed"
         fd, path = tempfile.mkstemp(suffix=".png")
         os.close(fd)
+        me = self._step_aside()
         try:
+            if area:  # the user drags a box around what Vera should see: read up close
+                g = subprocess.run(["slurp"], capture_output=True, text=True, timeout=120)
+                if g.returncode != 0 or not g.stdout.strip():
+                    return "ERROR: no area was picked"
+                r = subprocess.run(["grim", "-g", g.stdout.strip(), path], capture_output=True, text=True, timeout=10)
+                if r.returncode != 0:
+                    return "ERROR: " + r.stderr.strip()
+                return base64.b64encode(Path(path).read_bytes()).decode()
             # Only the screen you're working on, at its normal (logical) size: sharp enough to read
             # text without sending more pixels than the model can use.
             cmd = ["grim", "-s", "0.5", path]
@@ -535,4 +659,5 @@ class VeraBackend:
                 return "ERROR: " + r.stderr.strip()
             return base64.b64encode(Path(path).read_bytes()).decode()
         finally:
+            self._come_back(me)
             os.unlink(path)
