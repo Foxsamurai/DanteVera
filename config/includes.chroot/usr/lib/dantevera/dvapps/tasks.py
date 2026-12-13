@@ -117,11 +117,30 @@ class TaskBackend:
                 code = self._stream(["flatpak", "install", "-y", "--noninteractive", "--user", "flathub", *self.job[1:]])
             else:
                 self._set(status="Waiting for your password")
+                # The password box comes from the polkit agent: make sure it's running.
+                subprocess.run(["systemctl", "--user", "start", "hyprpolkitagent"], capture_output=True, timeout=10)
                 code = self._stream(["pkexec", HELPER, *self.job])
-                if code in (126, 127) and not any(x.startswith("STEP") for x in self.state["log"]):
+                started = any(x.startswith("STEP") for x in self.state["log"])
+                if code == 126 and not started:
                     self._set(running=False, done=True, ok=False, status="Cancelled",
                               message="Cancelled. Nothing was changed.")
                     return
+                if code == 127 and not started:
+                    # No password box could be shown: ask for the password in a terminal instead.
+                    self._set(status="Asking for your password in a terminal")
+                    self._line("STEP The password box didn't open, so a terminal asks instead")
+                    import tempfile
+                    out = tempfile.NamedTemporaryFile(prefix="dv-task-", suffix=".log", delete=False).name
+                    subprocess.run(["dantevera-terminal", "--title", "DanteVera needs your password", "-e", "bash", "-c",
+                                    'sudo "$1" "${@:3}" 2>&1 | tee "$2"; grep -q "^STEP Done" "$2" || read -rp "Press Enter to close" _',
+                                    "_", HELPER, out, *self.job])
+                    try:
+                        for line in open(out):
+                            self._line(line)
+                        os.unlink(out)
+                    except OSError:
+                        pass
+                    code = 0 if any(x == "STEP Done" for x in self.state["log"]) else 1
                 if code == 0 and kind == "update" and subprocess.run(["which", "flatpak"], capture_output=True).returncode == 0:
                     self._set(status="Updating apps from Flathub")
                     self._stream(["flatpak", "update", "-y", "--noninteractive"])
