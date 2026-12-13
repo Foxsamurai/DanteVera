@@ -275,9 +275,14 @@ def keep_on_screen(addr):
         return
     x, y, w, h = usable(m)
     cw, ch = c["size"]
+    cx, cy = c["at"]
     if cw > w or ch > h:  # bigger than the screen (common after changing the display size)
         nw, nh = min(cw, w * 0.9), min(ch, h * 0.9)
         place(c, x + (w - nw) / 2, y + (h - nh) / 2, nw, nh)
+    elif cx < x or cy < y or cx + cw > x + w or cy + ch > y + h:
+        # fits, but opened partly off the screen or under the taskbar (its title bar out of
+        # reach): slide it fully into view, keeping its size
+        place(c, min(max(cx, x), x + w - cw), min(max(cy, y), y + h - ch), cw, ch)
 
 
 def daemon():

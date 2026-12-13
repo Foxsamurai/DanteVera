@@ -15,7 +15,7 @@ Software
 - Double-click a .deb to install it, an .AppImage to run it.
 
 Games
-- Steam (Proton) from the Store; Heroic for Epic/GOG; Bottles for other Windows programs.
+- Steam (Proton) from the Store (Flathub version: no terminal, Steam shows its license itself); Heroic for Epic/GOG; Bottles for other Windows programs.
 - Windows .exe files: double-click. The first time a menu asks (Run it, add to Start, Wine's own graphics, problem report, install game support); later it just runs. Right-click → Open With → Windows program options shows the menu again. DXVK (Vulkan graphics) is used automatically.
 - Faster Steam games: Launch options `gamemoderun %command%` (add `mangohud` for an FPS counter). Plug in laptops and pick the performance power mode.
 

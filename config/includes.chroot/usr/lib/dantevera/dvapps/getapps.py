@@ -20,7 +20,7 @@ APPS = [
     ("kicad", "KiCad", "Circuit boards and schematics", "Making", "flatpak", "org.kicad.KiCad"),
     ("freecad", "FreeCAD", "3D CAD for parts", "Making", "flatpak", "org.freecad.FreeCAD"),
     ("arduino", "Arduino IDE 2", "Program Arduino and ESP32 boards", "Making", "flatpak", "cc.arduino.IDE2"),
-    ("steam", "Steam", "Games, with Proton for Windows games", "Games", "apt", "steam-installer"),
+    ("steam", "Steam", "Games, with Proton for Windows games", "Games", "flatpak", "com.valvesoftware.Steam"),
     ("heroic", "Heroic", "Epic, GOG and Amazon games", "Games", "flatpak", "com.heroicgameslauncher.hgl"),
     ("bottles", "Bottles", "Windows programs and games", "Games", "flatpak", "com.usebottles.bottles"),
     ("protonplus", "ProtonPlus", "Newer Proton versions for Steam and Heroic", "Games", "flatpak", "com.vysp3r.ProtonPlus"),
@@ -55,7 +55,7 @@ class GetAppsBackend:
         flat = self._flatpaks()
         have = set()
         for aid, _n, _d, _g, src, pkg in APPS:
-            if ((src == "flatpak" and pkg in flat) or (src == "apt" and aid == "steam" and shutil.which("steam"))
+            if ((src == "flatpak" and pkg in flat) or (aid == "steam" and shutil.which("steam"))
                     or (src == "anthropic" and shutil.which(pkg))):
                 have.add(aid)
         return have

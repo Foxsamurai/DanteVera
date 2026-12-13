@@ -11,8 +11,16 @@ case "${1:-region}" in
         mkdir -p "$pics"
         f="$pics/$stamp.png"
         if [ "${1:-region}" = region ]; then
-            area=$(slurp) || exit 0
+            # Freeze the screen first (like Windows' Snipping Tool), so nothing changes while you
+            # drag a box around what to keep. Esc cancels.
+            freeze=""
+            if command -v hyprpicker >/dev/null; then
+                hyprpicker -r -z >/dev/null 2>&1 & freeze=$!
+                sleep 0.15
+            fi
+            area=$(slurp -d) || { [ -n "$freeze" ] && kill "$freeze" 2>/dev/null; exit 0; }
             grim -g "$area" "$f"
+            [ -n "$freeze" ] && kill "$freeze" 2>/dev/null
         else
             grim "$f"
         fi
