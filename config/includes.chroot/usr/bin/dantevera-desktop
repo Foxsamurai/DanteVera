@@ -14,60 +14,74 @@ DEFAULT_WP=/usr/share/wallpapers/DanteVera/contents/images/3840x2160.png
 
 running() { pgrep -u "$USER" -f "pcmanfm-qt.*--desktop" >/dev/null; }
 
-# Space around the icon grid. The grid fills from the left in whole columns, so whatever is left
-# over at the right (less than one column) would be a strip no icon can use. When the column width
-# is known (from where icons were placed before), that leftover is split between both sides, so the
-# right-most column sits as close to the right edge as the first one does to the left. A little
-# more room goes on the taskbar's side. (pcmanfm-qt reads left, top, right, bottom.)
-margins() {
-    python3 - "$CFG/dantevera/desktop.json" "$CFG/pcmanfm-qt/$PROFILE/desktop-items-0.conf" "$SETTINGS" <<'PY'
-import json, re, subprocess, sys
+# The icon grid, fitted to the screen like Windows: the open area (the screen minus the taskbar)
+# gets as many columns as fit comfortably, and the gap around each icon widens a little so the
+# columns fill that area exactly, edge to edge. (The desktop already spreads rows to fill the height.)
+# The base column width is measured from where icons sit and remembered. Prints two lines:
+#   WorkAreaMargins value (left, top, right, bottom)  and  the side gap per icon (DesktopCellMargins).
+BASE_GAP=4
+layout() {
+    python3 - "$CFG/dantevera/desktop.json" "$CFG/pcmanfm-qt/$PROFILE/desktop-items-0.conf" "$SETTINGS" "$BASE_GAP" "${1:-}" <<'PY'
+import json, os, re, subprocess, sys
+base_gap = int(sys.argv[4])
+move_icons = sys.argv[5] == "apply"   # also move saved icons onto the new grid (desktop not running)
 try:
     bar = json.load(open(sys.argv[1])).get("taskbar", "top")
 except (OSError, ValueError):
     bar = "top"
-side, top, bottom = 16, (32 if bar != "bottom" else 16), (32 if bar == "bottom" else 16)
-left = right = side
+side, top, bottom = 12, (32 if bar != "bottom" else 16), (32 if bar == "bottom" else 16)
+gap = base_gap
 try:
-    import math, os
+    conf = open(sys.argv[3]).read() if os.path.exists(sys.argv[3]) else ""
+    m = re.search(r"^DesktopCellMargins=@Size\((\d+) \d+\)", conf, re.M)
+    cur_gap = int(m.group(1)) if m else base_gap
+    m = re.search(r"^WorkAreaMargins=(\d+)", conf, re.M)
+    left0 = int(m.group(1)) if m else side
     cache = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "dantevera", "desktop-column")
-    pitch = 0
-    try:  # learned once, then kept: saved positions can mix older margins and mislead
-        pitch = int(open(cache).read().strip())
+    base = 0
+    try:  # the column width with the base gap, learned once
+        base = int(open(cache).read().strip())
     except (OSError, ValueError):
         pass
-    if not 80 <= pitch <= 260:
-        pitch = 0
+    if not 80 <= base <= 260:
+        base = 0
         pts = [(int(a), int(b)) for a, b in re.findall(r"pos=@Point\((-?\d+) (-?\d+)\)", open(sys.argv[2]).read())]
         xs, ys = sorted({x for x, _ in pts}), sorted({y for _, y in pts})
         vsteps = [b - a for a, b in zip(ys, ys[1:]) if b - a > 40]
         row = min(vsteps) if vsteps else 0
-        cur = re.search(r"^WorkAreaMargins=(\d+)", open(sys.argv[3]).read(), re.M)
-        left0 = int(cur.group(1)) if cur else side
-        # Every icon sits a whole number of columns from the grid's left edge; columns are about as
-        # wide as rows are tall. Take the width that fits every icon's place.
-        spans = [x - left0 for x in xs if x - left0 > 40]
         best = None
-        for span in spans:
+        for span in [x - left0 for x in xs if x - left0 > 40]:
             for k in range(1, 40):
                 w = span / k
-                if 80 <= w <= 260 and abs(w - round(w)) < 0.01 and \
+                if 80 <= w <= 300 and abs(w - round(w)) < 0.01 and \
                         all(abs((x - left0) / round(w) - round((x - left0) / round(w))) < 0.01 for x in xs):
                     if best is None or (row and abs(round(w) - row) < abs(best - row)):
                         best = round(w)
-        if best and (not row or abs(best - row) < row * 0.4):
-            pitch = best
+        if best and (not row or abs(best - row) < row * 0.5):
+            base = best - 2 * (cur_gap - base_gap)  # as it would be with the base gap
             os.makedirs(os.path.dirname(cache), exist_ok=True)
-            open(cache, "w").write(str(pitch))
+            open(cache, "w").write(str(base))
     mons = json.loads(subprocess.run(["hyprctl", "-j", "monitors"], capture_output=True, text=True, timeout=3).stdout or "[]")
-    m = min(mons, key=lambda m: m["id"]) if mons else None
-    if pitch and m:
-        w = (m["height"] if m.get("transform", 0) % 2 else m["width"]) / m["scale"]
-        spare = (w - 2 * side) % pitch
-        left = right = side + min(int(spare // 2), pitch // 2)
+    mon = min(mons, key=lambda m: m["id"]) if mons else None
+    if 80 <= base <= 260 and mon:
+        width = (mon["height"] if mon.get("transform", 0) % 2 else mon["width"]) / mon["scale"]
+        area = width - 2 * side
+        cols = max(1, int(area // base))
+        gap = base_gap + int((area / cols - base) // 2)   # widen each cell to share the leftover
+        side = int(side + (area - cols * (base + 2 * (gap - base_gap))) // 2)
+        old_pitch, new_pitch = base + 2 * (cur_gap - base_gap), base + 2 * (gap - base_gap)
+        if move_icons and (old_pitch, left0) != (new_pitch, side) and os.path.exists(sys.argv[2]):
+            # Keep each icon in the same column it was in, now on the new grid.
+            text = open(sys.argv[2]).read()
+            def move(mt):
+                x, y = int(mt.group(1)), int(mt.group(2))
+                col = max(0, min(cols - 1, round((x - left0) / old_pitch)))
+                return f"pos=@Point({side + col * new_pitch} {y})"
+            open(sys.argv[2], "w").write(re.sub(r"pos=@Point\((-?\d+) (-?\d+)\)", move, text))
 except (OSError, ValueError, subprocess.SubprocessError, KeyError, AttributeError):
     pass
-print(f"{left}, {top}, {right}, {bottom}")
+print(f"{side}, {top}, {side}, {bottom}")
+print(gap)
 PY
 }
 
@@ -136,7 +150,9 @@ case "${1:-start}" in
         wp=$(cat "$CFG/dantevera/wallpaper" 2>/dev/null)
         [[ -f "$wp" ]] || wp="$DEFAULT_WP"
         set_key Desktop Wallpaper "$wp"
-        set_key Desktop WorkAreaMargins "$(margins)"
+        { read -r areamargins; read -r cellgap; } < <(layout apply)
+        set_key Desktop WorkAreaMargins "$areamargins"
+        set_key Desktop DesktopCellMargins "@Size($cellgap 10)"
         # Icons stay exactly where they are put: moving one never shuffles the others.
         set_key Desktop AllSticky true
         trust_launchers
@@ -145,13 +161,14 @@ case "${1:-start}" in
         save ;;
     refresh)
         [[ -f "$SETTINGS" ]] || exit 0
-        want=$(margins)
-        grep -qxF "WorkAreaMargins=$want" "$SETTINGS" && exit 0
+        { read -r want; read -r cellgap; } < <(layout)
+        grep -qxF "WorkAreaMargins=$want" "$SETTINGS" && grep -qxF "DesktopCellMargins=@Size($cellgap 10)" "$SETTINGS" && exit 0
         if running; then
             save
             (setsid "$0" start >/dev/null 2>&1 &)
         else
             set_key Desktop WorkAreaMargins "$want"
+            set_key Desktop DesktopCellMargins "@Size($cellgap 10)"
         fi ;;
     show)
         hyprctl dispatch workspace empty >/dev/null ;;
