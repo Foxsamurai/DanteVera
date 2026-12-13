@@ -50,3 +50,4 @@
 2026-12-13 1.0.53 Store: Claude; tidy desktop (Firefox and Trash only), icons stay where they're put
 2026-12-13 1.0.54 Installing window: updates, Store, .deb apps, uninstalls, game support, repair and title bars use a progress bar and the password box instead of a terminal
 2026-12-13 1.0.55 Desktop icons: robust column measurement (remembered once learned, safe fallback); reset the squeezed layout
+2026-12-13 1.0.56 Installing window: make sure the password box can open; fall back to a terminal password prompt if it can't
