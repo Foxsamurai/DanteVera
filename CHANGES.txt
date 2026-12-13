@@ -70,3 +70,4 @@
 2026-12-13 1.0.73 Changing the wallpaper no longer makes the desktop icons disappear
 2026-12-13 1.0.74 Taskbar clock that never comes up blank (12-hour, date beside it); right-click opens Time settings
 2026-12-13 1.0.75 Windows programs installed through Wine show up in Start, Games and Settings, and uninstall from Settings → Apps with their own uninstaller; single .exe shortcuts remove cleanly
+2026-12-13 1.0.76 Turning the screen keeps a separate desktop icon layout for landscape and portrait, so icons come back where they were
