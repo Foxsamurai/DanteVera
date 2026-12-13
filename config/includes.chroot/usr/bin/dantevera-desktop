@@ -175,8 +175,14 @@ case "${1:-start}" in
     wallpaper)
         [[ -f "${2:-}" ]] || exit 1
         mkdir -p "$(dirname "$SETTINGS")"
-        set_key Desktop Wallpaper "$2"
-        running && pcmanfm-qt --profile="$PROFILE" --set-wallpaper="$2" --wallpaper-mode=zoom >/dev/null 2>&1 &
-        ;;
+        # Changing it on the running desktop can leave it with no icons, so: save where the icons
+        # are, close it, set the picture, start it again (start reads the saved wallpaper).
+        if running; then
+            save
+            set_key Desktop Wallpaper "$2"
+            (setsid "$0" start >/dev/null 2>&1 &)
+        else
+            set_key Desktop Wallpaper "$2"
+        fi ;;
     *) sed -n '2,8p' "$0"; exit 1 ;;
 esac
