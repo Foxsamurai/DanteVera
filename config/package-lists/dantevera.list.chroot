@@ -85,6 +85,8 @@ calamares-settings-debian
 bluez
 firmware-linux-free
 firmware-misc-nonfree
+# AMD graphics cards and chips need this to run games (and to show anything beyond a basic picture)
+firmware-amd-graphics
 firmware-iwlwifi
 firmware-realtek
 firmware-atheros
