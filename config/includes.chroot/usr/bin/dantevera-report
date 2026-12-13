@@ -18,5 +18,14 @@ for c in json.load(sys.stdin):
     fs = {0: "-", 1: "MAXIMIZED", 2: "FULLSCREEN"}.get(c.get("fullscreen", 0), str(c.get("fullscreen")))
     kind = "floating" if c.get("floating") else "TILED"
     print("  %-28s %-9s %-11s %s" % (c.get("class") or "?", kind, fs, c["workspace"]["name"]))'
+echo "Window helper log (last lines):"
+tail -n 12 "${XDG_RUNTIME_DIR:-/tmp}/dantevera-wm.log" 2>/dev/null | sed 's/^/  /'
+echo "Panels and layers on screen:"
+hyprctl layers -j 2>/dev/null | python3 -c '
+import json, sys
+for mon, v in json.load(sys.stdin).items():
+    for lvl, ls in v.get("levels", {}).items():
+        for l in ls:
+            print("  %s level %s: %s" % (mon, lvl, l.get("namespace")))' 2>/dev/null
 } | tee /tmp/dantevera-report.txt
 command -v wl-copy >/dev/null && wl-copy < /tmp/dantevera-report.txt && echo "(copied to the clipboard)"

@@ -336,6 +336,16 @@ def make_floating(addr):
 NO_FOCUS = ("org.dantevera.snap",)  # the layout picker appears without taking the keyboard
 
 
+def log(msg):
+    """A short log for problem reports (dantevera-report shows the end of it)."""
+    try:
+        p = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dantevera-wm.log")
+        with open(p, "a") as f:
+            f.write(time.strftime("%H:%M:%S ") + msg + "\n")
+    except OSError:
+        pass
+
+
 def focus_new(addr):
     """A window that just opened (a rename box, a save dialog, an app) gets the keyboard, so you
     can start typing right away, like Windows."""
@@ -345,6 +355,7 @@ def focus_new(addr):
     # Always ask, even when Hyprland already calls it the active window: if the desktop icons (or
     # another panel) held the keyboard, the new window is shown as active but typing still goes to
     # the desktop. Focusing it again moves the keyboard over. Checked twice, in case the app was slow.
+    before = (active() or {}).get("class")
     for _ in range(2):
         desk.hypr(f"dispatch focuswindow address:{addr}")
         if c.get("floating"):
@@ -353,6 +364,7 @@ def focus_new(addr):
         a = active()
         if a and a["address"] == addr:
             break
+    log(f"new window {c.get('class')}: active before {before}, after {(active() or {}).get('class')}")
 
 
 RUNNING = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dantevera-windows")
