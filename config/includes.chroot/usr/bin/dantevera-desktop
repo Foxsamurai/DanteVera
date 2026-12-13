@@ -5,6 +5,8 @@
 #        dantevera-desktop refresh   move the icon grid away from the taskbar after it moved
 #        dantevera-desktop show      jump to an empty workspace to see the desktop (Super+D)
 #        dantevera-desktop wallpaper FILE
+#        dantevera-desktop keep NAME / use NAME   remember / bring back the icon layout for a screen
+#                                                 shape (landscape, portrait), used when it turns
 set -u
 USER="${USER:-$(id -un)}"
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -184,5 +186,19 @@ case "${1:-start}" in
         else
             set_key Desktop Wallpaper "$2"
         fi ;;
-    *) sed -n '2,8p' "$0"; exit 1 ;;
+    keep)  # keep NAME: a copy of where the icons are now, and the grid they sit on
+        [[ "${2:-}" =~ ^[a-z]+$ ]] || exit 1
+        items="$CFG/pcmanfm-qt/$PROFILE/desktop-items-0.conf"
+        [[ -f "$items" ]] || exit 0
+        cp "$items" "$CFG/pcmanfm-qt/$PROFILE/layout-$2.conf"
+        grep -E '^(WorkAreaMargins|DesktopCellMargins)=' "$SETTINGS" > "$CFG/pcmanfm-qt/$PROFILE/layout-$2.grid" 2>/dev/null ;;
+    use)   # use NAME: put that layout back (the desktop must be closed)
+        [[ "${2:-}" =~ ^[a-z]+$ ]] || exit 1
+        kept="$CFG/pcmanfm-qt/$PROFILE/layout-$2.conf"
+        [[ -f "$kept" ]] || exit 0
+        cp "$kept" "$CFG/pcmanfm-qt/$PROFILE/desktop-items-0.conf"
+        while IFS='=' read -r k v; do
+            [[ -n "$k" ]] && set_key Desktop "$k" "$v"
+        done < "$CFG/pcmanfm-qt/$PROFILE/layout-$2.grid" ;;
+    *) sed -n '2,10p' "$0"; exit 1 ;;
 esac
