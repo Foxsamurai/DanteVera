@@ -198,6 +198,7 @@ def desktop_conf(s, monitors):
             "}",
             f"env = XCURSOR_SIZE,{int(s['cursor_size'])}",
             f"env = HYPRCURSOR_SIZE,{int(s['cursor_size'])}", "",
+            "# Password boxes for installs and updates", "exec-once = dantevera-polkit", "",
             "# The pointer stays where you left it when a window opens or gets focus", "cursor {",
             "    no_warps = true", "}", "",
             "# Games: fullscreen games may skip waiting for the screen refresh (lower input lag)",

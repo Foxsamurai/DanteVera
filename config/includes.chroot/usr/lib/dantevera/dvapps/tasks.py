@@ -139,7 +139,7 @@ class TaskBackend:
             else:
                 self._set(status="Waiting for your password")
                 # The password box comes from the polkit agent: make sure it's running.
-                subprocess.run(["systemctl", "--user", "start", "hyprpolkitagent"], capture_output=True, timeout=10)
+                subprocess.run(["dantevera-polkit"], capture_output=True, timeout=15)
                 code = self._stream(["pkexec", HELPER, *self.job])
                 started = any(x.startswith("STEP") for x in self.state["log"])
                 if code == 126 and not started:

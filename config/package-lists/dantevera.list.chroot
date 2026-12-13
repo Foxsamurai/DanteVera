@@ -9,6 +9,8 @@ hyprland
 hyprlock
 hypridle
 hyprpolkitagent
+# backup password box (polkit agent) if Hyprland's isn't available
+lxqt-policykit
 hyprland-guiutils
 xdg-desktop-portal-hyprland
 xdg-desktop-portal-gtk

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Make sure a password box (polkit agent) is running, so installs and updates can ask for the
+# password in a window instead of a terminal. Uses Hyprland's own agent, or LXQt's as a backup.
+running() { pgrep -u "$(id -u)" -f "$1" >/dev/null; }
+running hyprpolkitagent && exit 0
+running lxqt-policykit-agent && exit 0
+if systemctl --user cat hyprpolkitagent.service >/dev/null 2>&1; then
+    systemctl --user start hyprpolkitagent.service 2>/dev/null
+    for _ in 1 2 3 4 5 6 7 8 9 10; do running hyprpolkitagent && exit 0; sleep 0.2; done
+fi
+for agent in /usr/lib/hyprpolkitagent/hyprpolkitagent /usr/libexec/hyprpolkitagent lxqt-policykit-agent; do
+    if command -v "$agent" >/dev/null 2>&1; then
+        (setsid "$agent" >/dev/null 2>&1 &)
+        sleep 1
+        exit 0
+    fi
+done
+exit 1
