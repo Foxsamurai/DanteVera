@@ -55,3 +55,4 @@
 2026-12-13 1.0.58 Wi-Fi after sleep: reload the Surface (mwifiex) driver around suspend, no power saving; Installing window says no internet right away
 2026-12-13 1.0.59 Games: AMD graphics firmware, low input lag for fullscreen games
 2026-12-13 1.0.60 Clover: Restart into Clover on the power screen and in Settings (firmware one-time boot, boot menu fallback)
+2026-12-13 1.0.61 Windows games: double-click just runs programs you've run before, .exe files registered with the system, add-to-Start, options under Open With
