@@ -518,7 +518,19 @@ class VeraBackend:
         fd, path = tempfile.mkstemp(suffix=".png")
         os.close(fd)
         try:
-            r = subprocess.run(["grim", "-s", "0.5", path], capture_output=True, text=True, timeout=10)
+            # Only the screen you're working on, at its normal (logical) size: sharp enough to read
+            # text without sending more pixels than the model can use.
+            cmd = ["grim", "-s", "0.5", path]
+            try:
+                mons = json.loads(subprocess.run(["hyprctl", "-j", "monitors"], capture_output=True, text=True, timeout=3).stdout or "[]")
+                m = next((m for m in mons if m.get("focused")), mons[0] if mons else None)
+                if m:
+                    w = (m["height"] if m.get("transform", 0) % 2 else m["width"])
+                    scale = min(1 / max(m.get("scale", 1), 1), 1920 / w)
+                    cmd = ["grim", "-o", m["name"], "-s", f"{scale:.3f}", path]
+            except (OSError, ValueError, subprocess.SubprocessError, KeyError):
+                pass
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
             if r.returncode != 0:
                 return "ERROR: " + r.stderr.strip()
             return base64.b64encode(Path(path).read_bytes()).decode()
