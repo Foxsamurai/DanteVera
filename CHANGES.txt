@@ -54,3 +54,4 @@
 2026-12-13 1.0.57 Desktop icons: grid fitted to the screen (columns fill it edge to edge, gaps widened), existing icons moved onto it
 2026-12-13 1.0.58 Wi-Fi after sleep: reload the Surface (mwifiex) driver around suspend, no power saving; Installing window says no internet right away
 2026-12-13 1.0.59 Games: AMD graphics firmware, low input lag for fullscreen games
+2026-12-13 1.0.60 Clover: Restart into Clover on the power screen and in Settings (firmware one-time boot, boot menu fallback)
