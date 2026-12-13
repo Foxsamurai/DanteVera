@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import desk, desktopapps
+from . import desk, desktopapps, wineapps
 
 HOME = Path.home()
 STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "dantevera"
@@ -55,7 +55,7 @@ def _source(app):
         return "Heroic"
     if "lutris:" in text:
         return "Lutris"
-    if "dantevera-windows-run" in text:
+    if "dantevera-windows-run" in text or wineapps.kind(app):
         return "Windows program"
     if "bottles" in text:
         return "Bottles"
@@ -110,7 +110,8 @@ class GamesBackend:
         else:
             games = [{"id": a["id"], "name": a["name"], "source": _source(a), "icon": desktopapps.icon_data_uri(a["icon"])}
                      for a in desktopapps.apps()
-                     if "Game" in a["categories"].split(";") and a["id"] not in NOT_GAMES]
+                     if ("Game" in a["categories"].split(";") or wineapps.kind(a) == "installed") and a["id"] not in NOT_GAMES
+                     and not a["name"].lower().startswith(("uninstall", "readme", "manual"))]
         for g in games:
             g["played"] = recent.get(g["id"], 0)
         flat = set() if self.fake else self._flatpaks()

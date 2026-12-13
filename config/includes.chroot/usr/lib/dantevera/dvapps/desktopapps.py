@@ -55,15 +55,18 @@ def apps():
     for d in APP_DIRS:
         if not d.is_dir():
             continue
-        for f in sorted(d.glob("*.desktop")):
+        # Subfolders too (Wine puts programs it installs in applications/wine/Programs/…);
+        # their id is the path with / turned into -, as the desktop menu standard says.
+        for f in sorted(d.rglob("*.desktop")):
+            app_id = str(f.relative_to(d)).replace("/", "-")
             e = _parse(f)
-            if e.get("Type") != "Application" or e.get("NoDisplay") == "true" or e.get("Hidden") == "true" or f.name in HIDDEN:
+            if e.get("Type") != "Application" or e.get("NoDisplay") == "true" or e.get("Hidden") == "true" or app_id in HIDDEN:
                 continue
             only = set(filter(None, e.get("OnlyShowIn", "").split(";")))
             never = set(filter(None, e.get("NotShowIn", "").split(";")))
             if (only and not only & desktops) or (never & desktops):
                 continue
-            found[f.name] = {"id": f.name, "path": str(f), "name": e.get("Name", f.stem),
+            found[app_id] = {"id": app_id, "path": str(f), "name": e.get("Name", f.stem),
                              "generic": e.get("GenericName", ""), "comment": e.get("Comment", ""),
                              "keywords": e.get("Keywords", ""), "icon": e.get("Icon", ""),
                              "categories": e.get("Categories", "")}
@@ -184,16 +187,38 @@ def launch_or_focus(app_id):
     return None
 
 
+def app_path(app_id):
+    """The .desktop file for an app id (also ids of files in subfolders, like Wine's)."""
+    for d in reversed(APP_DIRS):
+        p = d / app_id
+        if p.exists():
+            return p
+    a = next((a for a in apps() if a["id"] == app_id), None)
+    return Path(a["path"]) if a else None
+
+
+def apps_stamp():
+    """Changes when an app is installed or removed (also deep in subfolders, where Wine adds them)."""
+    out = []
+    for d in APP_DIRS:
+        if not d.is_dir():
+            out.append(0)
+            continue
+        m = d.stat().st_mtime
+        if d == DATA / "applications":
+            for root, _dirs, _files in os.walk(d):
+                m = max(m, os.stat(root).st_mtime)
+        out.append(int(m))
+    return tuple(out)
+
+
 def launch(app_id):
     """Start an app the way the desktop would (Gio handles Exec codes, terminals and Flatpaks)."""
     import gi
     gi.require_version("Gio", "2.0")
     from gi.repository import Gio
-    info = None
-    for d in APP_DIRS:
-        p = d / app_id
-        if p.exists():
-            info = Gio.DesktopAppInfo.new_from_filename(str(p))
+    p = app_path(app_id)
+    info = Gio.DesktopAppInfo.new_from_filename(str(p)) if p else None
     if info is None:
         info = Gio.DesktopAppInfo.new(app_id)
     if info is None:

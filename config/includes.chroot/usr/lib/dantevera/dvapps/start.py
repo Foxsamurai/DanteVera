@@ -41,7 +41,7 @@ class StartBackend:
         self._fake_pins = None
 
     def _dirs_stamp(self):
-        return tuple(int(d.stat().st_mtime) if d.is_dir() else 0 for d in desktopapps.APP_DIRS)
+        return desktopapps.apps_stamp()
 
     def rpc_apps(self):
         """All apps with icons. Cached until an app is installed or removed."""

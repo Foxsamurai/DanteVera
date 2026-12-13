@@ -406,6 +406,9 @@ class Sys:
         if not app:
             raise RuntimeError("App not found")
         path = app["path"]
+        from . import wineapps
+        if wineapps.kind(app):  # Windows programs: their own uninstaller, through Wine
+            return wineapps.uninstall(app)
         if "flatpak" in path:
             ref = app_id[:-8] if app_id.endswith(".desktop") else app_id
             subprocess.Popen(["dantevera-task", "flatpak-remove", ref], start_new_session=True)
