@@ -1,6 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Flash Station
-Comment=Flash ESP32 firmware
-Exec=dantevera-flash-station
-Icon=dantevera-flash

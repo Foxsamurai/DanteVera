@@ -15,7 +15,7 @@ function render() {
   state.groups.forEach((g) => {
     const grid = el('div', { class: 'grid' });
     state.apps.filter((a) => a.group === g).forEach((a) => {
-      const st = el('span', { class: 'state' }, a.installed ? [el('span', { class: 'led on' }), 'Installed'] : (a.source === 'apt' ? 'Debian' : 'Flathub'));
+      const st = el('span', { class: 'state' }, a.installed ? [el('span', { class: 'led on' }), 'Installed'] : ({ apt: 'Debian', anthropic: 'Anthropic' }[a.source] || 'Flathub'));
       const row = el('button', {
         type: 'button', class: 'app-row' + (a.installed ? ' installed' : ''), 'aria-pressed': String(picked.has(a.id)),
         disabled: a.installed || state.busy ? true : false,

@@ -13,6 +13,7 @@ APPS = [
     ("discord", "Discord", "Voice and text chat", "Talk and media", "flatpak", "com.discordapp.Discord"),
     ("spotify", "Spotify", "Music", "Talk and media", "flatpak", "com.spotify.Client"),
     ("obs", "OBS Studio", "Record and stream your screen", "Talk and media", "flatpak", "com.obsproject.Studio"),
+    ("claude", "Claude", "Anthropic's AI assistant: chat, Cowork and Claude Code", "Work", "anthropic", "claude-desktop"),
     ("libreoffice", "LibreOffice", "Documents, spreadsheets, slides", "Work", "flatpak", "org.libreoffice.LibreOffice"),
     ("vscode", "VS Code", "Code editor", "Work", "flatpak", "com.visualstudio.code"),
     ("gimp", "GIMP", "Photo and image editing", "Work", "flatpak", "org.gimp.GIMP"),
@@ -54,7 +55,8 @@ class GetAppsBackend:
         flat = self._flatpaks()
         have = set()
         for aid, _n, _d, _g, src, pkg in APPS:
-            if (src == "flatpak" and pkg in flat) or (src == "apt" and aid == "steam" and shutil.which("steam")):
+            if ((src == "flatpak" and pkg in flat) or (src == "apt" and aid == "steam" and shutil.which("steam"))
+                    or (src == "anthropic" and shutil.which(pkg))):
                 have.add(aid)
         return have
 
@@ -93,6 +95,17 @@ class GetAppsBackend:
             if apt:
                 lines += ["echo", 'echo "Installing Steam. Steam shows its license here: read it and choose whether to agree."',
                           "sudo apt update && sudo apt install " + " ".join(apt)]
+            if any(a[4] == "anthropic" for a in chosen):
+                # Anthropic's own apt repository (as in Claude's install guide), so Claude updates with
+                # the rest of the system.
+                lines += ["echo", 'echo "Installing Claude from Anthropic (it updates with your other updates)."',
+                          "sudo curl -fsSLo /usr/share/keyrings/claude-desktop-archive-keyring.asc "
+                          "https://downloads.claude.ai/claude-desktop/key.asc",
+                          'echo "deb [signed-by=/usr/share/keyrings/claude-desktop-archive-keyring.asc] '
+                          'https://downloads.claude.ai/claude-desktop/apt/stable stable main" '
+                          "| sudo tee /etc/apt/sources.list.d/claude-desktop.list >/dev/null",
+                          "sudo apt update && sudo apt install -y claude-desktop",
+                          'echo; echo "Open Claude from Start and sign in."']
             lines += ["echo", "read -rp 'Finished. Press Enter to close' _"]
             for a in chosen:
                 self.emit("progress", {"id": a[0], "status": "installing"})

@@ -123,6 +123,8 @@ case "${1:-start}" in
         [[ -f "$wp" ]] || wp="$DEFAULT_WP"
         set_key Desktop Wallpaper "$wp"
         set_key Desktop WorkAreaMargins "$(margins)"
+        # Icons stay exactly where they are put: moving one never shuffles the others.
+        set_key Desktop AllSticky true
         trust_launchers
         exec pcmanfm-qt --profile="$PROFILE" --desktop ;;
     save)
