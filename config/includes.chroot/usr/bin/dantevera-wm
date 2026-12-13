@@ -337,12 +337,17 @@ def focus_new(addr):
     c = next((c for c in desk.hypr_json("clients") or [] if c["address"] == addr), None)
     if not c or c["workspace"]["id"] < 0 or c.get("class") in NO_FOCUS:
         return
-    a = active()
-    if a and a["address"] == addr:
-        return
-    desk.hypr(f"dispatch focuswindow address:{addr}")
-    if c.get("floating"):
-        desk.hypr(f"dispatch alterzorder top,address:{addr}")
+    # Always ask, even when Hyprland already calls it the active window: if the desktop icons (or
+    # another panel) held the keyboard, the new window is shown as active but typing still goes to
+    # the desktop. Focusing it again moves the keyboard over. Checked twice, in case the app was slow.
+    for _ in range(2):
+        desk.hypr(f"dispatch focuswindow address:{addr}")
+        if c.get("floating"):
+            desk.hypr(f"dispatch alterzorder top,address:{addr}")
+        time.sleep(0.15)
+        a = active()
+        if a and a["address"] == addr:
+            break
 
 
 RUNNING = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dantevera-windows")
