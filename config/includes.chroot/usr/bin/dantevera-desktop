@@ -29,29 +29,43 @@ except (OSError, ValueError):
 side, top, bottom = 16, (32 if bar != "bottom" else 16), (32 if bar == "bottom" else 16)
 left = right = side
 try:
-    pts = [(int(a), int(b)) for a, b in re.findall(r"pos=@Point\((-?\d+) (-?\d+)\)", open(sys.argv[2]).read())]
-    xs, ys = sorted({x for x, _ in pts}), sorted({y for _, y in pts})
-    steps = [b - a for a, b in zip(xs, xs[1:]) if b - a > 40]
-    pitch = min(steps) if steps else 0
-    if not pitch and xs:
-        # Icons in one column only: it sits a whole number of columns from the grid's left edge
-        # (the current left margin). Cells are about as wide as they are tall, so pick the count
-        # whose width is closest to the row height.
-        cur = re.search(r"^WorkAreaMargins=(\d+)", open(sys.argv[3]).read(), re.M)
-        span = xs[-1] - (int(cur.group(1)) if cur else side)
+    import math, os
+    cache = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "dantevera", "desktop-column")
+    pitch = 0
+    try:  # learned once, then kept: saved positions can mix older margins and mislead
+        pitch = int(open(cache).read().strip())
+    except (OSError, ValueError):
+        pass
+    if not 80 <= pitch <= 260:
+        pitch = 0
+        pts = [(int(a), int(b)) for a, b in re.findall(r"pos=@Point\((-?\d+) (-?\d+)\)", open(sys.argv[2]).read())]
+        xs, ys = sorted({x for x, _ in pts}), sorted({y for _, y in pts})
         vsteps = [b - a for a, b in zip(ys, ys[1:]) if b - a > 40]
-        if span > 40 and vsteps:
-            row = min(vsteps)
-            k = min(range(1, 40), key=lambda k: abs(span / k - row))
-            if abs(span / k - round(span / k)) < 0.01:
-                pitch = round(span / k)
+        row = min(vsteps) if vsteps else 0
+        cur = re.search(r"^WorkAreaMargins=(\d+)", open(sys.argv[3]).read(), re.M)
+        left0 = int(cur.group(1)) if cur else side
+        # Every icon sits a whole number of columns from the grid's left edge; columns are about as
+        # wide as rows are tall. Take the width that fits every icon's place.
+        spans = [x - left0 for x in xs if x - left0 > 40]
+        best = None
+        for span in spans:
+            for k in range(1, 40):
+                w = span / k
+                if 80 <= w <= 260 and abs(w - round(w)) < 0.01 and \
+                        all(abs((x - left0) / round(w) - round((x - left0) / round(w))) < 0.01 for x in xs):
+                    if best is None or (row and abs(round(w) - row) < abs(best - row)):
+                        best = round(w)
+        if best and (not row or abs(best - row) < row * 0.4):
+            pitch = best
+            os.makedirs(os.path.dirname(cache), exist_ok=True)
+            open(cache, "w").write(str(pitch))
     mons = json.loads(subprocess.run(["hyprctl", "-j", "monitors"], capture_output=True, text=True, timeout=3).stdout or "[]")
     m = min(mons, key=lambda m: m["id"]) if mons else None
     if pitch and m:
         w = (m["height"] if m.get("transform", 0) % 2 else m["width"]) / m["scale"]
         spare = (w - 2 * side) % pitch
-        left = right = side + int(spare // 2)
-except (OSError, ValueError, subprocess.SubprocessError, KeyError):
+        left = right = side + min(int(spare // 2), pitch // 2)
+except (OSError, ValueError, subprocess.SubprocessError, KeyError, AttributeError):
     pass
 print(f"{left}, {top}, {right}, {bottom}")
 PY
