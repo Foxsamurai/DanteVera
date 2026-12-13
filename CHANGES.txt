@@ -65,3 +65,4 @@
 2026-12-13 1.0.68 Windows opening partly off-screen slide into view; screenshot freezes the screen while you pick an area; Store installs Steam from Flathub (no terminal)
 2026-12-13 1.0.69 Installer: carry boot loader packages on the ISO and give them to Calamares' boot loader step, so installing works without internet
 2026-12-13 1.0.70 Problem report: window helper log and on-screen layers, to track down focus problems
+2026-12-13 1.0.71 Games app: library A-Z with search, Play again, launchers that open or install in one click (Steam, Heroic, Minecraft Bedrock, Lutris, Bottles, ProtonPlus), Windows programs, Will it run?, controllers, power mode; Minecraft Bedrock in the Store
