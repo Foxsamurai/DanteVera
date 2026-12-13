@@ -47,14 +47,6 @@ case "${1:-}" in
         if [[ ! -f /etc/apt/sources.list.d/dantevera.sources ]] && command -v dantevera-settings >/dev/null; then
             exec dantevera-settings update
         fi
-        script='
-echo "Updating DanteVera."
-if [ -f /etc/timeshift/timeshift.json ]; then echo "A snapshot is taken first, so you can undo this from Update → Snapshots."; fi
-echo
-sudo apt update && sudo apt full-upgrade
-if command -v flatpak >/dev/null; then echo; echo "Updating apps (Flatpak)…"; flatpak update -y; fi
-pkill -RTMIN+9 waybar
-echo; read -rp "All done. Press Enter to close" _'
-        dantevera-terminal --title "Update DanteVera" -e bash -lc "$script" ;;
+        exec dantevera-task update ;;
     *) sed -n '2,5p' "$0"; exit 1 ;;
 esac

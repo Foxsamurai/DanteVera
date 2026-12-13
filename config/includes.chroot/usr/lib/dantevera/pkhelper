@@ -1,0 +1,69 @@
+#!/bin/bash
+# DanteVera's software helper. Runs as root through pkexec (the password box), only for the jobs
+# listed here, and prints progress for the Installing window (dantevera-task):
+#   STEP <text>        what is happening now, in plain words
+#   pmstatus/dlstatus  apt's own progress lines (percent)
+# Jobs: update | install PKG... | deb FILE | remove PKG... | repair | claude
+set -uo pipefail
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+REPO="https://foxsamurai.github.io/DanteVera"
+APT=(apt-get -y -q -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o APT::Status-Fd=3)
+step() { echo "STEP $*"; }
+apt_() { "${APT[@]}" "$@" 3>&1; }
+valid_pkgs() {
+    local p
+    (( $# )) || { echo "No apps named"; exit 2; }
+    for p in "$@"; do [[ "$p" =~ ^[a-z0-9][a-z0-9.+-]*(:[a-z0-9]+)?$ ]] || { echo "Not an app name: $p"; exit 2; }; done
+}
+refresh() { step "Checking for the newest versions"; apt_ update; }
+
+job="${1:-}"; shift || true
+case "$job" in
+    update)
+        refresh || exit 1
+        step "Installing updates"
+        apt_ full-upgrade || exit 1
+        apt_ autoremove || true ;;
+    install)
+        valid_pkgs "$@"
+        refresh || exit 1
+        step "Installing"
+        apt_ install "$@" || exit 1 ;;
+    remove)
+        valid_pkgs "$@"
+        # Safety: only remove what was asked for, never other software that depends on it.
+        n=$(apt-get -s remove "$@" 2>/dev/null | grep -c '^Remv ')
+        if (( n > $# )); then
+            echo "Removing this would also remove $((n - $#)) other program(s), so it was stopped."
+            exit 3
+        fi
+        step "Removing"
+        apt_ remove "$@" || exit 1 ;;
+    deb)
+        f="${1:-}"
+        [[ -f "$f" && "$f" == *.deb ]] || { echo "Not an app package: $f"; exit 2; }
+        refresh || true
+        step "Installing $(basename "$f")"
+        apt_ install "$(realpath "$f")" || exit 1 ;;
+    repair)
+        step "Turning DanteVera updates back on"
+        tmp=$(mktemp --suffix=.deb)
+        wget -qO "$tmp" "$REPO/dantevera-archive-keyring.deb" || { echo "Couldn't reach the update server"; exit 1; }
+        apt_ install --reinstall "$tmp" || exit 1
+        rm -f "$tmp"
+        refresh || exit 1
+        step "Installing updates"
+        apt_ full-upgrade || exit 1 ;;
+    claude)
+        step "Adding Anthropic's app source"
+        curl -fsSLo /usr/share/keyrings/claude-desktop-archive-keyring.asc \
+            https://downloads.claude.ai/claude-desktop/key.asc || { echo "Couldn't reach Anthropic"; exit 1; }
+        echo "deb [signed-by=/usr/share/keyrings/claude-desktop-archive-keyring.asc] https://downloads.claude.ai/claude-desktop/apt/stable stable main" \
+            > /etc/apt/sources.list.d/claude-desktop.list
+        refresh || exit 1
+        step "Installing Claude"
+        apt_ install claude-desktop || exit 1 ;;
+    *)
+        sed -n '2,7p' "$0"; exit 2 ;;
+esac
+step "Done"

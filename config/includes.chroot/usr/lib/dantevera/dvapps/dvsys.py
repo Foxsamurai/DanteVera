@@ -408,7 +408,7 @@ class Sys:
         path = app["path"]
         if "flatpak" in path:
             ref = app_id[:-8] if app_id.endswith(".desktop") else app_id
-            terminal("Uninstall " + app["name"], f"flatpak uninstall -y {ref} && echo && echo 'Removed {app['name']}.'")
+            subprocess.Popen(["dantevera-task", "flatpak-remove", ref], start_new_session=True)
             return
         code, owner = run(["dpkg-query", "-S", path])
         pkg = owner.split(":", 1)[0] if code == 0 else ""
@@ -416,7 +416,7 @@ class Sys:
             raise RuntimeError("This app wasn't installed as a package, so it can't be removed here")
         if pkg.startswith("dantevera") or pkg in ("hyprland", "waybar", "thunar"):
             raise RuntimeError("This is part of DanteVera and can't be removed")
-        terminal("Uninstall " + app["name"], f"echo 'Removing {app['name']} (package {pkg}).'\necho\nsudo apt remove {pkg}")
+        subprocess.Popen(["dantevera-task", "remove", pkg], start_new_session=True)
 
     def defaults(self):
         try:

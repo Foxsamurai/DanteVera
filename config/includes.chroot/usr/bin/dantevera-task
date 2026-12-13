@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""The Installing window: update or install with a progress bar instead of a terminal.
+Usage: dantevera-task update | install PKG... | remove PKG... | deb FILE | repair | claude | flatpak APPID...
+Add --serve to open it in a browser instead (DV_FAKE=1 pretends)."""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
+argv = sys.argv[1:]
+if "--serve" in argv:  # --serve PORT is for testing in a browser, not part of the job
+    i = argv.index("--serve")
+    argv = argv[:i] + argv[i + 2:]
+args = [a for a in argv if not a.startswith("--")]
+if args and args[0] == "deb" and len(args) > 1:
+    args[1] = os.path.realpath(args[1])
+os.environ["DV_TASK"] = json.dumps(args or ["update"])
+from dvapps.webapp import run  # noqa: E402
+from dvapps.tasks import TaskBackend  # noqa: E402
+
+run("task", TaskBackend, "Installing", size=(560, 340))

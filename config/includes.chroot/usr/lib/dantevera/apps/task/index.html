@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Installing</title>
+<link rel="stylesheet" href="../shared/dv.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <img class="logo" src="../shared/lens-mark.svg" alt="">
+    <h1 id="title">Installing</h1>
+    <span class="grow"></span>
+    <span id="led" class="led amber"></span>
+  </header>
+  <main class="main">
+    <p id="what" class="what"></p>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="fill" class="fill"></div></div>
+    <p id="status" class="status">Getting ready</p>
+    <p id="message" class="message" hidden></p>
+    <details id="details"><summary>Show details</summary><pre id="log" class="log"></pre></details>
+  </main>
+  <footer class="foot">
+    <span class="hint" id="hint">You can keep using the computer while this runs.</span>
+    <span class="grow"></span>
+    <button id="close" type="button" class="primary" hidden>Close</button>
+  </footer>
+</div>
+<script src="../shared/dv.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

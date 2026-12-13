@@ -17,21 +17,14 @@ case "${name,,}" in
     *.deb)
         pkg=$(dpkg-deb -f "$file" Package 2>/dev/null); ver=$(dpkg-deb -f "$file" Version 2>/dev/null)
         [[ -n "$pkg" ]] || { notify-send -i dantevera "Install app" "$name isn't a working app package."; exit 1; }
-        desc=$(dpkg-deb -f "$file" Description 2>/dev/null | head -1)
         choice=$(ask "Install \"$pkg\" $ver?" "Install (asks for your password)" "Cancel") || exit 0
         [[ "$choice" == Install* ]] || exit 0
-        # shellcheck disable=SC2016  # the inner script gets its values as $1 $2 $3
-        exec dantevera-terminal --title "Install $pkg" -e bash -c '
-            echo "Installing $1 ${2:+— $2}"; echo
-            echo "Only install apps from places you trust: they get full access to this computer."; echo
-            if sudo apt-get install -y "$3"; then echo; echo "Done. Find it in Start."; else echo; echo "It didn'"'"'t install. The lines above say why."; fi
-            echo; read -rp "Press Enter to close" _' _ "$pkg" "$desc" "$file" ;;
+        exec dantevera-task deb "$file" ;;
     *.appimage)
         if ! ldconfig -p 2>/dev/null | grep -q 'libfuse.so.2'; then
             choice=$(ask "\"$name\" needs AppImage support first" "Install AppImage support (asks for your password)" "Cancel") || exit 0
             [[ "$choice" == Install* ]] || exit 0
-            # shellcheck disable=SC2016
-            dantevera-terminal --title "AppImage support" -e bash -c 'sudo apt-get install -y libfuse2t64; echo; read -rp "Press Enter to close" _'
+            dantevera-task install libfuse2t64
         fi
         if [[ ! -x "$file" ]]; then
             choice=$(ask "Run \"$name\"?" "Run it" "Run it and add it to Start" "Cancel") || exit 0

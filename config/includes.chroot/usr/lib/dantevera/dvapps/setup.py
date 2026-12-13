@@ -192,6 +192,24 @@ class SetupBackend:
         return dict(st, busy=self.busy, desk=self._desk_state())
 
     # ---------------------------------------------------------------- actions
+    def _task(self, key, job, after=None):
+        """Run a software job in the Installing window (progress bar, password box), then call after."""
+        if self.busy:
+            raise RuntimeError("Another setup step is still running")
+        self.busy = key
+
+        def work():
+            try:
+                if not self.fake:
+                    subprocess.run(["dantevera-task", *job])
+                if after:
+                    after()
+            finally:
+                self.busy = None
+                self.emit("changed", {"key": key})
+        threading.Thread(target=work, daemon=True).start()
+        return {"started": True}
+
     def _terminal(self, key, title, script, after=None):
         if self.busy:
             raise RuntimeError("Another setup step is still running")
@@ -287,18 +305,7 @@ restart_windows
 """
             return self._terminal(key, "Restart into Windows", script)
         if key == "repair_updates":
-            script = """set -e
-echo "Turning DanteVera updates back on (adds the signed update source from foxsamurai.github.io)."
-echo
-wget -qO /tmp/dv-key.deb https://foxsamurai.github.io/DanteVera/dantevera-archive-keyring.deb
-sudo apt-get install -y --reinstall /tmp/dv-key.deb
-sudo apt-get update
-echo
-sudo apt-get -y full-upgrade
-echo
-echo "Done. Log out and back in to finish."
-"""
-            return self._terminal(key, "Turn on updates", script)
+            return self._task(key, ["repair"])
         if key == "surface":
             return self._terminal(key, "Surface support", SURFACE_SCRIPT, lambda: fake_set(surface_kernel=True))
         if key == "titlebars":
@@ -314,11 +321,9 @@ echo "Done. Log out and back in to finish."
                 self.emit("changed", {"key": key})
                 return {"ok": True}
             if st["titlebars_how"] == "package":
-                script = """echo "Installing DanteVera's title bars (made for your Hyprland version)."
-echo
-sudo apt-get update && sudo apt-get install -y dantevera-hyprbars && dantevera-desk titlebars on >/dev/null && echo && echo "Done. Windows now have title bars."
-"""
-                return self._terminal(key, "Title bars", script, lambda: self.fake and self._fake_desk.update(titlebars=True))
+                return self._task(key, ["install", "dantevera-hyprbars"],
+                                  lambda: self.fake and self._fake_desk.update(titlebars=True) or
+                                  (desk.hyprbars_installed() and desk.set_value("titlebars", True)))
             return self._terminal(key, "Title bars", "/usr/lib/dantevera/titlebars-setup",
                                   lambda: self.fake and self._fake_desk.update(titlebars=True))
         if key == "pins":

@@ -27,7 +27,7 @@ case "$choice" in
     "Run it and make a problem report")
         report=1; choice="Run it" ;;
     "Install game support first (graphics and video, asks for your password)")
-        dantevera-terminal --title "Game support" -e bash -lc 'echo "Installing what Windows games need: 32-bit graphics (OpenGL, Vulkan), DXVK and video/music support."; echo; sudo apt-get update && sudo apt-get install -y "$@"; echo; echo "Done. Open the program again."; echo; read -rp "Press Enter to close" _' _ "${missing[@]}"
+        dantevera-task install "${missing[@]}"
         exit 0 ;;
     *) exit 0 ;;
 esac

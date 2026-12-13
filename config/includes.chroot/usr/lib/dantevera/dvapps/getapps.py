@@ -87,29 +87,17 @@ class GetAppsBackend:
                 return
             flat = [a[5] for a in chosen if a[4] == "flatpak"]
             apt = [a[5] for a in chosen if a[4] == "apt"]
-            lines = ['echo "DanteVera · Store"', "echo"]
-            if flat:
-                lines += ['echo "Installing from Flathub: ' + " ".join(a[1] for a in chosen if a[4] == "flatpak") + '"',
-                          "flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo",
-                          "flatpak install -y --user flathub " + " ".join(flat)]
-            if apt:
-                lines += ["echo", 'echo "Installing Steam. Steam shows its license here: read it and choose whether to agree."',
-                          "sudo apt update && sudo apt install " + " ".join(apt)]
-            if any(a[4] == "anthropic" for a in chosen):
-                # Anthropic's own apt repository (as in Claude's install guide), so Claude updates with
-                # the rest of the system.
-                lines += ["echo", 'echo "Installing Claude from Anthropic (it updates with your other updates)."',
-                          "sudo curl -fsSLo /usr/share/keyrings/claude-desktop-archive-keyring.asc "
-                          "https://downloads.claude.ai/claude-desktop/key.asc",
-                          'echo "deb [signed-by=/usr/share/keyrings/claude-desktop-archive-keyring.asc] '
-                          'https://downloads.claude.ai/claude-desktop/apt/stable stable main" '
-                          "| sudo tee /etc/apt/sources.list.d/claude-desktop.list >/dev/null",
-                          "sudo apt update && sudo apt install -y claude-desktop",
-                          'echo; echo "Open Claude from Start and sign in."']
-            lines += ["echo", "read -rp 'Finished. Press Enter to close' _"]
             for a in chosen:
                 self.emit("progress", {"id": a[0], "status": "installing"})
-            subprocess.run(["dantevera-terminal", "--title", "Store", "-e", "bash", "-lc", "\n".join(lines)])
+            if flat:
+                subprocess.run(["dantevera-task", "flatpak", *flat])
+            if any(a[4] == "anthropic" for a in chosen):
+                subprocess.run(["dantevera-task", "claude"])
+            if apt:  # Steam shows its license, which needs a terminal to read and accept
+                lines = ['echo "Installing Steam. Steam shows its license here: read it and choose whether to agree."',
+                         "sudo apt update && sudo apt install " + " ".join(apt),
+                         "echo", "read -rp 'Finished. Press Enter to close' _"]
+                subprocess.run(["dantevera-terminal", "--title", "Store", "-e", "bash", "-lc", "\n".join(lines)])
             have = self._installed()
             for a in chosen:
                 self.emit("progress", {"id": a[0], "status": "done" if a[0] in have else "failed"})
