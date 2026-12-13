@@ -56,3 +56,4 @@
 2026-12-13 1.0.59 Games: AMD graphics firmware, low input lag for fullscreen games
 2026-12-13 1.0.60 Clover: Restart into Clover on the power screen and in Settings (firmware one-time boot, boot menu fallback)
 2026-12-13 1.0.61 Windows games: double-click just runs programs you've run before, .exe files registered with the system, add-to-Start, options under Open With
+2026-12-13 1.0.62 Vera: recommend a model that fits the NVIDIA card's memory (much faster)
