@@ -271,6 +271,13 @@ class SettingsBackend:
             row("Kernel", "Newest kernel from Debian backports: helps with very new hardware. The current one stays as a backup.",
                 buttons(("Use newer kernel", "setup", "kernel")), info(st["kernel"] + (" · Secure Boot on" if st["secure_boot"] else ""))),
         ]
+        from .setup import missing_drivers
+        d = [] if self.fake else missing_drivers()
+        rows.insert(1, row("Drivers for your devices",
+                           "DanteVera checks the hardware in this computer and anything plugged in against Debian's driver list."
+                           + (f" Suggested: {', '.join(d[:6])}{'…' if len(d) > 6 else ''}." if d else ""),
+                           buttons((f"Install {len(d)} driver{'s' if len(d) > 1 else ''}", "setup", "drivers", True)) if d else None,
+                           warn(f"{len(d)} to install") if d else ok("Everything found has its driver")))
         if st["surface"]:
             rows.insert(0, row(f"{st['surface']} support", "Touch screen, pen, cameras, battery and buttons need the Surface kernel from the linux-surface project."
                                + (" The Surface Book's screen detach button works too." if st["surface"].startswith("Surface Book") else ""),

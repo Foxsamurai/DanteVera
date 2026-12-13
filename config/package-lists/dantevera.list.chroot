@@ -11,6 +11,8 @@ hypridle
 hyprpolkitagent
 # backup password box (polkit agent) if Hyprland's isn't available
 lxqt-policykit
+# Finds drivers and firmware for the hardware in the computer (Settings → Drivers & hardware)
+isenkram-cli
 hyprland-guiutils
 xdg-desktop-portal-hyprland
 xdg-desktop-portal-gtk

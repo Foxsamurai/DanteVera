@@ -255,3 +255,11 @@ on('changed', async () => { if (current && $('modal').hidden) show(await call('p
   const start = new URLSearchParams(location.search).get('page') || (window.DV_START_PAGE) || 'system';
   go(start, true);
 })();
+
+// Coming back to Settings (for example after the Installing window closes): refresh pages that
+// show live status, so "Install updates" turns into "You're up to date" without signing out.
+const LIVE_PAGES = new Set(['update', 'apps', 'hardware', 'wifi', 'bluetooth']);
+window.addEventListener('focus', async () => {
+  if (!current || !LIVE_PAGES.has(current.id) || document.querySelector('.working')) return;
+  try { const p = await call('page', { id: current.id }); if (current && p.id === current.id) show(p, false); } catch (e) { /* keep what's shown */ }
+});

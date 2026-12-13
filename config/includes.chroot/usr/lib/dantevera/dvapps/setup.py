@@ -73,6 +73,35 @@ def gpu_info():
     return vendor, gpus
 
 
+_drivers_cache = {"at": 0.0, "list": []}
+
+
+def missing_drivers(fresh=False):
+    """Cached for 5 minutes: the lookup takes a few seconds."""
+    import time
+    if fresh or time.monotonic() - _drivers_cache["at"] > 300:
+        _drivers_cache.update(at=time.monotonic(), list=_missing_drivers())
+    return _drivers_cache["list"]
+
+
+def _missing_drivers():
+    """Driver and firmware packages Debian suggests for the hardware in (or plugged into) this
+    computer, that aren't installed yet. Uses isenkram, which matches each device's ID against
+    Debian's package list. NVIDIA and Surface have their own buttons, so they're left out."""
+    if not shutil.which("isenkram-lookup"):
+        return []
+    code, out = sh(["isenkram-lookup"], 60)
+    if code != 0:
+        return []
+    pkgs = [p.strip() for p in out.splitlines() if re.fullmatch(r"[a-z0-9][a-z0-9.+-]+", p.strip())]
+    pkgs = [p for p in pkgs if not p.startswith(("nvidia", "linux-image", "linux-headers"))]
+    if not pkgs:
+        return []
+    code, out = sh(["dpkg-query", "-W", "-f=${Package} ${Status}\\n", *pkgs], 20)
+    have = {line.split()[0] for line in out.splitlines() if "ok installed" in line}
+    return [p for p in pkgs if p not in have]
+
+
 def nvidia_recommendation():
     code, out = sh(["nvidia-detect"], timeout=20)
     m = re.search(r"recommended to install the\s+(\S+)", out)
@@ -316,6 +345,11 @@ fi
 echo "Couldn't set Clover for the next start. Restart and pick Clover in the boot menu instead."
 """
             return self._terminal(key, "Restart into Clover", script)
+        if key == "drivers":
+            pkgs = missing_drivers(fresh=True)
+            if not pkgs:
+                return {"started": False}
+            return self._task(key, ["install", *pkgs], lambda: missing_drivers(fresh=True))
         if key == "repair_updates":
             return self._task(key, ["repair"])
         if key == "surface":
