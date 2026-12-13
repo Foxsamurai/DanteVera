@@ -47,3 +47,4 @@
 2026-12-12 1.0.50 Version rule: 1.0.N fixes, 1.1 feature batches, 2.0 for Debian 14; start-version helper; os-release follows VERSION
 2026-12-13 1.0.51 Clover-safe installs: never overwrite the EFI fallback loader, add a Clover boot menu entry; calculator and camera apps
 2026-12-13 1.0.52 Desktop icons: measure the column width from a single column of icons too
+2026-12-13 1.0.53 Store: Claude; tidy desktop (Firefox and Trash only), icons stay where they're put
