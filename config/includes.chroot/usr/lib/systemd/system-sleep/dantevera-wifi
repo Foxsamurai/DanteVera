@@ -1,0 +1,25 @@
+#!/bin/sh
+# DanteVera: Wi-Fi that comes back after sleep.
+# Some Wi-Fi chips, above all the Marvell one in Surface laptops (driver mwifiex), often hang after
+# the lid is closed: no internet, and anything that touches the network waits and seems frozen.
+# Unloading the driver before sleep and loading it fresh afterwards avoids that.
+case "$1/$2" in
+    pre/*)
+        if lsmod | grep -q '^mwifiex_pcie'; then
+            echo mwifiex > /run/dantevera-wifi-reload
+            modprobe -r mwifiex_pcie 2>/dev/null || true
+        fi ;;
+    post/*)
+        if [ -f /run/dantevera-wifi-reload ]; then
+            rm -f /run/dantevera-wifi-reload
+            modprobe mwifiex_pcie 2>/dev/null || true
+            # power saving on this chip is a common cause of drop-outs
+            sleep 3
+            for dev in /sys/class/net/*/wireless; do
+                d=$(basename "$(dirname "$dev")")
+                iw dev "$d" set power_save off 2>/dev/null || true
+            done
+            nmcli radio wifi on 2>/dev/null || true
+        fi ;;
+esac
+exit 0

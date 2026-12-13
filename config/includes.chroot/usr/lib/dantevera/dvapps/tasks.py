@@ -23,6 +23,15 @@ TITLES = {
 }
 
 
+def online():
+    """True unless NetworkManager is sure there's no connection (asks quickly, never waits long)."""
+    try:
+        r = subprocess.run(["nmcli", "-t", "networking", "connectivity"], capture_output=True, text=True, timeout=5)
+        return r.stdout.strip() != "none"
+    except (OSError, subprocess.SubprocessError):
+        return True
+
+
 def friendly_error(log):
     """Turn the last lines of a failed job into one sentence a person can act on."""
     text = "\n".join(log[-40:])
@@ -102,6 +111,10 @@ class TaskBackend:
         _title, ok_msg, fail_msg = TITLES.get(kind, TITLES["install"])
         self._set(running=True)
         try:
+            if kind not in ("remove", "flatpak-remove") and not self.fake and not online():
+                self._set(running=False, done=True, ok=False, status="No internet",
+                          message="You're not connected to the internet. Connect (Wi-Fi is in the top-right corner) and try again.")
+                return
             if self.fake:
                 for i in range(0, 101, 10):
                     self._line(f"pmstatus:demo:{i}:Installing demo package")
