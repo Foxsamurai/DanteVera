@@ -1,20 +1,5 @@
 Package: dantevera-archive-keyring
 Architecture: all
-Version: 1.0.72
-Priority: optional
-Section: misc
-Maintainer: DanteVera <dantevera@localhost>
-Filename: pool/main/dantevera-archive-keyring_1.0.72_all.deb
-Size: 1148
-MD5sum: 47915bacd99d747c142343e4bc771734
-SHA1: fe9f86f1316c67bfefc0d2dc13cfa4a37b5103c2
-SHA256: 32f985fe79952e4d88bb10eed090806f56cde2b24a386ad39b68588781f5a774
-SHA512: 9ef60454e266c4b8b4933b8a8ad02112123ef86baf36ff1ffa75c56674eaa2f718606eddf201da92c6ea389ab2210ab05ecb7e8d18e13811881859f87c11f0af
-Description: DanteVera update source and signing key
- Lets apt download DanteVera updates from https://foxsamurai.github.io/DanteVera and checks they were signed by you.
-
-Package: dantevera-archive-keyring
-Architecture: all
 Version: 1.0.73
 Priority: optional
 Section: misc
@@ -40,6 +25,21 @@ MD5sum: f61b201886776ae1eca6f9144cf3a04c
 SHA1: 48e18facce86c2eee861c4d85fcf99be0a7cd692
 SHA256: 1cfc1d75d2b9ca607264f73778c396ab5cfcfca9b7cf1e53007c24d316226195
 SHA512: 2be0ed6644e20fe69555fc35b3df11182d1e33451429d84b499d993056c12565d1e9f83b8703a2c06ab8e652804f3394445bbea9be5379379f6656fa4e81eb37
+Description: DanteVera update source and signing key
+ Lets apt download DanteVera updates from https://foxsamurai.github.io/DanteVera and checks they were signed by you.
+
+Package: dantevera-archive-keyring
+Architecture: all
+Version: 1.0.75
+Priority: optional
+Section: misc
+Maintainer: DanteVera <dantevera@localhost>
+Filename: pool/main/dantevera-archive-keyring_1.0.75_all.deb
+Size: 1146
+MD5sum: 4212c7a25c6e99984057d2baae9685dc
+SHA1: f2c931dbc2f94ffeb934eb98757c59db7783e18a
+SHA256: fc876b0c336939ad048b602b9f26b122bb03dbde3494b14b94d2f17d8d1c10c5
+SHA512: 3cde1248376491b139df5c1ae9a315245bc64d1b672d11fb2beaf83ebd97b03eb01b12a509cb56c66705b1dca82fe29f873a14dc5b0f8a9da0b6c8121acc5f04
 Description: DanteVera update source and signing key
  Lets apt download DanteVera updates from https://foxsamurai.github.io/DanteVera and checks they were signed by you.
 
@@ -79,25 +79,6 @@ X-Hyprland-Version: 0.55.2+ds-1~bpo13+1
 
 Package: dantevera
 Architecture: all
-Version: 1.0.72
-Priority: optional
-Section: misc
-Maintainer: DanteVera <dantevera@localhost>
-Installed-Size: 4124
-Depends: python3, bash, python3-gi, gir1.2-gtk-4.0, gir1.2-webkit-6.0
-Recommends: dantevera-archive-keyring, xfce4-terminal, zenity, xdg-utils, gsettings-desktop-schemas, libglib2.0-bin, rfkill, usb-modeswitch, iw, deja-dup, network-manager-config-connectivity-debian, gnupg, iio-sensor-proxy, wvkbd, dantevera-hyprbars, dantevera-dxvk, firmware-amd-graphics, lxqt-policykit, isenkram-cli, libfuse2t64, unar, fonts-crosextra-carlito, fonts-crosextra-caladea, tumbler, ffmpegthumbnailer
-Filename: pool/main/dantevera_1.0.72_all.deb
-Size: 1574224
-MD5sum: 26fbf39b3892b9c781f0d19f21f5df8c
-SHA1: 3fb53f5c91c9d929c520f4791417fed0ea1369d8
-SHA256: f7ad49c0672f790ee8bd876b1ba21cd068231983bc156e09b27720da3f968f25
-SHA512: dd4ecb6fd4a0a11b982b8c069e5f7b7e65aba8def013318752e0722f5842e3a7f78b5932ab2b9d80f778a3880de8d28da5267d6c9483b4b8c4ecdd3e68859721
-Description: DanteVera desktop, apps and Vera
- Everything DanteVera adds to Debian: the Lab Instrument desktop, Vera, Glove Studio,
- Flash Station, Setup, Get apps, the menu, themes, icons and system services.
-
-Package: dantevera
-Architecture: all
 Version: 1.0.73
 Priority: optional
 Section: misc
@@ -130,6 +111,25 @@ MD5sum: 865125cb033b0c5f04817db7fef94973
 SHA1: 0504595912b4a092d1f2ecedb06e6a33a9336caa
 SHA256: 114a3eb31ece7912bfc65625a32b6f0bb044b42fc857f39053c935768e9b8be6
 SHA512: 33ac4c38e5dd7f41c2b757f5455ef6caeecd2a98e4c57537e6384230c51ddbba614451bcaa133825ec0471c0fedcca0f994f9bfad1bdaa0b8702d05fa37a4135
+Description: DanteVera desktop, apps and Vera
+ Everything DanteVera adds to Debian: the Lab Instrument desktop, Vera, Glove Studio,
+ Flash Station, Setup, Get apps, the menu, themes, icons and system services.
+
+Package: dantevera
+Architecture: all
+Version: 1.0.75
+Priority: optional
+Section: misc
+Maintainer: DanteVera <dantevera@localhost>
+Installed-Size: 4144
+Depends: python3, bash, python3-gi, gir1.2-gtk-4.0, gir1.2-webkit-6.0
+Recommends: dantevera-archive-keyring, xfce4-terminal, zenity, xdg-utils, gsettings-desktop-schemas, libglib2.0-bin, rfkill, usb-modeswitch, iw, deja-dup, network-manager-config-connectivity-debian, gnupg, iio-sensor-proxy, wvkbd, dantevera-hyprbars, dantevera-dxvk, firmware-amd-graphics, lxqt-policykit, isenkram-cli, libfuse2t64, unar, fonts-crosextra-carlito, fonts-crosextra-caladea, tumbler, ffmpegthumbnailer
+Filename: pool/main/dantevera_1.0.75_all.deb
+Size: 1575856
+MD5sum: bbb81c5382a31101492d42ed7ca7337d
+SHA1: c9a0d2218ddd537c40fc2bf5cfd6f350dadb747e
+SHA256: b33de2bf68da819273bfc078dd14248531a96d4f05917d3d5f1fd15bff3c9387
+SHA512: df5d3ba6ff9ec5a89071aa270e88bb3882879430353e99daf3d39476fd72e401cc75477470b8d5312bf8ed41e7bb58918061c427e0f41c56780e2e6ba3246143
 Description: DanteVera desktop, apps and Vera
  Everything DanteVera adds to Debian: the Lab Instrument desktop, Vera, Glove Studio,
  Flash Station, Setup, Get apps, the menu, themes, icons and system services.
