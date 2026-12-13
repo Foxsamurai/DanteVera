@@ -20,7 +20,7 @@ running() { pgrep -u "$USER" -f "pcmanfm-qt.*--desktop" >/dev/null; }
 # right-most column sits as close to the right edge as the first one does to the left. A little
 # more room goes on the taskbar's side. (pcmanfm-qt reads left, top, right, bottom.)
 margins() {
-    python3 - "$CFG/dantevera/desktop.json" "$CFG/pcmanfm-qt/$PROFILE/desktop-items-0.conf" <<'PY'
+    python3 - "$CFG/dantevera/desktop.json" "$CFG/pcmanfm-qt/$PROFILE/desktop-items-0.conf" "$SETTINGS" <<'PY'
 import json, re, subprocess, sys
 try:
     bar = json.load(open(sys.argv[1])).get("taskbar", "top")
@@ -29,9 +29,22 @@ except (OSError, ValueError):
 side, top, bottom = 16, (32 if bar != "bottom" else 16), (32 if bar == "bottom" else 16)
 left = right = side
 try:
-    xs = sorted({int(m.group(1)) for m in re.finditer(r"pos=@Point\((-?\d+) -?\d+\)", open(sys.argv[2]).read())})
+    pts = [(int(a), int(b)) for a, b in re.findall(r"pos=@Point\((-?\d+) (-?\d+)\)", open(sys.argv[2]).read())]
+    xs, ys = sorted({x for x, _ in pts}), sorted({y for _, y in pts})
     steps = [b - a for a, b in zip(xs, xs[1:]) if b - a > 40]
     pitch = min(steps) if steps else 0
+    if not pitch and xs:
+        # Icons in one column only: it sits a whole number of columns from the grid's left edge
+        # (the current left margin). Cells are about as wide as they are tall, so pick the count
+        # whose width is closest to the row height.
+        cur = re.search(r"^WorkAreaMargins=(\d+)", open(sys.argv[3]).read(), re.M)
+        span = xs[-1] - (int(cur.group(1)) if cur else side)
+        vsteps = [b - a for a, b in zip(ys, ys[1:]) if b - a > 40]
+        if span > 40 and vsteps:
+            row = min(vsteps)
+            k = min(range(1, 40), key=lambda k: abs(span / k - row))
+            if abs(span / k - round(span / k)) < 0.01:
+                pitch = round(span / k)
     mons = json.loads(subprocess.run(["hyprctl", "-j", "monitors"], capture_output=True, text=True, timeout=3).stdout or "[]")
     m = min(mons, key=lambda m: m["id"]) if mons else None
     if pitch and m:
