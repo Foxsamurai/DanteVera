@@ -44,8 +44,26 @@ def ram_gb():
     return 0
 
 
-# Best reasonable Gemma 4 size for this computer's memory: vision + tool calling in one model.
-def recommended_model(ram):
+def vram_gb():
+    """Memory on an NVIDIA graphics card (0 when there's none or its driver isn't installed)."""
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=5).stdout
+        return max((int(x) for x in out.split() if x.isdigit()), default=0) / 1024
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0
+
+
+# Best reasonable Gemma 4 size for this computer: vision + tool calling in one model. A model that
+# fits in the graphics card's own memory runs many times faster, so the card decides first.
+def recommended_model(ram, vram=None):
+    vram = vram_gb() if vram is None else vram
+    if vram >= 20:
+        return "gemma4:26b", "Gemma 4 26B · best quality · runs on your graphics card"
+    if vram >= 10:
+        return "gemma4:12b", "Gemma 4 12B · great balance · runs on your graphics card"
+    if vram >= 5.5:
+        return "gemma4:e4b", "Gemma 4 E4B · fits your graphics card, so it's quick"
     if ram >= 28:
         return "gemma4:26b", "Gemma 4 26B · best quality · 16–19 GB download"
     if ram >= 12:
