@@ -24,6 +24,7 @@ LAUNCHERS = [
     ("heroic", "Heroic", "Epic, GOG and Amazon games", "com.heroicgameslauncher.hgl", ["com.heroicgameslauncher.hgl.desktop"]),
     ("minecraft", "Minecraft Bedrock", "Bedrock Edition, with your Google Play copy",
      "io.mrarm.mcpelauncher", ["io.mrarm.mcpelauncher.desktop"]),
+    ("roblox", "Roblox (Sober)", "Roblox for Linux, through its Android version", "org.vinegarhq.Sober", ["org.vinegarhq.Sober.desktop"]),
     ("lutris", "Lutris", "Every other launcher, in one place", "net.lutris.Lutris", ["net.lutris.Lutris.desktop"]),
     ("bottles", "Bottles", "Windows programs that need extra setup", "com.usebottles.bottles", ["com.usebottles.bottles.desktop"]),
     ("protonplus", "ProtonPlus", "Newer Proton for games that need it", "com.vysp3r.ProtonPlus", ["com.vysp3r.ProtonPlus.desktop"]),

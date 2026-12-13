@@ -15,7 +15,8 @@ Software
 - Double-click a .deb to install it, an .AppImage to run it.
 
 Games
-- The Games app (Start, or the taskbar): the whole library A-Z with search (Steam, Heroic, Lutris games and Windows programs added to Start), Play again, Launchers (one click opens one, or gets it if missing: Steam, Heroic, Minecraft Bedrock, Lutris, Bottles, ProtonPlus), and tools: Run a Windows program, Will it run? (ProtonDB), Controllers, Wine settings, Power mode. Right-click a game to pin it.
+- The Games app (Start, or the taskbar): the whole library A-Z with search (Steam, Heroic, Lutris games and Windows programs added to Start), Play again, Launchers (one click opens one, or gets it if missing: Steam, Heroic, Minecraft Bedrock, Roblox (Sober), Lutris, Bottles, ProtonPlus), and tools: Run a Windows program, Will it run? (ProtonDB), Controllers, Wine settings, Power mode. Right-click a game to pin it.
+- Roblox: Roblox has no Linux version. Use Sober (Games → Launchers, or the Store): it runs the Android Roblox. "Roblox for Linux" apps from elsewhere and the Play button on roblox.com don't work.
 - Minecraft Bedrock: the Minecraft Bedrock launcher (unofficial) runs the Android version; you sign in with the Google account that bought Minecraft on Google Play. Very newest Minecraft updates may not work yet. Xbox friends joining is unreliable; joining servers by address works.
 - Steam (Proton) from the Store (Flathub version: no terminal, Steam shows its license itself); Heroic for Epic/GOG; Bottles for other Windows programs.
 - Windows .exe files: double-click. The first time a menu asks (Run it, add to Start, Wine's own graphics, problem report, install game support); later it just runs. Right-click → Open With → Windows program options shows the menu again. DXVK (Vulkan graphics) is used automatically.

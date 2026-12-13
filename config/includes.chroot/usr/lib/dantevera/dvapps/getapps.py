@@ -23,6 +23,7 @@ APPS = [
     ("steam", "Steam", "Games, with Proton for Windows games", "Games", "flatpak", "com.valvesoftware.Steam"),
     ("heroic", "Heroic", "Epic, GOG and Amazon games", "Games", "flatpak", "com.heroicgameslauncher.hgl"),
     ("minecraft", "Minecraft Bedrock", "Bedrock Edition; needs the Android version on your Google account", "Games", "flatpak", "io.mrarm.mcpelauncher"),
+    ("roblox", "Roblox (Sober)", "Roblox for Linux (unofficial, runs the Android version)", "Games", "flatpak", "org.vinegarhq.Sober"),
     ("bottles", "Bottles", "Windows programs and games", "Games", "flatpak", "com.usebottles.bottles"),
     ("protonplus", "ProtonPlus", "Newer Proton versions for Steam and Heroic", "Games", "flatpak", "com.vysp3r.ProtonPlus"),
     ("piper", "Piper", "Gaming mouse buttons and DPI", "Games", "flatpak", "org.freedesktop.Piper"),
