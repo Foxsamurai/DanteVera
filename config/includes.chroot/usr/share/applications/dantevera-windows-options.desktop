@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Windows program options
+Comment=Run with Wine's own graphics, make a problem report, or install game support
+Exec=dantevera-windows-run --ask %f
+Icon=wine
+NoDisplay=true
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/x-msi;application/vnd.microsoft.portable-executable;application/x-msdos-program;

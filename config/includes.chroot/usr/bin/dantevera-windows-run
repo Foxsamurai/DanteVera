@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# Run a Windows program with Wine, after asking. Used when you open an .exe or .msi.
-# Usage: dantevera-windows-run FILE
+# Run a Windows program with Wine. Used when you open an .exe or .msi (double-click, or running it
+# directly: DanteVera registers .exe files with the system). The first time a program is opened it
+# asks; after that a double-click just starts it, like on Windows.
+# Usage: dantevera-windows-run [--ask] FILE     (--ask: show the choices again)
 set -u
+ask=0
+[[ "${1:-}" == --ask ]] && { ask=1; shift; }
 file="${1:-}"
 [[ -f "$file" ]] || { notify-send -i dantevera "Windows program" "File not found: $file"; exit 1; }
 name=$(basename "$file")
@@ -17,7 +21,12 @@ SUPPORT=(dantevera-dxvk libgl1:i386 libxcomposite1:i386 libglx-mesa0:i386 libegl
          gstreamer1.0-libav:i386)
 missing=()
 for p in "${SUPPORT[@]}"; do installed "$p" || missing+=("$p"); done
-options=("Run it" "Run it with Wine's own graphics (if it looks wrong)" "Run it and make a problem report")
+known="${XDG_DATA_HOME:-$HOME/.local/share}/dantevera/windows-programs"   # programs you've run before
+real=$(realpath "$file")
+if (( ! ask && ${#missing[@]} == 0 )) && grep -qxF "$real" "$known" 2>/dev/null; then
+    choice="Run it"
+else
+options=("Run it" "Run it and add it to Start" "Run it with Wine's own graphics (if it looks wrong)" "Run it and make a problem report")
 (( ${#missing[@]} )) && options=("Install game support first (graphics and video, asks for your password)" "${options[@]}")
 options+=("Cancel")
 choice=$(printf '%s\n' "${options[@]}" |
@@ -26,11 +35,22 @@ case "$choice" in
     "Run it"|"Run it with Wine's own graphics (if it looks wrong)") ;;
     "Run it and make a problem report")
         report=1; choice="Run it" ;;
+    "Run it and add it to Start")
+        apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"; mkdir -p "$apps"
+        id="windows-$(printf '%s' "$real" | md5sum | cut -c1-8)"
+        printf '[Desktop Entry]\nType=Application\nName=%s\nComment=Windows program\nExec=dantevera-windows-run "%s"\nIcon=wine\nCategories=Game;\n' \
+            "${name%.*}" "$real" > "$apps/$id.desktop"
+        notify-send -i dantevera "Added to Start" "${name%.*} is in Start now; right-click it there to pin it."
+        choice="Run it" ;;
     "Install game support first (graphics and video, asks for your password)")
         dantevera-task install "${missing[@]}"
         exit 0 ;;
     *) exit 0 ;;
 esac
+# Remember it: next time a double-click starts it straight away (right-click → Open With →
+# "Windows program options" shows these choices again).
+mkdir -p "$(dirname "$known")"; grep -qxF "$real" "$known" 2>/dev/null || echo "$real" >> "$known"
+fi
 
 # DXVK: Direct3D 8/9/10/11 through Vulkan, usually much better than Wine's own OpenGL-based
 # graphics on Intel. Linked into the Wine folder once (links follow DXVK updates).
