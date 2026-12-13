@@ -94,8 +94,17 @@ say "Getting DanteVera's packages"
 # ./build.sh --local uses this kit's files instead (version 0~local, replaced by the next update).
 mkdir -p build/config/packages.chroot
 got=0
-if [[ "${1:-}" != --local && -f "$HERE/packaging/repo.conf" ]]; then
-	REPO_URL=$(. "$HERE/packaging/repo.conf"; echo "$REPO_URL")
+# The update site: from packaging/repo.conf if this kit has one, otherwise the GitHub Pages site of
+# the repository this kit was cloned from (https://<owner>.github.io/<repo>).
+REPO_URL=""
+[[ -f "$HERE/packaging/repo.conf" ]] && REPO_URL=$(. "$HERE/packaging/repo.conf"; echo "${REPO_URL:-}")
+if [[ -z "$REPO_URL" ]]; then
+	origin=$(git -C "$HERE" remote get-url origin 2>/dev/null | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
+	[[ "$origin" == */* ]] && REPO_URL="https://${origin%%/*}.github.io/${origin#*/}"
+	REPO_URL="${REPO_URL,,}"; REPO_URL="${REPO_URL/github.io\/dantevera/github.io/DanteVera}"
+	[[ -n "$REPO_URL" ]] || REPO_URL="https://foxsamurai.github.io/DanteVera"
+fi
+if [[ "${1:-}" != --local ]]; then
 	if idx=$(curl -fsSL "$REPO_URL/dists/stable/main/binary-all/Packages" 2>/dev/null) && [[ -n "$idx" ]]; then
 		for name in dantevera dantevera-archive-keyring; do
 			file=$(awk -v n="$name" '/^Package: /{p=($2==n)} p&&/^Filename: /{print $2}' <<<"$idx" | sort -V | tail -1)
@@ -105,6 +114,13 @@ if [[ "${1:-}" != --local && -f "$HERE/packaging/repo.conf" ]]; then
 fi
 if (( got == 2 )); then
 	echo "Using the published packages from $REPO_URL:"; ls build/config/packages.chroot
+elif [[ "${1:-}" != --local ]]; then
+	echo
+	echo "Couldn't download DanteVera's newest packages from $REPO_URL."
+	echo "Without them the USB stick would install an old DanteVera with no updates."
+	echo "Check the internet connection and run ./build.sh again (or ./build.sh --local to build"
+	echo "from this kit's files on purpose)."
+	exit 1
 else
 	rm -f build/config/packages.chroot/*.deb
 	if [[ -f "$HERE/packaging/repo.conf" && ! -f "$HERE/packaging/dantevera-archive-keyring.gpg" ]]; then

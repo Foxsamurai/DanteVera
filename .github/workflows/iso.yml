@@ -1,0 +1,46 @@
+# Builds the DanteVera USB stick image (ISO) on GitHub, from this repository and the newest
+# published DanteVera packages. Start it from the Actions tab ("Build USB stick image" → Run
+# workflow); the finished ISO is attached to the run as "DanteVera-ISO" (kept 30 days).
+name: Build USB stick image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Make room (a build needs about 30 GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost \
+                      /usr/share/swift /usr/local/.ghcup /usr/lib/jvm || true
+          sudo docker image prune -af >/dev/null || true
+          df -h / /mnt
+
+      - uses: actions/checkout@v4
+
+      - name: Build in Debian 13
+        run: |
+          # the bigger disk on GitHub's machines is /mnt
+          sudo mkdir -p /mnt/dv && sudo cp -a "$GITHUB_WORKSPACE"/. /mnt/dv/
+          sudo docker run --rm --privileged -v /mnt/dv:/dv -w /dv debian:trixie bash -c '
+            set -e
+            apt-get update -qq
+            apt-get install -y -qq live-build curl git ca-certificates sudo >/dev/null
+            git config --global --add safe.directory /dv
+            ./build.sh
+          '
+          ls -lh /mnt/dv/output
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DanteVera-ISO
+          path: |
+            /mnt/dv/output/*.iso
+            /mnt/dv/output/*.sha256
+          compression-level: 0
+          retention-days: 30
