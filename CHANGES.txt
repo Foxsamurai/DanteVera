@@ -67,3 +67,4 @@
 2026-12-13 1.0.70 Problem report: window helper log and on-screen layers, to track down focus problems
 2026-12-13 1.0.71 Games app: library A-Z with search, Play again, launchers that open or install in one click (Steam, Heroic, Minecraft Bedrock, Lutris, Bottles, ProtonPlus), Windows programs, Will it run?, controllers, power mode; Minecraft Bedrock in the Store
 2026-12-13 1.0.72 Games and Store: Roblox through Sober
+2026-12-13 1.0.73 Changing the wallpaper no longer makes the desktop icons disappear
