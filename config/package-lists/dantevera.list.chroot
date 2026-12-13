@@ -182,6 +182,9 @@ system-config-printer
 printer-driver-gutenprint
 hplip
 ipp-usb
+# Everyday basics a new user looks for: a calculator and a camera app
+gnome-calculator
+snapshot
 sane-utils
 sane-airscan
 simple-scan

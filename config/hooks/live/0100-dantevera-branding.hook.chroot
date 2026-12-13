@@ -48,6 +48,17 @@ if [ -d /etc/calamares ]; then
 	fi
 fi
 # Hide Debian's own installer launcher; DanteVera has its own (dantevera-install).
+# Never overwrite the computer's fallback boot file (EFI/BOOT/BOOTX64.EFI): on many dual-boot PCs
+# it IS the other boot manager (Clover, rEFInd, OpenCore). DanteVera gets its own boot entry instead.
+B=/etc/calamares/modules/bootloader.conf
+if [ -f "$B" ]; then
+	if grep -q '^installEFIFallback' "$B"; then
+		sed -i 's/^installEFIFallback:.*/installEFIFallback: false/' "$B"
+	else
+		printf '\ninstallEFIFallback: false\n' >> "$B"
+	fi
+fi
+
 for f in /usr/share/applications/install-debian.desktop /usr/share/applications/calamares.desktop; do
 	if [ -f "$f" ]; then
 		grep -q '^NoDisplay=' "$f" || echo 'NoDisplay=true' >> "$f"

@@ -1,0 +1,22 @@
+#!/bin/sh
+# DanteVera: when the Clover boot manager is on the EFI partition (common on PCs that also run
+# macOS), add "Clover" to the boot menu, so everything Clover started stays one pick away.
+set -e
+for esp in /boot/efi /efi; do
+    [ -d "$esp" ] || continue
+    f=$(find "$esp/EFI" -maxdepth 2 -iname 'cloverx64.efi' 2>/dev/null | head -n 1)
+    [ -n "$f" ] || continue
+    rel="${f#"$esp"}"
+    echo "Found Clover: $rel" >&2
+    cat <<ENTRY
+menuentry 'Clover (macOS and other systems)' --class macosx --class os {
+    insmod part_gpt
+    insmod fat
+    insmod chain
+    search --no-floppy --file --set=root $rel
+    chainloader $rel
+}
+ENTRY
+    exit 0
+done
+exit 0
