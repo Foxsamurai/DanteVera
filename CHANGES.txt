@@ -46,3 +46,4 @@
 2026-12-12 1.0.49 Desktop icons: split leftover width so the right edge is usable; trust desktop shortcuts
 2026-12-12 1.0.50 Version rule: 1.0.N fixes, 1.1 feature batches, 2.0 for Debian 14; start-version helper; os-release follows VERSION
 2026-12-13 1.0.51 Clover-safe installs: never overwrite the EFI fallback loader, add a Clover boot menu entry; calculator and camera apps
+2026-12-13 1.0.52 Desktop icons: measure the column width from a single column of icons too
