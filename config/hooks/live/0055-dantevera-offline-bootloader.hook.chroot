@@ -1,0 +1,35 @@
+#!/bin/sh
+# DanteVera: the installer's boot-loader step (calamares-bootloader-config) installs grub-efi
+# with apt inside the new system. Without internet that failed ("finished with exit code 127").
+# Carry those packages on the ISO, and hand them to apt just before that step runs.
+set -e
+DEBS=/usr/share/dantevera/offline-debs
+mkdir -p "$DEBS"
+cd "$DEBS"
+want="grub-efi-amd64 grub-efi-amd64-bin grub-efi-amd64-signed grub-efi-amd64-unsigned grub2-common shim-signed shim-signed-common shim-unsigned shim-helpers-amd64-signed efibootmgr mokutil cryptsetup keyutils"
+# shellcheck disable=SC2086  # the package names are meant to split
+deps=$(apt-cache depends --recurse --no-recommends --no-suggests --no-conflicts --no-breaks \
+         --no-replaces --no-enhances $want 2>/dev/null | grep '^[a-z0-9]' | sort -u)
+for p in $deps; do
+    # only what the installed system doesn't already have
+    dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "ok installed" && continue
+    apt-get download "$p" >/dev/null 2>&1 || echo "DanteVera: couldn't carry $p offline"
+done
+chown -R root:root "$DEBS"
+echo "DanteVera: $(find "$DEBS" -name "*.deb" | wc -l) boot loader packages carried for offline installs"
+
+H=/usr/share/calamares/helpers/calamares-bootloader-config
+if [ -f "$H" ] && [ ! -f "$H.real" ]; then
+    dpkg-divert --quiet --local --rename --divert "$H.real" --add "$H"
+    cat > "$H" <<'WRAP'
+#!/bin/sh
+# DanteVera wrapper: give apt the boot loader packages from the ISO, then run Debian's step.
+CHROOT=$(mount | grep proc | grep calamares | awk '{print $3}' | sed -e "s#/proc##g" | head -n 1)
+if [ -n "$CHROOT" ] && [ -d "$CHROOT/var/cache/apt/archives" ]; then
+    cp -n /usr/share/dantevera/offline-debs/*.deb "$CHROOT/var/cache/apt/archives/" 2>/dev/null || true
+fi
+exec /usr/share/calamares/helpers/calamares-bootloader-config.real "$@"
+WRAP
+    chmod 755 "$H"
+fi
+exit 0
