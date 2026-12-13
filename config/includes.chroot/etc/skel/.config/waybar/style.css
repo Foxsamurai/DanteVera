@@ -96,7 +96,7 @@ window#waybar.bottom { border-bottom: none; border-top: 1px solid #34393F; }
 #taskbar button.active { background: #2A2E33; border-bottom: 3px solid @accent; }
 #taskbar button.minimized { border-bottom-color: #34393F; }
 
-#custom-updates, #custom-tailscale, #cpu, #memory, #custom-glove, #network, #bluetooth, #pulseaudio, #tray, #custom-notification, #clock, #custom-power {
+#custom-updates, #custom-tailscale, #cpu, #memory, #custom-glove, #network, #bluetooth, #pulseaudio, #tray, #custom-notification, #custom-clock, #custom-power {
     padding: 0 12px;
     border-left: 1px solid #34393F;
     color: #E8E8E3;
@@ -104,13 +104,13 @@ window#waybar.bottom { border-bottom: none; border-top: 1px solid #34393F; }
 #cpu, #memory, #network, #pulseaudio { font-family: "IBM Plex Mono", monospace; font-weight: 500; }
 #custom-updates.none, #custom-tailscale.none { padding: 0; margin: 0; border: none; font-size: 0; }
 #custom-notification { background: #202327; }
-#custom-notification:hover, #custom-power:hover, #clock:hover { background: #2A2E33; }
-#clock { padding: 0 14px; }
+#custom-notification:hover, #custom-power:hover, #custom-clock:hover { background: #2A2E33; }
+#custom-clock { padding: 0 14px; }
 #custom-power { color: @accent_hi; }
 #pulseaudio.muted { color: #9AA0A8; }
 
 /* Tactile feedback: quick color changes, keys sink when pressed */
-#workspaces button, #taskbar button, #custom-desktop, #custom-notification, #custom-power, #clock, window#waybar.bottom { border-bottom: none; border-top: 1px solid #34393F; }
+#workspaces button, #taskbar button, #custom-desktop, #custom-notification, #custom-power, #custom-clock, window#waybar.bottom { border-bottom: none; border-top: 1px solid #34393F; }
 
 /* START key: a raised key with the lens mark, red while held */
 #custom-start {

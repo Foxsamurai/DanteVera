@@ -20,7 +20,7 @@
         "pulseaudio",
         "tray",
         "custom/notification",
-        "clock",
+        "custom/clock",
         "custom/power"
     ],
     "custom/start": {
@@ -123,10 +123,12 @@
         "on-click": "swaync-client -t -sw",
         "on-click-right": "dantevera-quick dnd"
     },
-    "clock": {
-        "format": "<span font_family='IBM Plex Mono' weight='600'>{:%H:%M}</span>  <span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>{:%a %d %b}</span>",
-        "tooltip-format": "{:%A %d %B %Y}",
-        "on-click": "swaync-client -t -sw"
+    "custom/clock": {
+        "exec": "/usr/lib/dantevera/taskbar-clock",
+        "return-type": "json",
+        "interval": 5,
+        "on-click": "swaync-client -t -sw",
+        "on-click-right": "dantevera-settings time"
     },
     "battery": {
         "format": "<span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>BAT</span> {capacity}%",

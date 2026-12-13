@@ -1,0 +1,6 @@
+#!/bin/sh
+# The taskbar clock (Waybar custom/clock). Waybar's own clock can come up blank (locale or time zone
+# trouble), so this asks `date`, which always works. 12-hour like Windows in the US; for 24-hour:
+#   touch ~/.config/dantevera/clock-24h
+if [ -e "${XDG_CONFIG_HOME:-$HOME/.config}/dantevera/clock-24h" ]; then t='%H:%M'; else t='%-I:%M %p'; fi
+LC_ALL=C.UTF-8 date "+{\"text\": \"<span font_family='IBM Plex Mono' weight='600'>$t</span>  <span size='8.5pt' letter_spacing='1800' foreground='#9AA0A8'>%a %d %b</span>\", \"tooltip\": \"%A %d %B %Y\"}"
