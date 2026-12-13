@@ -9,6 +9,7 @@ const ICONS = {
   shutdown: '<path d="M12 3v9M7 6.3a8 8 0 1 0 10 0"/>',
   'update-restart': '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   windows: '<path d="M4 5.5l7-1v7H4zM13 4.2l7-1.2v8.5h-7zM4 12.5h7v7l-7-1zM13 12.5h7V21l-7-1.2z"/>',
+  clover: '<circle cx="12" cy="8" r="3.2"/><circle cx="8" cy="12.5" r="3.2"/><circle cx="16" cy="12.5" r="3.2"/><path d="M12 14v7"/>',
 };
 const KEYS = [['lock', 'Lock'], ['sleep', 'Sleep'], ['logout', 'Sign out'], ['restart', 'Restart'], ['shutdown', 'Shut down']];
 
@@ -20,6 +21,7 @@ async function go(action) {
   const info = await call('info');
   let keys = info.updates ? [['update-restart', `Update (${info.updates}) and restart`], ...KEYS] : [...KEYS];
   if (info.windows) keys.splice(keys.length - 1, 0, ['windows', 'Restart into Windows']);
+  if (info.clover) keys.splice(keys.length - 1, 0, ['clover', 'Restart into Clover']);
   keys.forEach(([a, label]) => $('keys').append(el('button', { type: 'button', class: 'pk' + (a === 'shutdown' ? ' danger' : '') + (a === 'update-restart' ? ' update' : ''), onclick: () => go(a) }, svg(ICONS[a]), label)));
   $('keys').querySelector('.pk:not(.update)').focus();
 })();

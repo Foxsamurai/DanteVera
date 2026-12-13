@@ -151,6 +151,7 @@ class SetupBackend:
             "vera": shutil.which("ollama") is not None,
             "gaming_tweaks": Path("/etc/sysctl.d/80-dantevera-gaming.conf").exists(),
             "windows": read("/var/lib/dantevera/windows").strip(),
+            "clover": read("/var/lib/dantevera/clover").strip(),
             "shared": os.path.ismount("/mnt/Shared"),
             "busy": self.busy,
             "surface": surface_model(), "surface_kernel": "surface" in kernel,
@@ -304,6 +305,17 @@ echo "Done. Restart the computer to start using the NVIDIA driver."
 restart_windows
 """
             return self._terminal(key, "Restart into Windows", script)
+        if key == "clover":  # restart into Clover (macOS and the other systems it starts), once
+            script = r"""num=$(sudo efibootmgr 2>/dev/null | grep -m1 -i "clover" | grep -oP '^Boot\K[0-9A-Fa-f]{4}')
+if [ -n "$num" ] && sudo efibootmgr --bootnext "$num" >/dev/null; then
+    echo "Restarting into Clover (this time only)."; dantevera-desktop save; sleep 1; systemctl reboot; exit 0
+fi
+if sudo grub-reboot "Clover (macOS and other systems)"; then
+    echo "Restarting into Clover (this time only)."; dantevera-desktop save; sleep 1; systemctl reboot; exit 0
+fi
+echo "Couldn't set Clover for the next start. Restart and pick Clover in the boot menu instead."
+"""
+            return self._terminal(key, "Restart into Clover", script)
         if key == "repair_updates":
             return self._task(key, ["repair"])
         if key == "surface":

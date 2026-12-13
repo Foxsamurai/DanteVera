@@ -278,6 +278,8 @@ class SettingsBackend:
                                ok("Surface kernel running") if st["surface_kernel"] else warn("Not installed yet")))
         if st["windows"]:
             rows.append(row("Windows", "Installed next to DanteVera.", buttons(("Restart into Windows", "setup", "windows")), ok("In the boot menu")))
+        if st.get("clover"):
+            rows.append(row("Clover", "Starts macOS and the other systems on this computer.", buttons(("Restart into Clover", "setup", "clover")), ok("In the boot menu")))
         if st["shared"]:
             rows.append(row("Shared folder", "The partition Windows and DanteVera both use.", buttons(("Open", "setup", "shared")), ok("~/Shared")))
         return [{"rows": rows}]

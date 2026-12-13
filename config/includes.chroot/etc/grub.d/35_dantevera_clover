@@ -8,6 +8,7 @@ for esp in /boot/efi /efi; do
     [ -n "$f" ] || continue
     rel="${f#"$esp"}"
     echo "Found Clover: $rel" >&2
+    mkdir -p /var/lib/dantevera && echo "$rel" > /var/lib/dantevera/clover
     cat <<ENTRY
 menuentry 'Clover (macOS and other systems)' --class macosx --class os {
     insmod part_gpt
@@ -19,4 +20,5 @@ menuentry 'Clover (macOS and other systems)' --class macosx --class os {
 ENTRY
     exit 0
 done
+rm -f /var/lib/dantevera/clover
 exit 0

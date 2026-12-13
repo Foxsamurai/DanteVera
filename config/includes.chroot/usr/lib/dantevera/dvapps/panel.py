@@ -170,13 +170,14 @@ class PowerBackend:
             _, n = run(["cat", os.path.expanduser("~/.cache/dantevera/updates")])
             updates = int(n) if re.fullmatch(r"\d+", n or "") else 0
         windows = self.fake or bool(_read_windows())
-        return {"user": user, "updates": updates if not self.fake else 2, "windows": windows}
+        clover = os.path.exists("/var/lib/dantevera/clover")
+        return {"user": user, "updates": updates if not self.fake else 2, "windows": windows, "clover": clover}
 
     def rpc_do(self, action):
-        if action == "windows":  # restart straight into Windows, once (asks for your password)
+        if action in ("windows", "clover"):  # restart straight into Windows / Clover, once (asks for your password)
             if not self.fake:
                 from .setup import SetupBackend
-                SetupBackend().rpc_action("windows")
+                SetupBackend().rpc_action(action)
             return {"ok": True}
         cmds = {"lock": ["hyprlock"], "sleep": ["systemctl", "suspend"], "logout": ["hyprctl", "dispatch", "exit"],
                 "restart": ["systemctl", "reboot"], "shutdown": ["systemctl", "poweroff"],
