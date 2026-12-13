@@ -14,7 +14,6 @@ pick() {
     printf '%s\n' "$@" | fuzzel --dmenu --prompt "$prompt  " --lines "$#" --width 34 2>/dev/null
 }
 
-term() { dantevera-terminal --title "$1" -e bash -lc "$2; echo; read -rp 'Press Enter to close'"; }
 
 apps()    { fuzzel; }
 
@@ -35,48 +34,7 @@ lab() {
     [[ -n "$cmd" ]] && bash -c "$cmd" &
 }
 
-# Flatpak apps from Flathub: run if installed, otherwise offer to install in a terminal.
-flatapp() {
-    local id="$1" name="$2"
-    if flatpak info "$id" >/dev/null 2>&1; then
-        flatpak run "$id" &
-    else
-        term "Install $name" "echo 'Installing $name from Flathub…'; flatpak install -y --user flathub $id && echo && echo '$name is installed. Open it again from the Games menu.'" &
-    fi
-}
-
-games() {
-    local c q steam="Steam" exe files=() gm=""
-    command -v gamemoderun >/dev/null && gm=gamemoderun
-    command -v steam >/dev/null || steam="Install Steam"
-    c=$(pick "Games" "$steam" "Bottles (Windows apps and games)" "Heroic (Epic, GOG, Amazon)" "Lutris (all launchers)" \
-        "Will it run? (check a game)" "Run a Windows program…" "Wine settings" "Winetricks (extra Windows parts)" "Game performance overlay: how to") || return
-    case "$c" in
-        "Steam") $gm steam &>/dev/null & ;;
-        "Install Steam") term "Install Steam" "echo 'Steam will show its license. Read it and choose whether to agree.'; echo; sudo apt update && sudo apt install steam-installer && echo && echo 'Done. Open Steam from the Games menu.'" & ;;
-        "Bottles"*) flatapp com.usebottles.bottles Bottles ;;
-        "Heroic"*) flatapp com.heroicgameslauncher.hgl Heroic ;;
-        "Lutris"*) flatapp net.lutris.Lutris Lutris ;;
-        "Run a Windows program"*)
-            exe=$(find "$HOME/Downloads" "$HOME/Desktop" "$HOME/Games" -maxdepth 3 -type f \( -iname '*.exe' -o -iname '*.msi' \) 2>/dev/null | sort)
-            if [[ -z "$exe" ]]; then
-                notify-send -i dantevera "Windows programs" "Put the .exe in ~/Downloads (or double-click it in Files)."
-                return
-            fi
-            mapfile -t files <<< "$exe"
-            c=$(pick "Run" "${files[@]}") || return
-            dantevera-windows-run "$c" & ;;
-        "Will it run?"*)
-            c=$(fuzzel --dmenu --prompt "Game name:  " --lines 0 --width 40 </dev/null 2>/dev/null) || return
-            [[ -n "$c" ]] || return
-            q=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$c")
-            firefox-esr "https://www.protondb.com/search?q=$q" "https://www.gamingonlinux.com/anticheat/" &>/dev/null &
-            notify-send -i dantevera "Will it run?" "ProtonDB shows player reports; the second tab shows if its anti-cheat allows Linux." ;;
-        "Wine settings") winecfg &>/dev/null & ;;
-        "Winetricks"*) winetricks --gui &>/dev/null & ;;
-        "Game performance"*) notify-send -i dantevera "Performance overlay" "In Steam: right-click a game → Properties → Launch options: mangohud gamemoderun %command%" ;;
-    esac
-}
+games() { dantevera-games & }
 
 capture() {
     local c

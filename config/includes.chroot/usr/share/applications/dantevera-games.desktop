@@ -2,9 +2,10 @@
 Type=Application
 Name=Games
 GenericName=Game launcher
-Comment=Steam, Heroic, Lutris and your Windows games
-Exec=dantevera-menu games
+Comment=Your games, Steam, Heroic, Minecraft Bedrock and Windows games
+Exec=dantevera-games
 Icon=applications-games
 Terminal=false
 Categories=Game;
-Keywords=steam;play;gaming;
+Keywords=steam;play;gaming;heroic;minecraft;bedrock;wine;exe;
+StartupWMClass=org.dantevera.games

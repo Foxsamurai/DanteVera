@@ -22,6 +22,7 @@ APPS = [
     ("arduino", "Arduino IDE 2", "Program Arduino and ESP32 boards", "Making", "flatpak", "cc.arduino.IDE2"),
     ("steam", "Steam", "Games, with Proton for Windows games", "Games", "flatpak", "com.valvesoftware.Steam"),
     ("heroic", "Heroic", "Epic, GOG and Amazon games", "Games", "flatpak", "com.heroicgameslauncher.hgl"),
+    ("minecraft", "Minecraft Bedrock", "Bedrock Edition; needs the Android version on your Google account", "Games", "flatpak", "io.mrarm.mcpelauncher"),
     ("bottles", "Bottles", "Windows programs and games", "Games", "flatpak", "com.usebottles.bottles"),
     ("protonplus", "ProtonPlus", "Newer Proton versions for Steam and Heroic", "Games", "flatpak", "com.vysp3r.ProtonPlus"),
     ("piper", "Piper", "Gaming mouse buttons and DPI", "Games", "flatpak", "org.freedesktop.Piper"),

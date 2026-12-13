@@ -230,6 +230,7 @@ def desktop_conf(s, monitors):
             + ", match:class org.dantevera.panel",
             "windowrule = float on, pin on, size monitor_w monitor_h, move 0 0, match:class org.dantevera.power",
             "windowrule = float on, size 1000 760, match:class org.dantevera.hello",
+            "windowrule = float on, size 980 640, match:class org.dantevera.games",
             "windowrule = float on, pin on, size 634 300, match:class org.dantevera.snap", ""]
     if s["super_start"]:
         out += ["# Tap Super on its own to open Start", "bindr = SUPER, SUPER_L, exec, dantevera-start", ""]

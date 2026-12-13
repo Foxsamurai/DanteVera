@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Games</title>
+<link rel="stylesheet" href="../shared/dv.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="games" id="games">
+  <section class="library">
+    <label class="search"><svg class="glass" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+      <input id="q" type="search" placeholder="Search your games" autocomplete="off" spellcheck="false" aria-label="Search your games">
+    </label>
+    <div class="lbl head"><span id="list-head">Library</span><span class="count mono" id="count"></span></div>
+    <div class="list scroll" id="list" role="listbox" aria-label="Games"></div>
+  </section>
+
+  <main class="main scroll">
+    <section>
+      <div class="row"><span class="lbl ink">Play again</span><span class="ticks grow"></span></div>
+      <div class="recent" id="recent"></div>
+    </section>
+
+    <section>
+      <div class="row"><span class="lbl ink">Launchers</span><span class="ticks grow"></span></div>
+      <div class="launchers" id="launchers"></div>
+    </section>
+
+    <section>
+      <div class="row"><span class="lbl ink">Tools</span><span class="ticks grow"></span></div>
+      <div class="tools">
+        <button type="button" class="tool" id="t-exe"><span class="ti" data-icon="desktop"></span><span><b>Run a Windows program</b><small>.exe games and setups</small></span></button>
+        <form class="tool check" id="t-check"><span class="ti" data-icon="look"></span>
+          <span class="grow"><b>Will it run?</b><input id="check-q" placeholder="Game name, then Enter" autocomplete="off" spellcheck="false" aria-label="Game name"></span>
+        </form>
+        <button type="button" class="tool" data-tool="controllers"><span class="ti" data-icon="bluetooth"></span><span><b>Controllers</b><small>Pair Xbox, PlayStation…</small></span></button>
+        <button type="button" class="tool" data-tool="winecfg"><span class="ti" data-icon="settings"></span><span><b>Wine settings</b><small>For Windows programs</small></span></button>
+      </div>
+      <div class="power-row" id="power-row" hidden>
+        <span class="lbl">Power mode</span>
+        <div class="seg" id="power" role="radiogroup" aria-label="Power mode"></div>
+        <span class="muted small" id="power-hint"></span>
+      </div>
+    </section>
+  </main>
+
+  <div class="sheet-bg" id="sheet" hidden>
+    <div class="sheet" role="dialog" aria-label="Run a Windows program">
+      <div class="row"><span class="lbl ink">Run a Windows program</span><span class="ticks grow"></span>
+        <button type="button" class="flat small" id="sheet-close">Close</button></div>
+      <p class="muted small">From Downloads, Desktop and Games. You can also double-click any .exe in Files.</p>
+      <div class="exes scroll" id="exes"></div>
+    </div>
+  </div>
+  <div class="ctx" id="ctx" hidden role="menu"></div>
+</div>
+<script src="../shared/dv.js"></script>
+<script src="../shared/dvicons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
