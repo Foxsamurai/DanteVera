@@ -59,3 +59,4 @@
 2026-12-13 1.0.62 Vera: recommend a model that fits the NVIDIA card's memory (much faster)
 2026-12-13 1.0.63 Vera: screenshots of the current screen only, at readable size (no more half-size text on 1080p screens)
 2026-12-13 1.0.64 Vera: DanteVera guide and tools (settings, open/install apps, updates, problem report), steps aside for screenshots, Look at an area, Ask Vera from Start, failed installs and game reports; Start finds Wi-Fi when typing wifi
+2026-12-13 1.0.65 Password box: start Hyprland's polkit agent reliably, LXQt's as backup
