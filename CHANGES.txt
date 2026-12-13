@@ -62,3 +62,4 @@
 2026-12-13 1.0.65 Password box: start Hyprland's polkit agent reliably, LXQt's as backup
 2026-12-13 1.0.66 Drivers & hardware: find missing drivers and firmware for any device (Debian isenkram) with one-click install; Settings refreshes Update and other live pages when you return
 2026-12-13 1.0.67 New windows always take the keyboard, also from the desktop icons; focus_on_activate
+2026-12-13 1.0.68 Windows opening partly off-screen slide into view; screenshot freezes the screen while you pick an area; Store installs Steam from Flathub (no terminal)
