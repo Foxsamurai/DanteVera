@@ -13,6 +13,8 @@ Conversation messages (provider-neutral):
 complete() returns {"content": str, "tool_calls": [{"id", "name", "args"}]}.
 """
 import json
+import time
+import re
 import urllib.error
 import urllib.request
 import uuid
@@ -162,7 +164,18 @@ class OpenAICompat:
         if tools:
             payload["tools"] = [{"type": "function", "function": t} for t in tools]
         headers = {"Authorization": "Bearer " + self.key} if self.key else {}
-        r = _post(self.base + "/chat/completions", payload, headers)
+        for attempt in range(3):
+            try:
+                r = _post(self.base + "/chat/completions", payload, headers)
+                break
+            except ModelError as e:
+                # Free tiers allow a few requests a minute: wait a little and try again.
+                if not str(e).startswith("429") or attempt == 2:
+                    if str(e).startswith("429"):
+                        raise ModelError("The free limit for this minute (or day) is used up. Wait a minute and try again, "
+                                         "or switch Vera to this computer in Settings.")
+                    raise
+                time.sleep(20 * (attempt + 1))
         msg = (r.get("choices") or [{}])[0].get("message", {})
         calls = []
         for c in msg.get("tool_calls") or []:
@@ -176,6 +189,60 @@ class OpenAICompat:
 
     def can_see(self):
         return True
+
+    def models(self):
+        """The models this key can use (ids, as chat requests take them)."""
+        req = urllib.request.Request(self.base + "/models", headers={"Authorization": "Bearer " + self.key} if self.key else {})
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                data = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code in (400, 401, 403):
+                raise ModelError("That key wasn't accepted. Copy it again from the key page.")
+            raise ModelError(f"{e.code} from the model server")
+        except urllib.error.URLError as e:
+            raise ModelError(f"Couldn't reach {self.base}: {e.reason}")
+        return sorted({(m.get("id") or "").removeprefix("models/") for m in data.get("data", [])} - {""})
+
+
+def _version(mid):
+    return [int(x) for x in re.findall(r"\d+", mid)[:3]]
+
+
+class Gemini(OpenAICompat):
+    """Google Gemini through its OpenAI-compatible endpoint. Free tier: a key from Google AI Studio."""
+    name = "gemini"
+    KEY_PAGE = "https://aistudio.google.com/apikey"
+
+    def __init__(self, model, api_key="", **_):
+        super().__init__(model, "https://generativelanguage.googleapis.com/v1beta/openai", api_key)
+
+    @staticmethod
+    def best(ids):
+        skip = ("lite", "image", "tts", "audio", "live", "embedding", "exp", "learnlm", "computer", "robotics", "native")
+        flash = [m for m in ids if m.startswith("gemini") and "flash" in m and not any(w in m for w in skip)]
+        stable = [m for m in flash if "preview" not in m] or flash
+        return max(stable, key=_version) if stable else (ids[0] if ids else "")
+
+
+class Groq(OpenAICompat):
+    """Groq: fast open models through an OpenAI-compatible endpoint. Free tier: a key from the Groq console."""
+    name = "groq"
+    KEY_PAGE = "https://console.groq.com/keys"
+
+    def __init__(self, model, api_key="", **_):
+        super().__init__(model, "https://api.groq.com/openai/v1", api_key)
+
+    def can_see(self):
+        return "llama-4" in self.model or "vision" in self.model
+
+    @staticmethod
+    def best(ids):
+        for want in ("openai/gpt-oss-120b", "llama-3.3-70b-versatile", "qwen/qwen3-32b"):
+            if want in ids:
+                return want
+        chat = [m for m in ids if not any(w in m for w in ("whisper", "tts", "guard", "playai", "orpheus"))]
+        return chat[0] if chat else ""
 
 
 # ----------------------------------------------------------------------------- Anthropic
@@ -226,9 +293,15 @@ class Anthropic:
         return True
 
 
-PROVIDERS = {"ollama": Ollama, "openai": OpenAICompat, "anthropic": Anthropic}
+PROVIDERS = {"ollama": Ollama, "openai": OpenAICompat, "anthropic": Anthropic, "gemini": Gemini, "groq": Groq}
 
 
 def make(settings):
     cls = PROVIDERS.get(settings.get("provider"), Ollama)
-    return cls(model=settings.get("model", ""), endpoint=settings.get("endpoint", ""), api_key=settings.get("api_key", ""))
+    return cls(model=settings.get("model", ""), endpoint=settings.get("endpoint", ""), api_key=key_for(settings))
+
+
+def key_for(settings, provider=None):
+    """Each cloud service keeps its own key (older settings had one shared key)."""
+    provider = provider or settings.get("provider")
+    return (settings.get("keys") or {}).get(provider) or (settings.get("api_key", "") if provider in ("openai", "anthropic") else "")

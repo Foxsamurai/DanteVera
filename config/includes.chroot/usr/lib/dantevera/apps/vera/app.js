@@ -26,15 +26,21 @@ const MODE_NOTES = {
 const normal = (m) => (m && !m.includes(':') ? m + ':latest' : m);
 const shortPath = (p) => (p || '').replace(/^\/home\/[^/]+/, '~').replace(/^\/root/, '~');
 
+const CLOUD = {
+  gemini: { name: 'Gemini', about: 'Google’s Gemini, free with a Google account. Much smarter and faster than a model on this computer. On the free tier, Google may use what you send (chats and screenshots) to improve its products, and there’s a limit per minute and per day.' },
+  groq: { name: 'Groq', about: 'Groq runs large open models very fast, free with an account. There’s a limit per minute and per day, and most of its models can’t see screenshots.' },
+};
+
 function ready() {
   const s = state.settings, e = state.engine;
   if (s.provider === 'ollama') return e.installed && e.running && e.models.includes(normal(s.model));
   if (s.provider === 'anthropic') return s.has_key;
+  if (CLOUD[s.provider]) return s.has_key && !!s.model;
   return !!s.model;
 }
 function where() {
   const p = state.settings.provider;
-  return p === 'ollama' ? 'this computer' : p === 'anthropic' ? 'Claude · cloud' : 'your server';
+  return p === 'ollama' ? 'this computer' : p === 'anthropic' ? 'Claude · cloud' : CLOUD[p] ? CLOUD[p].name + ' · cloud' : 'your server';
 }
 
 async function refresh() {
@@ -94,6 +100,10 @@ function renderSetup() {
     title = `Download ${s.model}`;
     text = `This computer has ${state.ram_gb} GB of memory, so the best fit is ${state.recommended_note}.`;
     btn = el('button', { class: 'amber', onclick: () => pull(s.model) }, 'Download');
+  } else if (CLOUD[s.provider] && !s.has_key) {
+    title = CLOUD[s.provider].name + ' key needed';
+    text = 'Get a free key and paste it in Settings.';
+    btn = el('button', { class: 'amber', onclick: openSettings }, 'Add key');
   } else if (s.provider === 'anthropic' && !s.has_key) {
     title = 'Anthropic API key needed';
     text = 'Vera will use Claude in the cloud. The key is stored only on this computer.';
@@ -354,7 +364,20 @@ function closeSettings() { $('drawer').hidden = true; }
 function renderDrawer() {
   const p = draft.provider;
   $('ollama-box').hidden = p !== 'ollama';
-  $('remote-box').hidden = p === 'ollama';
+  $('cloud-box').hidden = !CLOUD[p];
+  $('remote-box').hidden = p === 'ollama' || !!CLOUD[p];
+  if (CLOUD[p]) {
+    $('cloud-about').textContent = CLOUD[p].about;
+    const have = (state.settings.keys_for || []).includes(p);
+    $('cloud-key').placeholder = have ? 'A key is saved (paste a new one to replace it)' : 'Paste your key';
+    const sel = $('cloud-model');
+    const list = draft.models || (state.settings.provider === p && state.settings.model ? [state.settings.model] : []);
+    sel.innerHTML = '';
+    list.forEach((m) => sel.append(el('option', { value: m, selected: m === draft.model }, m + (m === draft.best ? '  (best free pick)' : ''))));
+    sel.disabled = !list.length;
+    if (!list.length) sel.append(el('option', {}, have ? 'Press Check to load the models' : 'Check your key first'));
+    return;
+  }
   if (p === 'ollama') {
     const e = state.engine;
     $('engine').textContent = !e.installed ? 'The engine (Ollama) isn’t installed yet.'
@@ -383,9 +406,31 @@ function renderDrawer() {
 
 $('provider').addEventListener('change', (e) => {
   draft.provider = e.target.value;
-  draft.model = draft.provider === 'ollama' ? state.recommended : draft.provider === 'anthropic' ? 'claude-sonnet-5-5' : '';
+  draft.models = null; draft.best = null;
+  draft.model = draft.provider === state.settings.provider ? state.settings.model
+    : draft.provider === 'ollama' ? state.recommended : draft.provider === 'anthropic' ? 'claude-sonnet-5-5' : '';
   renderDrawer();
+  if (CLOUD[draft.provider] && (state.settings.keys_for || []).includes(draft.provider)) checkKey();
 });
+
+async function checkKey() {
+  const btn = $('check-key');
+  btn.disabled = true; btn.textContent = 'Checking…';
+  $('cloud-note').textContent = '';
+  try {
+    const r = await call('cloud_models', { provider: draft.provider, api_key: $('cloud-key').value });
+    draft.models = r.models; draft.best = r.best;
+    if (!r.models.includes(draft.model)) draft.model = r.best;
+    $('cloud-note').textContent = 'Key works. ' + r.models.length + ' models available.';
+    renderDrawer();
+  } catch (err) {
+    $('cloud-note').textContent = err.message;
+  }
+  btn.disabled = false; btn.textContent = 'Check';
+}
+$('check-key').addEventListener('click', checkKey);
+$('cloud-model').addEventListener('change', (e) => { draft.model = e.target.value; });
+$('key-page').addEventListener('click', () => call('open_key_page', { provider: draft.provider }));
 $('ollama-model').addEventListener('input', (e) => { if (e.target.value.trim()) draft.model = e.target.value.trim(); });
 $('open-settings').addEventListener('click', openSettings);
 $('close-settings').addEventListener('click', closeSettings);
@@ -395,6 +440,12 @@ $('save-settings').addEventListener('click', async () => {
   if (draft.provider === 'ollama') {
     s.model = draft.model;
     s.endpoint = '';
+  } else if (CLOUD[draft.provider]) {
+    if (!draft.model) { toast('Check your key first, so Vera can pick a model'); return; }
+    s.model = draft.model;
+    s.endpoint = '';
+    if ($('cloud-key').value.trim()) s.api_key = $('cloud-key').value.trim();
+    $('cloud-key').value = '';
   } else {
     s.model = $('remote-model').value.trim() || draft.model || $('remote-model').placeholder;
     s.endpoint = $('endpoint').value.trim();

@@ -26,3 +26,6 @@ Problems
 - `dantevera-report` lists versions, settings and running helpers (use the problem_report tool).
 - Wi-Fi gone after sleep: turn Wi-Fi off and on in quick settings; Settings → Wi-Fi has the Wi-Fi doctor.
 - Windows drive locked by BitLocker: turn BitLocker off in Windows first.
+
+Vera's own model
+- Vera can run on this computer (private, offline) or in the cloud: Google Gemini (free key from Google AI Studio; smarter and faster than a local model, but on the free tier Google may use what's sent, and there are per-minute and per-day limits) or Groq (free key, very fast). Change it by clicking the model name at the top of Vera's window. Each service keeps its own key.

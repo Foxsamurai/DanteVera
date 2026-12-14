@@ -277,8 +277,9 @@ class VeraBackend:
                     vision = cache[key] = bool(self._model().can_see())
             except Exception:
                 vision = None
-        public = {k: v for k, v in self.settings.items() if k != "api_key"}
-        public["has_key"] = bool(self.settings.get("api_key"))
+        public = {k: v for k, v in self.settings.items() if k not in ("api_key", "keys")}
+        public["has_key"] = bool(vera_models.key_for(self.settings))
+        public["keys_for"] = [p for p in ("openai", "anthropic", "gemini", "groq") if vera_models.key_for(self.settings, p)]
         return {"settings": public, "engine": engine, "ram_gb": ram, "recommended": rec, "recommended_note": rec_note,
                 "choices": MODEL_CHOICES, "workspace": str(self.workspace), "vision": vision, "busy": self.busy,
                 "transcript": self._transcript(), "fake": self.fake, "user": _first_name()}
@@ -288,11 +289,33 @@ class VeraBackend:
             if k in settings:
                 self.settings[k] = str(settings[k]).strip()
         if settings.get("api_key"):
-            self.settings["api_key"] = settings["api_key"].strip()
+            self.settings.setdefault("keys", {})[self.settings["provider"]] = settings["api_key"].strip()
         if settings.get("clear_key"):
+            self.settings.setdefault("keys", {}).pop(self.settings["provider"], None)
             self.settings["api_key"] = ""
         self._save_settings()
         return self.rpc_state()
+
+    def rpc_cloud_models(self, provider, api_key=""):
+        """Check a Gemini/Groq key and list its models, with the best free one picked."""
+        cls = {"gemini": vera_models.Gemini, "groq": vera_models.Groq}.get(provider)
+        if not cls:
+            raise ValueError("Unknown service")
+        if self.fake:
+            ids = ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.1-pro-preview"] if provider == "gemini" else \
+                  ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "whisper-large-v3"]
+        else:
+            key = api_key.strip() or vera_models.key_for(self.settings, provider)
+            if not key:
+                raise ValueError("Paste your key first")
+            ids = cls("", api_key=key).models()
+        return {"models": ids, "best": cls.best(ids)}
+
+    def rpc_open_key_page(self, provider):
+        cls = {"gemini": vera_models.Gemini, "groq": vera_models.Groq}.get(provider)
+        if cls and not self.fake:
+            subprocess.Popen(["xdg-open", cls.KEY_PAGE], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"ok": True}
 
     # ---- engine setup (Ollama) ---------------------------------------------------------
     def rpc_install_engine(self):

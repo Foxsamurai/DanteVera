@@ -62,9 +62,11 @@
     <div class="sec-title">Model</div>
     <label class="field">Where Vera runs
       <select id="provider">
-        <option value="ollama">This computer (Ollama) · private, offline</option>
+        <option value="ollama">This computer · private, works offline</option>
+        <option value="gemini">Google Gemini · free · smarter, needs internet</option>
+        <option value="groq">Groq · free · very fast, needs internet</option>
+        <option value="anthropic">Claude (Anthropic API key) · paid</option>
         <option value="openai">Another server (OpenAI-compatible)</option>
-        <option value="anthropic">Claude (Anthropic API key) · cloud</option>
       </select>
     </label>
 
@@ -79,6 +81,17 @@
         <div class="bar"><i id="pull-bar"></i></div>
         <span id="pull-status" class="mono small-text muted"></span>
       </div>
+    </div>
+
+    <div id="cloud-box" class="col" hidden>
+      <p id="cloud-about" class="small-text muted"></p>
+      <ol class="steps small-text">
+        <li><button type="button" id="key-page" class="link">Get a free key</button> (sign in, then create a key and copy it)</li>
+        <li>Paste it here, then press Check.</li>
+      </ol>
+      <div class="row"><input id="cloud-key" class="grow" type="password" placeholder="Paste your key" autocomplete="off"><button type="button" id="check-key">Check</button></div>
+      <label class="field">Model <select id="cloud-model"></select></label>
+      <span id="cloud-note" class="small-text muted"></span>
     </div>
 
     <div id="remote-box" class="col" hidden>

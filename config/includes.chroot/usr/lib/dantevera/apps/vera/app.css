@@ -180,3 +180,7 @@ body.empty .setup { margin-bottom: 26px; }
 .suggest button:nth-child(2) { animation-delay: 40ms; } .suggest button:nth-child(3) { animation-delay: 80ms; } .suggest button:nth-child(4) { animation-delay: 120ms; }
 @media (max-width: 620px) { .suggest { grid-template-columns: 1fr; } .msg.user { max-width: 92%; } }
 @media (prefers-reduced-motion: reduce) { .working i { animation: none; opacity: .7; } }
+.steps { margin: 0; padding-left: 20px; color: var(--soft); }
+.steps li { margin: 2px 0; }
+#cloud-key { min-height: 36px; }
+#check-key { min-height: 36px; }
