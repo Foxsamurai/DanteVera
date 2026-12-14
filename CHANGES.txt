@@ -77,3 +77,4 @@
 2026-12-14 Desktop icons on one monitor (pcmanfm-qt 2.1.0-2+dv2)
 2026-12-14 1.0.79 Vera redesign: greeting and message box in the middle, one clean column, message bubbles, quiet command steps, permission menu in the box, engine details in one Settings panel
 2026-12-14 1.0.80 Offline installs: carry the boot loader packages (GRUB UEFI/BIOS, shim, cryptsetup) on the USB stick for the installer's own offline package step; drop the hook that wrapped a path Debian 13 doesn't use
+2026-12-14 1.0.81 Vera: Google Gemini and Groq free tiers as one-click choices (each keeps its own key, best free model picked automatically, waits and retries at free-tier limits)
