@@ -156,6 +156,28 @@ Description: Language package for pcmanfm-qt
  .
  This package contains the l10n files needed by pcmanfm-qt.
 
+Package: pcmanfm-qt-l10n
+Architecture: all
+Version: 2.1.0-2+dv2
+Multi-Arch: foreign
+Priority: optional
+Section: localization
+Source: pcmanfm-qt
+Maintainer: LXQt Packaging Team <team+lxqt@tracker.debian.org>
+Installed-Size: 2098
+Depends: qt6-translations-l10n
+Filename: pool/main/pcmanfm-qt-l10n_2.1.0-2+dv2_all.deb
+Size: 294504
+MD5sum: 5e3a97806df2f34f6a11f064e27e7b3b
+SHA1: 32fead998e7d5f311eede5503a10571c33d5ac74
+SHA256: f48dfbde05131fb4d57edb5dd7188bc8d15f1385930c7bc2873f55b86940ec80
+SHA512: 5bbc8036c8f0c5c5288d1a2eff48903d7f614ce062cd50436a67e1ddc5359cd02a217fb209e7987e851baff02c79e546ed966f07734e7df154c0bbd104e780cd
+Homepage: https://github.com/lxqt/pcmanfm-qt
+Description: Language package for pcmanfm-qt
+ PCManFM-Qt is the Qt port of the LXDE file manager PCManFM.
+ .
+ This package contains the l10n files needed by pcmanfm-qt.
+
 Package: pcmanfm-qt
 Architecture: amd64
 Version: 2.1.0-2+dv1
@@ -172,6 +194,29 @@ MD5sum: 6a432837d9b48d52bf6b38e6cbd76b94
 SHA1: ef62d5492a0bb0faae7b75e76d680502ee03727e
 SHA256: 284a19a956c27726134193339fa9350d728d680ec40c4fd299b39699659ccd84
 SHA512: 98d509107b38f16efc654d516e999399623c4b068856ccb1b77818a52905fb250e652c6ce2546c987c3d68a1b23fadf0e319855fa583c606cf7dd1429ed09afc
+Homepage: https://github.com/lxqt/pcmanfm-qt
+Description: extremely fast and lightweight file and desktop icon manager
+ PCManFM-Qt is the Qt port of the LXDE file manager PCManFM.
+ .
+ Libfm-Qt is a companion library providing components to build desktop file
+ managers.
+
+Package: pcmanfm-qt
+Architecture: amd64
+Version: 2.1.0-2+dv2
+Priority: optional
+Section: x11
+Maintainer: LXQt Packaging Team <team+lxqt@tracker.debian.org>
+Installed-Size: 857
+Depends: default-dbus-session-bus | dbus-session-bus | dbus-x11, desktop-file-utils, lxqt-sudo, libc6 (>= 2.34), libfm-qt6-15 (>= 2.1.0~), libglib2.0-0t64 (>= 2.40.0), liblayershellqtinterface6 (>= 6.1.0), libqt6core6t64 (>= 6.8.2), libqt6dbus6 (>= 6.1.2), libqt6gui6 (>= 6.4.0), libqt6widgets6 (>= 6.3.0), libstdc++6 (>= 11), libxcb1
+Recommends: eject, ffmpegthumbnailer, gvfs-backends, gvfs-fuse, lximage-qt, lxqt-policykit, lxqt-qtplugin (>= 2.0.0~), papirus-icon-theme | breeze-icon-theme | faenza-icon-theme | oxygen-icon-theme, pcmanfm-qt-l10n
+Suggests: cdtool
+Filename: pool/main/pcmanfm-qt_2.1.0-2+dv2_amd64.deb
+Size: 256004
+MD5sum: 564b30aba357d6582a875fe722ca1880
+SHA1: 5e246db44b5063ffe4c2392c0eb75c99fd9c34cf
+SHA256: 927b9cde92a9ccf4575a217cb19822ae03d0425136880d48b09b1a2aff6164d5
+SHA512: 41cd8eb56a16f6faec3851670063414d8d85cddffb01239f896aef3b945ec20a9f53e381747bf1d7701a3bc45032104f1f0b8c0d9c36c394b3086c4631197835
 Homepage: https://github.com/lxqt/pcmanfm-qt
 Description: extremely fast and lightweight file and desktop icon manager
  PCManFM-Qt is the Qt port of the LXDE file manager PCManFM.
