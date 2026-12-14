@@ -1,0 +1,57 @@
+#!/bin/sh
+# A self-test for the USB stick, run by GitHub after each build: the stick is booted in a virtual
+# PC with no network and the kernel option dantevera.selftest=1. Without that option this does
+# nothing. It checks what the installer needs offline, using the stick exactly as the installer
+# does, and prints the results on the serial port (DV-SELFTEST lines), then powers off.
+set -e
+cat > /usr/lib/dantevera/selftest <<'TEST'
+#!/bin/bash
+out=/dev/ttyS0
+say() { echo "DV-SELFTEST: $*" > "$out"; }
+fail=0
+check() {
+    local name=$1; shift
+    if "$@" > /tmp/dv-selftest.log 2>&1; then say "PASS $name"
+    else say "FAIL $name"; tail -15 /tmp/dv-selftest.log | sed 's/^/DV-SELFTEST:    /' > "$out"; fail=1; fi
+}
+say "START $(cat /usr/share/dantevera/VERSION 2>/dev/null || dpkg-query -W -f='${Version}' dantevera)"
+M=/run/live/medium
+S=/tmp/dv-st; mkdir -p $S/lists/partial $S/arch/partial $S/parts $S/cache
+echo "deb [trusted=yes] file:$M trixie main" > $S/medium.list
+A=(-o Dir::Etc::sourcelist=$S/medium.list -o Dir::Etc::sourceparts=$S/parts -o Dir::State::Lists=$S/lists
+   -o Dir::Cache=$S/cache -o Dir::Cache::archives=$S/arch -o APT::Get::List-Cleanup=0 -o Acquire::Languages=none)
+check "no network (a real offline test)" bash -c '! getent hosts deb.debian.org'
+check "the stick has its own package archive" test -s $M/dists/trixie/main/binary-amd64/Packages
+check "offline: the installer can read the stick" apt-get "${A[@]}" update
+check "offline: UEFI boot loader installs from the stick" apt-get "${A[@]}" -y --reinstall --download-only install grub-efi-amd64
+check "offline: Secure Boot parts install from the stick" apt-get "${A[@]}" -y --reinstall --download-only install shim-signed grub-efi-amd64-signed
+check "offline: BIOS boot loader installs from the stick" apt-get "${A[@]}" -y --reinstall --download-only install grub-pc
+check "offline: encrypted-disk tools install from the stick" apt-get "${A[@]}" -y --reinstall --download-only install cryptsetup cryptsetup-initramfs keyutils
+check "DanteVera is installed" dpkg-query -W dantevera
+check "the desktop program is DanteVera's (one monitor, typing fix)" bash -c "dpkg-query -W -f='\${Version}' pcmanfm-qt | grep -q '+dv'"
+check "the installer is there" test -x /usr/bin/calamares
+check "the installer's boot loader step is Debian's" test -x /usr/sbin/bootloader-config
+# The desktop needs a graphics card, which the virtual PC may not have: report it, don't fail on it.
+sleep 60
+if pgrep -x Hyprland >/dev/null; then say "INFO the desktop (Hyprland) is running"
+else say "INFO the desktop isn't running (normal in a virtual PC without graphics)"; fi
+say "DONE $([ $fail = 0 ] && echo PASS || echo FAIL)"
+sync
+systemctl poweroff
+TEST
+chmod 755 /usr/lib/dantevera/selftest
+cat > /etc/systemd/system/dantevera-selftest.service <<'UNIT'
+[Unit]
+Description=DanteVera USB stick self-test (only with dantevera.selftest=1)
+ConditionKernelCommandLine=dantevera.selftest=1
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/dantevera/selftest
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl enable dantevera-selftest.service
+exit 0

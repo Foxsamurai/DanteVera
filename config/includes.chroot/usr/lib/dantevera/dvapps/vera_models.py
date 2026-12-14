@@ -39,6 +39,24 @@ def _post(url, payload, headers=None):
         raise ModelError(f"Couldn't reach the model server at {url}: {e.reason}")
 
 
+def _stream(url, payload, headers=None):
+    """POST and yield the response line by line (for answers that appear as they're written)."""
+    data = json.dumps(payload).encode()
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", **(headers or {})})
+    try:
+        r = urllib.request.urlopen(req, timeout=TIMEOUT)
+    except urllib.error.HTTPError as e:
+        body = e.read().decode(errors="replace")[:400]
+        raise ModelError(f"{e.code} from the model server: {body}")
+    except urllib.error.URLError as e:
+        raise ModelError(f"Couldn't reach the model server at {url}: {e.reason}")
+    with r:
+        for raw in r:
+            line = raw.decode(errors="replace").strip()
+            if line:
+                yield line
+
+
 def _get(url, timeout=5):
     with urllib.request.urlopen(url, timeout=timeout) as r:
         return json.loads(r.read())
@@ -66,7 +84,7 @@ class Ollama:
         self.model = model
         self.base = (endpoint or "http://127.0.0.1:11434").rstrip("/")
 
-    def complete(self, system, messages, tools):
+    def complete(self, system, messages, tools, on_text=None):
         msgs = [{"role": "system", "content": system}]
         for m in messages:
             if m["role"] == "user":
@@ -86,8 +104,24 @@ class Ollama:
                    "keep_alive": "3m" if _ram_gb() < 16 else "10m"}
         if tools:
             payload["tools"] = [{"type": "function", "function": t} for t in tools]
-        r = _post(self.base + "/api/chat", payload)
-        msg = r.get("message", {})
+        if on_text:
+            payload["stream"] = True
+            text, raw_calls = "", []
+            for line in _stream(self.base + "/api/chat", payload):
+                try:
+                    part = json.loads(line)
+                except ValueError:
+                    continue
+                if part.get("error"):
+                    raise ModelError(str(part["error"]))
+                m = part.get("message") or {}
+                if m.get("content"):
+                    text += m["content"]
+                    on_text(m["content"])
+                raw_calls += m.get("tool_calls") or []
+            msg = {"content": text, "tool_calls": raw_calls}
+        else:
+            msg = _post(self.base + "/api/chat", payload).get("message", {})
         calls = []
         for c in msg.get("tool_calls") or []:
             fn = c.get("function", {})
@@ -143,7 +177,7 @@ class OpenAICompat:
         self.base = (endpoint or "http://127.0.0.1:8080/v1").rstrip("/")
         self.key = api_key
 
-    def complete(self, system, messages, tools):
+    def complete(self, system, messages, tools, on_text=None):
         msgs = [{"role": "system", "content": system}]
         for m in messages:
             if m["role"] == "user":
@@ -167,6 +201,8 @@ class OpenAICompat:
         headers = {"Authorization": "Bearer " + self.key} if self.key else {}
         for attempt in range(3):
             try:
+                if on_text:
+                    return self._streamed(payload, headers, on_text)
                 r = _post(self.base + "/chat/completions", payload, headers)
                 break
             except ModelError as e:
@@ -188,6 +224,42 @@ class OpenAICompat:
                 args = {}
             calls.append({"id": c.get("id") or _new_id(), "name": fn.get("name", ""), "args": args})
         return {"content": msg.get("content") or "", "tool_calls": calls}
+
+    def _streamed(self, payload, headers, on_text):
+        """The same request, streamed (server-sent events): text as it comes, tool calls pieced together."""
+        payload = {**payload, "stream": True}
+        text, parts = "", {}
+        for line in _stream(self.base + "/chat/completions", payload, headers):
+            if not line.startswith("data:"):
+                continue
+            data = line[5:].strip()
+            if data == "[DONE]":
+                break
+            try:
+                ev = json.loads(data)
+            except ValueError:
+                continue
+            if ev.get("error"):
+                raise ModelError(str(ev["error"]))
+            delta = ((ev.get("choices") or [{}])[0]).get("delta") or {}
+            if delta.get("content"):
+                text += delta["content"]
+                on_text(delta["content"])
+            for tc in delta.get("tool_calls") or []:
+                i = tc.get("index", len(parts))
+                p = parts.setdefault(i, {"id": "", "name": "", "arguments": ""})
+                p["id"] = tc.get("id") or p["id"]
+                fn = tc.get("function") or {}
+                p["name"] = fn.get("name") or p["name"]
+                p["arguments"] += fn.get("arguments") or ""
+        calls = []
+        for _i, p in sorted(parts.items()):
+            try:
+                args = json.loads(p["arguments"] or "{}")
+            except ValueError:
+                args = {}
+            calls.append({"id": p["id"] or _new_id(), "name": p["name"], "args": args})
+        return {"content": text, "tool_calls": calls}
 
     def can_see(self):
         return True
@@ -248,7 +320,7 @@ class Groq(OpenAICompat):
 
 
 # ----------------------------------------------------------------------------- Anthropic
-class Anthropic:
+class Anthropic:  # (answers arrive whole: on_text is accepted and ignored)
     name = "anthropic"
 
     def __init__(self, model, api_key="", endpoint="https://api.anthropic.com", **_):
@@ -256,7 +328,7 @@ class Anthropic:
         self.key = api_key
         self.base = (endpoint or "https://api.anthropic.com").rstrip("/")
 
-    def complete(self, system, messages, tools):
+    def complete(self, system, messages, tools, on_text=None):
         if not self.key:
             raise ModelError("Add your Anthropic API key in Vera's settings first.")
         out = []

@@ -160,7 +160,7 @@ class StartBackend:
 
     def rpc_power(self, action):
         cmds = {"lock": ["hyprlock"], "logout": ["hyprctl", "dispatch", "exit"], "sleep": ["systemctl", "suspend"],
-                "restart": ["systemctl", "reboot"], "shutdown": ["systemctl", "poweroff"]}
+                "restart": ["dantevera-restart", "restart"], "shutdown": ["dantevera-restart", "shutdown"]}
         if action not in cmds:
             raise RuntimeError("Unknown power action")
         if action in ("logout", "restart", "shutdown"):

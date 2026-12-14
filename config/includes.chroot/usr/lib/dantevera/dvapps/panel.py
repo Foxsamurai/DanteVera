@@ -180,7 +180,7 @@ class PowerBackend:
                 SetupBackend().rpc_action(action)
             return {"ok": True}
         cmds = {"lock": ["hyprlock"], "sleep": ["systemctl", "suspend"], "logout": ["hyprctl", "dispatch", "exit"],
-                "restart": ["systemctl", "reboot"], "shutdown": ["systemctl", "poweroff"],
+                "restart": ["dantevera-restart", "restart"], "shutdown": ["dantevera-restart", "shutdown"],
                 "update-restart": ["dantevera-terminal", "--title", "Update and restart", "-e", "bash", "-lc",
                                    "sudo apt-get update && sudo apt-get -y full-upgrade && systemctl reboot"]}
         if action not in cmds:

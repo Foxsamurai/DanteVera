@@ -29,3 +29,5 @@ Problems
 
 Vera's own model
 - Vera can run on this computer (private, offline) or in the cloud: Google Gemini (free key from Google AI Studio; smarter and faster than a local model, but on the free tier Google may use what's sent, and there are per-minute and per-day limits) or Groq (free key, very fast). Change it by clicking the model name at the top of Vera's window. Each service keeps its own key.
+- Vera's window: Chats (top right) reopens past chats, saved on this computer without screenshots. In Settings, "What Vera remembers" lists the facts she saved with her remember tool; the user can edit them. Answers appear as they're written.
+- Auto mode: Vera picks a brain per message (private and quick → this computer; big jobs and screenshots → the cloud); on PCs with a graphics card the local model judges unclear requests. When the cloud's free limit runs out mid-task, the local brain finishes. The delegate tool hands work between them.

@@ -9,8 +9,10 @@ go to the cloud. If the cloud's free limit runs out mid-task, the local brain fi
 the cloud rests for a while. Either brain can hand a self-contained piece of work to the other with
 the `delegate` tool.
 """
+import json
 import re
 import time
+import urllib.request
 
 from . import vera_models
 
@@ -28,9 +30,10 @@ def describe(model):
 
 
 class Brains:
-    def __init__(self, settings, fake_model=None):
+    def __init__(self, settings, fake_model=None, has_gpu=False):
         self.settings = settings
         self.fake = fake_model
+        self.has_gpu = has_gpu  # a quick look by the local model costs ~1 s on a graphics card, too long on a CPU
         self.cloud_rest_until = 0.0  # after a limit, let the cloud rest
 
     # ---- the two models -----------------------------------------------------------------------
@@ -88,7 +91,32 @@ class Brains:
             return "cloud", "reading a screenshot is more accurate in the cloud"
         if len(text) > 220 or HARD.search(text) or text.count("?") > 1:
             return "cloud", "it looks like a bigger job"
+        if self.has_gpu and len(text.split()) > 3:
+            verdict = self._judge(text)
+            if verdict == "HARD":
+                return "cloud", "the local model judged it a harder job"
+            if verdict == "EASY":
+                return "local", "the local model judged it quick"
         return "local", "it's quick, so this computer handles it"
+
+    def _judge(self, text):
+        """Ask the local model, in one word, whether a request is EASY or HARD (None if it can't say quickly)."""
+        if self.fake:
+            return None
+        base = (self.settings.get("endpoint") or "http://127.0.0.1:11434").rstrip("/")
+        payload = {"model": self.local_name(), "stream": False, "think": False, "keep_alive": "10m",
+                   "options": {"num_predict": 4, "temperature": 0},
+                   "prompt": "You sort requests for a computer assistant. HARD means it needs several steps, careful "
+                             "reasoning, code, or troubleshooting. EASY means a quick answer or one simple action.\n"
+                             f"Request: {text[:500]}\nAnswer with one word, EASY or HARD:"}
+        try:
+            req = urllib.request.Request(base + "/api/generate", data=json.dumps(payload).encode(),
+                                         headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=8) as r:
+                out = json.loads(r.read()).get("response", "").upper()
+        except Exception:
+            return None
+        return "HARD" if "HARD" in out else "EASY" if "EASY" in out else None
 
     def rest_cloud(self, err):
         """The cloud hit a limit: rest a minute (or an hour when the daily limit is gone)."""
@@ -102,8 +130,8 @@ class _Labelled:
     def __init__(self, model, label):
         self.m, self.label = model, label
 
-    def complete(self, *a):
-        return self.m.complete(*a)
+    def complete(self, *a, **k):
+        return self.m.complete(*a, **k)
 
     def can_see(self):
         return self.m.can_see() if hasattr(self.m, "can_see") else False

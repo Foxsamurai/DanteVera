@@ -20,6 +20,7 @@
       <span id="status-led" class="led"></span><span id="r-model">—</span><span class="sep">·</span><span id="status">Starting</span>
     </button>
     <span class="grow"></span>
+    <button type="button" id="chats-btn" class="ghost" title="Past chats">Chats</button>
     <button type="button" id="new-chat" class="ghost" title="New chat (Ctrl+N)">New chat</button>
   </header>
 
@@ -54,6 +55,12 @@
     <div id="suggest" class="suggest"></div>
   </main>
 </div>
+
+<aside id="chats" class="drawer left" hidden aria-label="Past chats">
+  <div class="drawer-head"><b>Chats</b><span class="grow"></span><button type="button" id="close-chats" class="ghost">Done</button></div>
+  <p class="small-text muted">Saved on this computer (without screenshots).</p>
+  <div id="chat-list" class="chat-list"></div>
+</aside>
 
 <aside id="drawer" class="drawer" hidden aria-label="Vera settings">
   <div class="drawer-head"><b>Settings</b><span class="grow"></span><button type="button" id="close-settings" class="ghost">Done</button></div>
@@ -110,6 +117,13 @@
       <span id="key-note" class="small-text muted"></span>
     </div>
     <div class="row"><span class="grow"></span><button type="button" id="save-settings" class="primary">Save</button></div>
+  </section>
+
+  <section>
+    <div class="sec-title">What Vera remembers</div>
+    <p class="small-text muted">Facts Vera saved from your chats, one per line. She reads them at the start of every chat (in Auto or cloud mode they're sent with your messages). Edit or delete anything.</p>
+    <textarea id="memory" rows="6" spellcheck="false" placeholder="Nothing yet. Tell Vera about your setup and she'll remember it."></textarea>
+    <div class="row"><span class="grow"></span><button type="button" id="save-memory" class="ghost">Save memory</button></div>
   </section>
 
   <section>

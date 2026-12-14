@@ -14,6 +14,7 @@ import base64
 import datetime
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -27,6 +28,14 @@ from .vera_safety import command_level, path_level
 
 MAX_STEPS = 16
 OUTPUT_LIMIT = 6000
+
+
+def data_dir():
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "dantevera" / "vera"
+
+
+def memory_path():
+    return data_dir() / "memory.md"
 
 
 def config_path():
@@ -112,6 +121,10 @@ TOOLS = [
      "parameters": {"type": "object", "properties": {}}},
     {"name": "problem_report", "description": "Get DanteVera's problem report: versions, desktop settings, config errors, running helpers and open windows.",
      "parameters": {"type": "object", "properties": {}}},
+    {"name": "remember",
+     "description": "Save a lasting fact for future chats: about the user, their computers, setup, preferences, people or "
+                    "projects (e.g. 'Main PC: RTX 3060, dual boots Windows'). One short sentence. Never passwords or keys.",
+     "parameters": {"type": "object", "properties": {"note": {"type": "string"}}, "required": ["note"]}},
     {"name": "lab_action",
      "description": "Run one of the user's lab actions (lights, printer, Home Assistant…) by its label from ~/.config/dantevera/actions.conf.",
      "parameters": {"type": "object", "properties": {"label": {"type": "string"}}, "required": ["label"]}},
@@ -156,6 +169,13 @@ SETTINGS_OK = {"scale", "text_scale", "cursor_size", "taskbar", "titlebars", "ic
                "tap_to_click", "reduce_motion", "auto_rotate"}
 
 
+def read_memory():
+    try:
+        return memory_path().read_text()[-4000:].strip()
+    except OSError:
+        return ""
+
+
 def system_prompt(workspace, mode, can_see):
     user = os.environ.get("USER") or "the user"
     actions = []
@@ -176,6 +196,10 @@ system snapshots with Timeshift (Btrfs; sudo timeshift --list / --create), KDE C
 Lab actions available: {", ".join(actions) or "none set up yet"}.
 
 {_guide()}
+
+What you remember from earlier chats (the user can edit this in Vera's settings):
+{read_memory() or "(nothing yet)"}
+When the user tells you something lasting about themselves or their setup, save it with the remember tool.
 
 Your workspace is {workspace}. Create scripts, code and notes there; it is yours.
 Permission mode: {"Trusted (changes run without asking, risky things still ask)" if mode == "trusted" else "Careful (every change asks the user first)"}.
@@ -209,7 +233,15 @@ class FakeModel:
     def __init__(self, workspace):
         self.workspace = workspace
 
-    def complete(self, system, messages, tools):
+    def complete(self, system, messages, tools, on_text=None):
+        r = self._answer(messages)
+        if on_text and r["content"]:  # pretend to write it word by word
+            for w in re.split(r"(\s+)", r["content"]):
+                on_text(w)
+                time.sleep(0.02)
+        return r
+
+    def _answer(self, messages):
         time.sleep(0.8)
         last_user = next((m for m in reversed(messages) if m["role"] == "user"), {"content": ""})
         text = last_user.get("content", "").lower()
@@ -263,6 +295,7 @@ class VeraBackend:
         self.workspace.mkdir(parents=True, exist_ok=True)
         self.settings = self._load_settings()
         self.messages = []
+        self.chat_id = None  # set when the first message is saved
         self.busy = False
         self.stop_flag = threading.Event()
         self.pending = {}
@@ -295,7 +328,8 @@ class VeraBackend:
     def _brains(self):
         b = self.__dict__.get("_brains_obj")
         if b is None or b.settings is not self.settings:
-            b = self._brains_obj = vera_brains.Brains(self.settings, FakeModel(str(self.workspace)) if self.fake else None)
+            b = self._brains_obj = vera_brains.Brains(self.settings, FakeModel(str(self.workspace)) if self.fake else None,
+                                                      has_gpu=not self.fake and vram_gb() >= 5.5)
         return b
 
     def rpc_state(self):
@@ -418,7 +452,65 @@ class VeraBackend:
         if self.busy:
             self.rpc_stop()
         self.messages = []
+        self.chat_id = None
         self.session_allow = set()
+        return {"ok": True}
+
+    # ---- past chats (saved on this computer, without screenshots) -----------------------------
+    def _chats_dir(self):
+        d = data_dir() / "chats"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def _save_chat(self):
+        if not any(m["role"] == "user" for m in self.messages):
+            return
+        if not self.chat_id:
+            self.chat_id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
+        first = next(m["content"] for m in self.messages if m["role"] == "user")
+        data = {"id": self.chat_id, "title": " ".join(first.split())[:70], "updated": time.time(),
+                "messages": [{k: v for k, v in m.items() if k != "images"} for m in self.messages]}
+        p = self._chats_dir() / (self.chat_id + ".json")
+        p.write_text(json.dumps(data))
+        os.chmod(p, 0o600)
+
+    def rpc_memory(self, text=None):
+        """What Vera remembers: read it, or replace it (the user's edits in Settings)."""
+        mp = memory_path()
+        if text is not None:
+            mp.parent.mkdir(parents=True, exist_ok=True)
+            mp.write_text(text.strip() + ("\n" if text.strip() else ""))
+            os.chmod(mp, 0o600)
+        try:
+            return {"text": mp.read_text()}
+        except OSError:
+            return {"text": ""}
+
+    def rpc_chats(self):
+        out = []
+        for p in sorted(self._chats_dir().glob("*.json"), reverse=True)[:200]:
+            try:
+                d = json.loads(p.read_text())
+                out.append({"id": d["id"], "title": d.get("title") or "Chat", "updated": d.get("updated", 0)})
+            except (OSError, ValueError, KeyError):
+                continue
+        return sorted(out, key=lambda c: -c["updated"])
+
+    def rpc_open_chat(self, id):
+        if self.busy:
+            raise RuntimeError("Vera is still working; stop her first")
+        if not re.fullmatch(r"[0-9a-f-]+", id):
+            raise ValueError("Unknown chat")
+        d = json.loads((self._chats_dir() / (id + ".json")).read_text())
+        self.messages, self.chat_id, self.session_allow = d["messages"], d["id"], set()
+        return {"transcript": self._transcript()}
+
+    def rpc_delete_chat(self, id):
+        if not re.fullmatch(r"[0-9a-f-]+", id):
+            raise ValueError("Unknown chat")
+        (self._chats_dir() / (id + ".json")).unlink(missing_ok=True)
+        if self.chat_id == id:
+            self.messages, self.chat_id = [], None
         return {"ok": True}
 
     def rpc_pending_ask(self):
@@ -499,7 +591,13 @@ class VeraBackend:
                     self.emit("brain", {"brain": brain, "label": getattr(model, "label", ""), "reason": reason})
                 self.emit("thinking", {"on": True})
                 try:
-                    reply = model.complete(system, self._context(), tools)
+                    streamed = []
+                    def on_text(t, streamed=streamed):
+                        if not streamed:
+                            self.emit("thinking", {"on": False})
+                        streamed.append(t)
+                        self.emit("delta", {"text": t})
+                    reply = model.complete(system, self._context(), tools, on_text=on_text)
                 except vera_models.ModelError as e:
                     # The cloud ran out of free requests (or the internet dropped): finish on this computer.
                     if auto and brain == "cloud" and vera_brains.is_limit(e) and brains.local_ready():
@@ -531,6 +629,10 @@ class VeraBackend:
             self.emit("error", {"text": str(e)})
         finally:
             self.emit("thinking", {"on": False})
+            try:
+                self._save_chat()
+            except OSError:
+                pass
             self.busy = False
             self.emit("done", {})
 
@@ -595,6 +697,20 @@ class VeraBackend:
         try:
             if name == "run_command":
                 return self._run_command(call, a), None
+            if name == "remember":
+                note = " ".join(str(a.get("note", "")).split())[:300]
+                if not note:
+                    return "Nothing to remember.", None
+                if re.search(r"(password|passwd|api[_ ]?key|token|secret)\s*[:=]", note, re.I):
+                    return "Not saved: that looks like a password or key, and those are never stored.", None
+                cid = self._card(call, "Remembered", note, "safe")
+                mp = memory_path()
+                mp.parent.mkdir(parents=True, exist_ok=True)
+                with open(mp, "a") as f:
+                    f.write(f"- {note}\n")
+                os.chmod(mp, 0o600)
+                self._finish(cid, "done")
+                return "Saved for future chats.", None
             if name == "read_file":
                 path = os.path.expanduser(str(a.get("path", "")))
                 level = path_level(path, False, self.workspace)

@@ -5,6 +5,6 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/apt-get update -qq
-TimeoutStartSec=5min
+ExecStart=/usr/bin/apt-get update -qq -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::Retries=1
+TimeoutStartSec=3min
 Nice=10

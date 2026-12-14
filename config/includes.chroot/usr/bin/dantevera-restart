@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Restart or shut down, the friendly way (Start, the power panel and the menu use this):
+#   dantevera-restart restart | shutdown
+# If an update is installing, the system holds the restart until it's done. Instead of silently
+# doing nothing, say so, wait for it, and then restart. Any other refusal is shown, not swallowed.
+set -u
+case "${1:-}" in
+    restart)  verb=reboot;   say="restart" ;;
+    shutdown) verb=poweroff; say="shut down" ;;
+    *) echo "usage: dantevera-restart restart|shutdown" >&2; exit 2 ;;
+esac
+notify() { notify-send -a DanteVera -i dantevera "$1" "${2:-}" 2>/dev/null || true; }
+blocked() { systemd-inhibit --list --mode=block --no-legend 2>/dev/null | grep -q shutdown; }
+
+dantevera-desktop save >/dev/null 2>&1 || true
+
+if blocked; then
+    notify "Finishing an update first" "DanteVera will $say by itself when it's done. Keep working meanwhile."
+    for _ in $(seq 1 600); do       # up to 30 minutes
+        sleep 3
+        blocked || break
+    done
+    if blocked; then
+        notify "Still updating" "The update is taking a long time, so DanteVera didn't $say. Try again later."
+        exit 1
+    fi
+fi
+if ! err=$(systemctl "$verb" 2>&1); then
+    notify "Couldn't $say" "${err:-The system refused.}"
+    exit 1
+fi

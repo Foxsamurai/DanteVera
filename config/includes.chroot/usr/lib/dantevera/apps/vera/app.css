@@ -105,9 +105,9 @@ body .hello h2 { margin: 0; font-family: var(--sans); font-size: 28px; font-weig
 .approval .result { padding: 0 14px 12px; font-size: 12.5px; }
 .approval .result:empty { display: none; }
 
-.working { margin-left: 38px; display: flex; align-items: center; gap: 5px; height: 20px; }
-.working i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: bob 1s ease-in-out infinite; }
-.working i:nth-child(2) { animation-delay: .15s; } .working i:nth-child(3) { animation-delay: .3s; }
+.thinking-dots { margin-left: 38px; display: flex; align-items: center; gap: 5px; height: 20px; }
+.thinking-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: bob 1s ease-in-out infinite; }
+.thinking-dots i:nth-child(2) { animation-delay: .15s; } .thinking-dots i:nth-child(3) { animation-delay: .3s; }
 @keyframes bob { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 
 /* The message box */
@@ -179,10 +179,24 @@ body.empty .setup { margin-bottom: 26px; }
 .suggest button { animation: dv-rise 240ms var(--settle) both; }
 .suggest button:nth-child(2) { animation-delay: 40ms; } .suggest button:nth-child(3) { animation-delay: 80ms; } .suggest button:nth-child(4) { animation-delay: 120ms; }
 @media (max-width: 620px) { .suggest { grid-template-columns: 1fr; } .msg.user { max-width: 92%; } }
-@media (prefers-reduced-motion: reduce) { .working i { animation: none; opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .thinking-dots i { animation: none; opacity: .7; } }
 .steps { margin: 0; padding-left: 20px; color: var(--soft); }
 .steps li { margin: 2px 0; }
 #cloud-key { min-height: 36px; }
 #check-key { min-height: 36px; }
 .msg.vera .by { margin-top: 6px; font-size: 11.5px; color: var(--muted); }
 .notice { margin-left: 38px; padding: 8px 12px; border-radius: 10px; border: 1px dashed var(--line); color: var(--soft); font-size: 13px; }
+.msg.vera.writing .text .md > :last-child::after, .msg.vera.writing .text > :not(.md):last-child::after { content: ""; display: inline-block; width: 7px; height: 15px; margin-left: 3px; vertical-align: -2px; background: var(--accent); animation: caret 1s steps(2, start) infinite; }
+@keyframes caret { to { opacity: 0; } }
+.drawer.left { right: auto; left: 8px; width: min(340px, 90vw); }
+.drawer.left:not([hidden]) { animation: dv-rise 200ms var(--settle) both; }
+.chat-list { display: flex; flex-direction: column; gap: 2px; }
+.chat-item { display: flex; align-items: center; border-radius: 8px; }
+.chat-item:hover { background: var(--g2); }
+.chat-item .open { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; background: transparent; border: none; box-shadow: none; text-align: left; text-transform: none; letter-spacing: 0; font-family: var(--sans); white-space: normal; }
+.chat-item .open:active { transform: none; }
+.chat-item .t { font-size: 13.5px; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.chat-item .w { font-size: 11.5px; color: var(--muted); }
+.chat-item .del { opacity: 0; font-size: 18px; min-height: 28px; padding: 0 9px; }
+.chat-item:hover .del, .chat-item .del:focus-visible { opacity: 1; }
+#memory { width: 100%; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--g0); color: var(--ink); font: 13px/1.5 var(--mono); }

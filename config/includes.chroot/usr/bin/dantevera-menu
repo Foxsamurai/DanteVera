@@ -124,8 +124,8 @@ power() {
         "Lock") loginctl lock-session ;;
         "Sleep") systemctl suspend ;;
         "Log out") hyprctl dispatch exit ;;
-        "Restart") systemctl reboot ;;
-        "Shut down") systemctl poweroff ;;
+        "Restart") dantevera-restart restart ;;
+        "Shut down") dantevera-restart shutdown ;;
     esac
 }
 

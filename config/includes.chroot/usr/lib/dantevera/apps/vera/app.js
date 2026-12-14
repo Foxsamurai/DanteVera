@@ -16,7 +16,7 @@ const SUGGESTIONS = [
   ['games', 'Help me get a Windows game running'],
   ['files', 'Write a script that backs up my Documents every night'],
 ];
-const VERBS = { run_command: 'Run', read_file: 'Read', write_file: 'Write', list_files: 'List', look_at_screen: 'Look', lab_action: 'Action' };
+const VERBS = { run_command: 'Run', read_file: 'Read', write_file: 'Write', list_files: 'List', look_at_screen: 'Look', lab_action: 'Action', remember: 'Remembered' };
 const MODE_NOTES = {
   careful: 'Looking around runs on its own. Every change asks first. sudo, deleting and disks always ask.',
   trusted: 'Everyday changes run on their own. sudo, deleting, disks and system settings still ask.',
@@ -173,16 +173,36 @@ function addUser(text, looked) {
   row('user', [text, looked ? el('div', { class: 'looked' }, dvIcon('look', 13), 'Screenshot attached') : null]);
   if (looked) { counts.shots++; updateCounts(); }
 }
+// An answer being written: shown as it arrives, then replaced by the finished one.
+let live = null;
+function addDelta(t) {
+  if (!live) { showWorking(false); live = { text: '', row: row('vera', el('div')) }; live.row.classList.add('writing'); }
+  live.text += t;
+  const box = live.row.querySelector('.text');
+  box.innerHTML = '';
+  box.append(MD.render(live.text));
+  scroll();
+}
 function addAssistant(text, by) {
-  const r = row('vera', MD.render(text));
+  let r;
+  if (live) {
+    r = live.row; r.classList.remove('writing');
+    const box = r.querySelector('.text');
+    box.innerHTML = '';
+    box.append(MD.render(text));
+    live = null;
+  } else {
+    r = row('vera', MD.render(text));
+  }
   if (by) r.querySelector('.text').append(el('div', { class: 'by' }, by));
+  scroll();
 }
 function addError(text) { row('error', text); }
 
 function showWorking(on) {
   if (on && !working) {
     clearHello();
-    working = el('div', { class: 'working', 'aria-label': 'Vera is working' }, el('i'), el('i'), el('i'));
+    working = el('div', { class: 'thinking-dots', 'aria-label': 'Vera is working' }, el('i'), el('i'), el('i'));
     chat.append(working);
     setStatus('Working', 'amber');
     scroll();
@@ -283,6 +303,7 @@ async function send(text) {
 }
 
 on('thinking', (d) => showWorking(d.on));
+on('delta', (d) => addDelta(d.text));
 on('assistant', (d) => { showWorking(false); addAssistant(d.text, d.by); });
 on('brain', (d) => { $('r-model').textContent = 'Auto · ' + (d.brain === 'cloud' ? d.label : 'this computer'); $('open-settings').title = 'Using ' + d.label + ': ' + d.reason; });
 on('notice', (d) => { showWorking(false); const n = el('div', { class: 'notice' }, d.text); chat.append(n); scroll(); });
@@ -291,7 +312,7 @@ on('tool_update', updateRun);
 on('approval', (a) => { showWorking(false); addApproval(a); });
 on('approval_done', resolveApproval);
 on('error', (d) => addError(friendly(d.text)));
-on('done', () => { showWorking(false); setBusy(false); $('input').focus(); });
+on('done', () => { showWorking(false); if (live) { live.row.classList.remove('writing'); live = null; } setBusy(false); $('input').focus(); });
 
 function friendly(t) {
   if (/Couldn't reach/.test(t)) return t + ' Is the engine running? Check Change model.';
@@ -339,6 +360,7 @@ $('new-chat').addEventListener('click', async () => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.key.toLowerCase() === 'n') { e.preventDefault(); $('new-chat').click(); return; }
+  if (e.key === 'Escape' && !$('chats').hidden) { $('chats').hidden = true; return; }
   if (e.key === 'Escape' && !$('mode-menu').hidden) modeMenu(false);
   else if (e.key === 'Escape' && !$('drawer').hidden) closeSettings();
   else if (e.key === 'Escape' && busy) $('stop').click();
@@ -361,6 +383,41 @@ document.querySelectorAll('.seg').forEach((b) => b.addEventListener('click', asy
 $('workspace').addEventListener('click', () => call('open_workspace'));
 
 /* ---------------------------------------------------------------- model drawer */
+/* ---------------------------------------------------------------- past chats */
+function when(t) {
+  const d = new Date(t * 1000), now = new Date();
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const days = Math.floor((now - d) / 86400000);
+  return days < 7 ? d.toLocaleDateString([], { weekday: 'short' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+async function openChats() {
+  $('chats').hidden = false;
+  const list = $('chat-list');
+  list.innerHTML = '';
+  const chats = await call('chats');
+  if (!chats.length) { list.append(el('p', { class: 'small-text muted' }, 'No saved chats yet.')); return; }
+  chats.forEach((c) => {
+    const item = el('div', { class: 'chat-item' },
+      el('button', { type: 'button', class: 'open', onclick: () => loadChat(c.id) }, el('span', { class: 't' }, c.title), el('span', { class: 'w' }, when(c.updated))),
+      el('button', { type: 'button', class: 'ghost del', title: 'Delete this chat', 'aria-label': 'Delete ' + c.title,
+        onclick: async () => { await call('delete_chat', { id: c.id }); item.remove(); } }, '×'));
+    list.append(item);
+  });
+}
+async function loadChat(id) {
+  try {
+    const r = await call('open_chat', { id });
+    chat.innerHTML = '';
+    Object.keys(runs).forEach((k) => delete runs[k]);
+    if (r.transcript.length) r.transcript.forEach((m) => (m.kind === 'user' ? addUser(m.text, m.looked) : addAssistant(m.text)));
+    else hello();
+    $('chats').hidden = true;
+    input.focus();
+  } catch (e) { toast(e.message); }
+}
+$('chats-btn').addEventListener('click', openChats);
+$('close-chats').addEventListener('click', () => { $('chats').hidden = true; });
+
 function openSettings() {
   const s = state.settings;
   draft = { provider: s.provider, model: s.model, endpoint: s.endpoint || '', cloud: s.cloud, local: (s.models || {}).ollama };
@@ -369,7 +426,9 @@ function openSettings() {
   $('api-key').value = '';
   $('drawer').hidden = false;
   renderDrawer();
+  call('memory').then((m) => { $('memory').value = m.text; });
 }
+$('save-memory').addEventListener('click', async () => { await call('memory', { text: $('memory').value }); toast('Memory saved'); });
 function closeSettings() { $('drawer').hidden = true; }
 
 function renderDrawer() {
