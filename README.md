@@ -45,7 +45,7 @@ You need a **Debian 13 build VM**. The ISO has to be built on Debian 13.
    The script installs `live-build` and checks every package against the Debian archive.
    Packages that don't exist are skipped with a warning. Then it builds. The first build takes
    **20–60 minutes** and downloads several GB.
-4. The ISO appears at `output/DanteVera-1.0-amd64.iso`, with a `.sha256` checksum next to it.
+4. The ISO appears at `output/DanteVera-<version>-amd64.iso` (for example DanteVera-1.1-amd64.iso), with a `.sha256` checksum next to it.
 
 ## Test it
 
