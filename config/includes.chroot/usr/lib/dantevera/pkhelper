@@ -8,8 +8,13 @@ set -uo pipefail
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 REPO="https://foxsamurai.github.io/DanteVera"
 APT=(apt-get -y -q -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::Retries=1
-     -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o APT::Status-Fd=3)
+     -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o APT::Status-Fd=3
+     -o Dpkg::Use-Pty=0 -o APT::Color=0)
 step() { echo "STEP $*"; }
+# Never touch a terminal: if this was started from one in the background, apt setting up its terminal
+# output gets the whole update paused by the system (it sat "stuck" for half an hour). Read nothing
+# from it and give dpkg no pseudo-terminal.
+exec </dev/null
 apt_() { "${APT[@]}" "$@" 3>&1; }
 valid_pkgs() {
     local p

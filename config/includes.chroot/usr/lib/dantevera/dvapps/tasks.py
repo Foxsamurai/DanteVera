@@ -109,8 +109,25 @@ class TaskBackend:
                       status=(parts[3] if len(parts) > 3 else self.state["status"]).strip())
 
     def _stream(self, cmd):
-        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        # stdin from nowhere: an update must never wait on (or be paused by) a terminal.
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             text=True, bufsize=1)
+        last = [time.time()]
+        quiet = threading.Event()
+
+        def watch():  # no news for 10 minutes: say so (never kill it: stopping an install halfway breaks things)
+            while p.poll() is None:
+                time.sleep(15)
+                if p.poll() is None and time.time() - last[0] > 600 and not quiet.is_set():
+                    quiet.set()
+                    self._set(message=f"This step is taking unusually long ({self.state['status'] or 'working'}). "
+                                      "It may still finish; if nothing changes for a while, ask Vera for help.")
+        threading.Thread(target=watch, daemon=True).start()
         for line in p.stdout:
+            last[0] = time.time()
+            if quiet.is_set():
+                quiet.clear()
+                self._set(message="")
             self._line(line)
         return p.wait()
 
