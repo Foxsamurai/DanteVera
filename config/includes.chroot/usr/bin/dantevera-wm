@@ -100,8 +100,20 @@ def max_on(c):
         _save(st)
     if not c.get("floating"):
         desk.hypr(f"dispatch setfloating address:{a}")
-    place(c, x - GAP + 2, y - GAP + 2, w + 2 * GAP - 4, h + 2 * GAP - 4)
+    fx, fy, fw, fh = full_area(m)
+    place(c, fx, fy, fw, fh)
     refocus(a)
+
+
+def full_area(m):
+    """Maximized, like Windows: flush with the screen edges and the taskbar, no gaps (the title bar
+    is drawn above the window, so the window starts just below it)."""
+    w, h = m["width"] / m["scale"], m["height"] / m["scale"]
+    if m.get("transform", 0) % 2:
+        w, h = h, w
+    left, top, right, bottom = (m.get("reserved") or [0, 0, 0, 0])[:4]
+    tb = desk.titlebar_height()
+    return m["x"] + left, m["y"] + top + tb, w - left - right, h - top - bottom - tb
 
 
 def refocus(a):
