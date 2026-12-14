@@ -22,7 +22,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import vera_models
+from . import vera_brains, vera_models
 from .vera_safety import command_level, path_level
 
 MAX_STEPS = 16
@@ -118,6 +118,33 @@ TOOLS = [
 ]
 
 
+DELEGATE_TOOL = {
+    "name": "delegate",
+    "description": "Hand a self-contained piece of work to your other brain and get its answer back. "
+                   "to='local' is the model on this computer: private, unlimited, good for summarizing long output, "
+                   "rewording, drafting, simple questions. to='cloud' is the stronger cloud model: use it for hard reasoning, "
+                   "tricky code or errors you can't solve. It can't run tools or see the screen; put everything it needs in "
+                   "'task' and 'material'. Never send passwords or private files to the cloud.",
+    "parameters": {"type": "object", "properties": {
+        "to": {"type": "string", "enum": ["local", "cloud"]},
+        "task": {"type": "string", "description": "Exactly what it should do and what to return."},
+        "material": {"type": "string", "description": "Text it needs (command output, a file, notes). Optional."}},
+        "required": ["to", "task"]}}
+
+
+def auto_note(brain, other, reason):
+    """The part of the system prompt for Auto mode: who Vera is right now, and her other brain."""
+    where = "the model on this computer (private, no limits, smaller)" if brain == "local" else \
+        "the cloud model (stronger, but limited requests per minute and per day)"
+    return f"""
+Auto mode: you have two brains. Right now you are {where}; you were chosen because {reason}.
+Your other brain ({other}) is available through the delegate tool.
+- Think about what matters most in this request, then work in as few steps as you can: combine checks into one
+  command (with && or ;) instead of many separate ones.
+- Hand off self-contained side work with delegate (summarizing long output → local; a hard sub-problem → cloud).
+- Keep private things (passwords, personal files) on this computer."""
+
+
 def _guide():
     try:
         return Path("/usr/share/dantevera/vera-guide.md").read_text()
@@ -160,6 +187,7 @@ How to work:
 - Never claim something worked unless the tool result shows it did. If a command fails, read the error and try a fix, or explain it.
 - You cannot click or type in other apps.
 - Keep answers short and friendly. Use Markdown: short lists, `code`, and ``` blocks for code.
+- Work in as few steps as you can: when you need several checks, combine them into one command.
 - Do not run commands that delete data or change system settings unless the user clearly asked for it."""
 
 
@@ -210,6 +238,11 @@ class FakeModel:
                     {"id": "c3", "name": "run_command", "args": {"command": f'(crontab -l 2>/dev/null; echo "0 3 * * * {self.workspace}/backup-lab.sh") | crontab -',
                                                                  "why": "Run the backup every night at 03:00."}}]}
             return {"content": f"Done. It runs every night at 03:00, and you can run it any time with:\n\n```\n{self.workspace}/backup-lab.sh\n```", "tool_calls": []}
+        if "summar" in text:
+            if n == 0:
+                return {"content": "", "tool_calls": [{"id": "d1", "name": "delegate", "args": {
+                    "to": "local", "task": "Summarize this log in one line.", "material": "boot ok\nwifi ok\nglove paired"}}]}
+            return {"content": "Short version: everything started fine (boot, Wi-Fi and the glove).", "tool_calls": []}
         if last_user.get("images") or "screen" in text:
             return {"content": "I can see your desktop: **Flash Station** is open and the serial log shows `Hash of data verified.` so the flash worked. "
                                "The board is now printing `BLE: advertising`, which means the glove firmware started.", "tool_calls": []}
@@ -255,7 +288,15 @@ class VeraBackend:
     def _model(self):
         if self.fake:
             return FakeModel(str(self.workspace))
+        if self.settings.get("provider") == "auto":
+            return self._brains().local()
         return vera_models.make(self.settings)
+
+    def _brains(self):
+        b = self.__dict__.get("_brains_obj")
+        if b is None or b.settings is not self.settings:
+            b = self._brains_obj = vera_brains.Brains(self.settings, FakeModel(str(self.workspace)) if self.fake else None)
+        return b
 
     def rpc_state(self):
         ram = ram_gb()
@@ -264,8 +305,8 @@ class VeraBackend:
         if self.fake:
             engine.update(FakeModel("").status())
             engine["models"] = sorted(set(engine["models"]) | {self.settings["model"]})
-        elif self.settings["provider"] == "ollama":
-            engine = {"installed": bool(shutil.which("ollama")), **vera_models.Ollama(self.settings["model"], self.settings.get("endpoint")).status()}
+        elif self.settings["provider"] in ("ollama", "auto"):
+            engine = {"installed": bool(shutil.which("ollama")), **vera_models.Ollama(self.settings["model"], self.settings.get("endpoint") or None).status()}
         vision = None
         key = (self.settings["provider"], self.settings["model"])
         cache = self.__dict__.setdefault("_vision_cache", {})
@@ -280,14 +321,24 @@ class VeraBackend:
         public = {k: v for k, v in self.settings.items() if k not in ("api_key", "keys")}
         public["has_key"] = bool(vera_models.key_for(self.settings))
         public["keys_for"] = [p for p in ("openai", "anthropic", "gemini", "groq") if vera_models.key_for(self.settings, p)]
+        if self.settings.get("provider") == "auto":
+            b = self._brains()
+            public["auto"] = {"local": b.local_name(), "local_ready": b.local_ready(), "cloud": b.cloud_service(),
+                              "cloud_model": (self.settings.get("models") or {}).get(b.cloud_service(), ""),
+                              "cloud_ready": b.cloud_ready()}
         return {"settings": public, "engine": engine, "ram_gb": ram, "recommended": rec, "recommended_note": rec_note,
                 "choices": MODEL_CHOICES, "workspace": str(self.workspace), "vision": vision, "busy": self.busy,
                 "transcript": self._transcript(), "fake": self.fake, "user": _first_name()}
 
     def rpc_save_settings(self, settings):
-        for k in ("provider", "model", "endpoint", "mode"):
+        for k in ("provider", "model", "endpoint", "mode", "cloud"):
             if k in settings:
                 self.settings[k] = str(settings[k]).strip()
+        for k, v in (settings.get("models") or {}).items():
+            if k in ("ollama", "gemini", "groq") and v:
+                self.settings.setdefault("models", {})[k] = str(v).strip()
+        if self.settings.get("provider") in ("ollama", "gemini", "groq") and self.settings.get("model"):
+            self.settings.setdefault("models", {})[self.settings["provider"]] = self.settings["model"]
         if settings.get("api_key"):
             self.settings.setdefault("keys", {})[self.settings["provider"]] = settings["api_key"].strip()
         if settings.get("clear_key"):
@@ -424,24 +475,51 @@ class VeraBackend:
         return [m if (i == last_img or not m.get("images")) else {**m, "images": []} for i, m in enumerate(msgs)]
 
     def _run(self):
+        auto = self.settings.get("provider") == "auto"
+        brains = self._brains() if auto else None
         try:
-            model = self._model()
-            can_see = model.can_see() if hasattr(model, "can_see") else False
-            system = system_prompt(self.workspace, self.settings.get("mode"), can_see)
+            if auto:
+                last = next((m for m in reversed(self.messages) if m["role"] == "user"), {})
+                brain, reason = brains.choose(last.get("content", ""), bool(last.get("images")))
+            else:
+                brain, reason = None, ""
+            model = self._brain_model(brain)
             for _ in range(MAX_STEPS):
                 if self.stop_flag.is_set():
                     break
+                can_see = model.can_see() if hasattr(model, "can_see") else False
+                system = system_prompt(self.workspace, self.settings.get("mode"), can_see)
+                tools = TOOLS
+                if auto:
+                    other = "local" if brain == "cloud" else "cloud"
+                    other_ok = brains.cloud_ready() if other == "cloud" else brains.local_ready()
+                    system += auto_note(brain, self._brain_model(other).label if other_ok else "not available right now", reason)
+                    if other_ok:
+                        tools = TOOLS + [DELEGATE_TOOL]
+                    self.emit("brain", {"brain": brain, "label": getattr(model, "label", ""), "reason": reason})
                 self.emit("thinking", {"on": True})
-                reply = model.complete(system, self._context(), TOOLS)
+                try:
+                    reply = model.complete(system, self._context(), tools)
+                except vera_models.ModelError as e:
+                    # The cloud ran out of free requests (or the internet dropped): finish on this computer.
+                    if auto and brain == "cloud" and vera_brains.is_limit(e) and brains.local_ready():
+                        brains.rest_cloud(e)
+                        brain, reason = "local", "the cloud's free limit ran out, so this computer took over"
+                        model = self._brain_model("local")
+                        self.emit("notice", {"text": f"The cloud's free limit is used up for now, so {model.label} on this computer is finishing this."})
+                        continue
+                    raise
                 self.emit("thinking", {"on": False})
                 self.messages.append({"role": "assistant", "content": reply["content"], "tool_calls": reply["tool_calls"]})
                 if reply["content"].strip():
-                    self.emit("assistant", {"text": reply["content"]})
+                    self.emit("assistant", {"text": reply["content"], "by": getattr(model, "label", "") if auto else ""})
                 if not reply["tool_calls"]:
                     break
                 for call in reply["tool_calls"]:
                     if self.stop_flag.is_set():
                         result, image = "Stopped by the user.", None
+                    elif call["name"] == "delegate" and auto:
+                        result, image = self._delegate(call, brains), None
                     else:
                         result, image = self._tool(call, can_see)
                     self.messages.append({"role": "tool", "tool_call_id": call["id"], "name": call["name"], "content": result})
@@ -455,6 +533,37 @@ class VeraBackend:
             self.emit("thinking", {"on": False})
             self.busy = False
             self.emit("done", {})
+
+    def _brain_model(self, brain):
+        if brain is None:
+            return self._model()
+        b = self._brains()
+        return b.cloud() if brain == "cloud" else b.local()
+
+    def _delegate(self, call, brains):
+        """Ask the other brain one self-contained question (no tools), and give its answer back."""
+        a = call.get("args") or {}
+        to = "cloud" if a.get("to") == "cloud" else "local"
+        task, material = str(a.get("task", "")).strip(), str(a.get("material", ""))
+        if not task:
+            return "No task was given."
+        ok = brains.cloud_ready() if to == "cloud" else brains.local_ready()
+        if not ok:
+            return f"The {to} brain isn't available right now; do it yourself."
+        model = self._brain_model(to)
+        cid = self._card(call, f"Asked {model.label}", task, "safe")
+        prompt = task + (("\n\nMaterial:\n" + material[:30000]) if material else "")
+        try:
+            reply = model.complete("You are a helper working for Vera, the assistant of a Linux computer. Do exactly the task "
+                                   "and return only the result, briefly.", [{"role": "user", "content": prompt}], [])
+        except vera_models.ModelError as e:
+            if to == "cloud" and vera_brains.is_limit(e):
+                brains.rest_cloud(e)
+            self._finish(cid, "failed", str(e))
+            return f"The {to} brain couldn't answer ({e}). Do it yourself."
+        text = (reply.get("content") or "").strip()
+        self._finish(cid, "done", text)
+        return text[:OUTPUT_LIMIT] or "(it returned nothing)"
 
     # ---- tools -------------------------------------------------------------------------------
     def _ask(self, kind, title, detail, level, key):

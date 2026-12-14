@@ -136,6 +136,7 @@ class Ollama:
 # ----------------------------------------------------------------------------- OpenAI-compatible
 class OpenAICompat:
     name = "openai"
+    wait_on_limit = True
 
     def __init__(self, model, endpoint="http://127.0.0.1:8080/v1", api_key="", **_):
         self.model = model
@@ -169,11 +170,12 @@ class OpenAICompat:
                 r = _post(self.base + "/chat/completions", payload, headers)
                 break
             except ModelError as e:
-                # Free tiers allow a few requests a minute: wait a little and try again.
-                if not str(e).startswith("429") or attempt == 2:
+                # Free tiers allow a few requests a minute: wait a little and try again
+                # (unless Auto mode would rather hand over to the local brain right away).
+                if not str(e).startswith("429") or attempt == 2 or not self.wait_on_limit:
                     if str(e).startswith("429"):
                         raise ModelError("The free limit for this minute (or day) is used up. Wait a minute and try again, "
-                                         "or switch Vera to this computer in Settings.")
+                                         "or switch Vera to this computer in Settings. [" + str(e)[:300] + "]")
                     raise
                 time.sleep(20 * (attempt + 1))
         msg = (r.get("choices") or [{}])[0].get("message", {})

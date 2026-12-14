@@ -184,3 +184,5 @@ body.empty .setup { margin-bottom: 26px; }
 .steps li { margin: 2px 0; }
 #cloud-key { min-height: 36px; }
 #check-key { min-height: 36px; }
+.msg.vera .by { margin-top: 6px; font-size: 11.5px; color: var(--muted); }
+.notice { margin-left: 38px; padding: 8px 12px; border-radius: 10px; border: 1px dashed var(--line); color: var(--soft); font-size: 13px; }

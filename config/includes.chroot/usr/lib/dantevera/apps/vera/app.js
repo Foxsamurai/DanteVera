@@ -36,17 +36,19 @@ function ready() {
   if (s.provider === 'ollama') return e.installed && e.running && e.models.includes(normal(s.model));
   if (s.provider === 'anthropic') return s.has_key;
   if (CLOUD[s.provider]) return s.has_key && !!s.model;
+  if (s.provider === 'auto') return !!s.auto && (s.auto.local_ready || s.auto.cloud_ready);
   return !!s.model;
 }
 function where() {
   const p = state.settings.provider;
+  if (p === 'auto') return 'Auto · ' + CLOUD[state.settings.auto?.cloud || 'gemini'].name + ' + this computer';
   return p === 'ollama' ? 'this computer' : p === 'anthropic' ? 'Claude · cloud' : CLOUD[p] ? CLOUD[p].name + ' · cloud' : 'your server';
 }
 
 async function refresh() {
   state = await call('state');
   const s = state.settings;
-  $('r-model').textContent = s.model || (s.provider === 'anthropic' ? 'Claude' : '—');
+  $('r-model').textContent = s.provider === 'auto' ? 'Auto' : s.model || (s.provider === 'anthropic' ? 'Claude' : '—');
   $('r-where').textContent = where();
   const v = $('r-vision');
   v.textContent = state.vision == null ? '—' : state.vision ? 'yes' : 'no';
@@ -100,6 +102,10 @@ function renderSetup() {
     title = `Download ${s.model}`;
     text = `This computer has ${state.ram_gb} GB of memory, so the best fit is ${state.recommended_note}.`;
     btn = el('button', { class: 'amber', onclick: () => pull(s.model) }, 'Download');
+  } else if (s.provider === 'auto' && s.auto && !s.auto.local_ready && !s.auto.cloud_ready) {
+    title = 'Auto needs a brain';
+    text = 'Set up the cloud key (choose Gemini in Settings first) or download a model for this computer.';
+    btn = el('button', { class: 'amber', onclick: openSettings }, 'Settings');
   } else if (CLOUD[s.provider] && !s.has_key) {
     title = CLOUD[s.provider].name + ' key needed';
     text = 'Get a free key and paste it in Settings.';
@@ -167,7 +173,10 @@ function addUser(text, looked) {
   row('user', [text, looked ? el('div', { class: 'looked' }, dvIcon('look', 13), 'Screenshot attached') : null]);
   if (looked) { counts.shots++; updateCounts(); }
 }
-function addAssistant(text) { row('vera', MD.render(text)); }
+function addAssistant(text, by) {
+  const r = row('vera', MD.render(text));
+  if (by) r.querySelector('.text').append(el('div', { class: 'by' }, by));
+}
 function addError(text) { row('error', text); }
 
 function showWorking(on) {
@@ -186,7 +195,7 @@ function showWorking(on) {
 function addRun(t) {
   const state = el('span', { class: 'state' }, 'Running');
   const card = el('div', { class: 'run running' },
-    el('div', { class: 'head' }, el('span', { class: 'verb' }, VERBS[t.name] || 'Tool'), el('code', { title: t.detail || '' }, t.detail || t.label), el('span', { class: 'led amber' }), state),
+    el('div', { class: 'head' }, el('span', { class: 'verb' }, t.name === 'delegate' ? t.label : VERBS[t.name] || 'Tool'), el('code', { title: t.detail || '' }, t.detail || t.label), el('span', { class: 'led amber' }), state),
     t.name === 'run_command' && t.label && t.label !== 'Run a command' ? el('div', { class: 'why' }, t.label) : null);
   runs[t.id] = card;
   chat.append(card);
@@ -274,7 +283,9 @@ async function send(text) {
 }
 
 on('thinking', (d) => showWorking(d.on));
-on('assistant', (d) => { showWorking(false); addAssistant(d.text); });
+on('assistant', (d) => { showWorking(false); addAssistant(d.text, d.by); });
+on('brain', (d) => { $('r-model').textContent = 'Auto · ' + (d.brain === 'cloud' ? d.label : 'this computer'); $('open-settings').title = 'Using ' + d.label + ': ' + d.reason; });
+on('notice', (d) => { showWorking(false); const n = el('div', { class: 'notice' }, d.text); chat.append(n); scroll(); });
 on('tool', (t) => { showWorking(false); addRun(t); });
 on('tool_update', updateRun);
 on('approval', (a) => { showWorking(false); addApproval(a); });
@@ -352,7 +363,7 @@ $('workspace').addEventListener('click', () => call('open_workspace'));
 /* ---------------------------------------------------------------- model drawer */
 function openSettings() {
   const s = state.settings;
-  draft = { provider: s.provider, model: s.model, endpoint: s.endpoint || '' };
+  draft = { provider: s.provider, model: s.model, endpoint: s.endpoint || '', cloud: s.cloud, local: (s.models || {}).ollama };
   $('provider').value = s.provider;
   $('endpoint').value = s.endpoint || '';
   $('api-key').value = '';
@@ -364,6 +375,27 @@ function closeSettings() { $('drawer').hidden = true; }
 function renderDrawer() {
   const p = draft.provider;
   $('ollama-box').hidden = p !== 'ollama';
+  $('auto-box').hidden = p !== 'auto';
+  if (p === 'auto') {
+    const keys = state.settings.keys_for || [];
+    const svc = draft.cloud || state.settings.cloud || (keys.includes('gemini') || !keys.includes('groq') ? 'gemini' : 'groq');
+    draft.cloud = svc;
+    $('auto-cloud').value = svc;
+    const models = state.settings.models || {};
+    $('auto-cloud-note').textContent = keys.includes(svc) && models[svc]
+      ? `Key saved · uses ${models[svc]}.` : `No ${CLOUD[svc].name} key yet: pick ${CLOUD[svc].name} in “Where Vera runs”, add the free key and save, then come back to Auto.`;
+    const sel = $('auto-local');
+    sel.innerHTML = '';
+    const have = state.engine.models || [];
+    const cur = draft.local || models.ollama || state.recommended;
+    draft.local = cur;
+    [...new Set([cur, ...have])].forEach((m) => sel.append(el('option', { value: m, selected: m === cur }, m + (have.includes(m) || have.includes(normal(m)) ? '' : '  (not downloaded yet)'))));
+    $('auto-local-note').textContent = !state.engine.installed ? 'The local engine isn’t installed: Auto will use only the cloud until it is.'
+      : have.includes(normal(cur)) ? 'Ready.' : 'Saving will download it.';
+    $('cloud-box').hidden = true;
+    $('remote-box').hidden = true;
+    return;
+  }
   $('cloud-box').hidden = !CLOUD[p];
   $('remote-box').hidden = p === 'ollama' || !!CLOUD[p];
   if (CLOUD[p]) {
@@ -429,6 +461,8 @@ async function checkKey() {
   btn.disabled = false; btn.textContent = 'Check';
 }
 $('check-key').addEventListener('click', checkKey);
+$('auto-cloud').addEventListener('change', (e) => { draft.cloud = e.target.value; renderDrawer(); });
+$('auto-local').addEventListener('change', (e) => { draft.local = e.target.value; renderDrawer(); });
 $('cloud-model').addEventListener('change', (e) => { draft.model = e.target.value; });
 $('key-page').addEventListener('click', () => call('open_key_page', { provider: draft.provider }));
 $('ollama-model').addEventListener('input', (e) => { if (e.target.value.trim()) draft.model = e.target.value.trim(); });
@@ -439,6 +473,11 @@ $('save-settings').addEventListener('click', async () => {
   const s = { provider: draft.provider };
   if (draft.provider === 'ollama') {
     s.model = draft.model;
+    s.endpoint = '';
+  } else if (draft.provider === 'auto') {
+    s.cloud = draft.cloud;
+    s.models = { ollama: draft.local };
+    s.model = draft.local;
     s.endpoint = '';
   } else if (CLOUD[draft.provider]) {
     if (!draft.model) { toast('Check your key first, so Vera can pick a model'); return; }
@@ -455,7 +494,7 @@ $('save-settings').addEventListener('click', async () => {
   await refresh();
   closeSettings();
   toast('Saved');
-  if (s.provider === 'ollama' && state.engine.running && !state.engine.models.includes(normal(s.model))) pull(s.model);
+  if ((s.provider === 'ollama' || s.provider === 'auto') && state.engine.running && !state.engine.models.includes(normal(s.model))) pull(s.model);
 });
 
 /* ---------------------------------------------------------------- model download */

@@ -63,6 +63,7 @@
     <label class="field">Where Vera runs
       <select id="provider">
         <option value="ollama">This computer · private, works offline</option>
+        <option value="auto">Auto · cloud for big jobs, this computer as backup</option>
         <option value="gemini">Google Gemini · free · smarter, needs internet</option>
         <option value="groq">Groq · free · very fast, needs internet</option>
         <option value="anthropic">Claude (Anthropic API key) · paid</option>
@@ -81,6 +82,14 @@
         <div class="bar"><i id="pull-bar"></i></div>
         <span id="pull-status" class="mono small-text muted"></span>
       </div>
+    </div>
+
+    <div id="auto-box" class="col" hidden>
+      <p class="small-text muted">Vera picks a brain for each message: quick, simple and private things stay on this computer; scripts, errors, setup and screenshots go to the cloud. If the cloud's free limit runs out partway, this computer finishes the job. Either one can hand work to the other.</p>
+      <label class="field">Cloud brain <select id="auto-cloud"><option value="gemini">Google Gemini</option><option value="groq">Groq</option></select></label>
+      <span id="auto-cloud-note" class="small-text muted"></span>
+      <label class="field">Brain on this computer <select id="auto-local"></select></label>
+      <span id="auto-local-note" class="small-text muted"></span>
     </div>
 
     <div id="cloud-box" class="col" hidden>
