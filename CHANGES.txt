@@ -80,3 +80,4 @@
 2026-12-14 1.0.81 Vera: Google Gemini and Groq free tiers as one-click choices (each keeps its own key, best free model picked automatically, waits and retries at free-tier limits)
 2026-12-14 1.0.82 Vera Auto mode: picks the local or cloud brain per message (private/quick stays local, big jobs and screenshots go to the cloud), hands over to the local brain when the cloud's free limit runs out, delegate tool between brains, fewer steps per task, answers labelled with the brain that wrote them
 2026-12-14 1.1.1 DanteVera 1.1: Vera streams answers, keeps past chats and a memory, smarter Auto; restart waits for updates and says so; low disk space warning; USB stick self-test (offline install checks in a virtual PC)
+2026-12-14 1.1.2 Stick self-test: find the installer's boot loader step from its module file (Debian 13.0.13 layout), and print it
