@@ -1,0 +1,142 @@
+# Desktop icons on the main monitor only. pcmanfm-qt draws DanteVera's desktop (wallpaper and icons).
+# Under Wayland it gives every monitor a full copy of the desktop icons, with no setting to change that.
+# This builds Debian's own pcmanfm-qt with one small change: icons only on the first screen (the others
+# keep the wallpaper), as it already behaves on X11. Published as pcmanfm-qt <Debian version>+dv1, so
+# it replaces Debian's. Runs daily: when Debian updates pcmanfm-qt, the patched build follows.
+name: Build pcmanfm-qt (desktop icons on one monitor)
+
+on:
+  schedule:
+    - cron: "17 11 * * *"   # daily
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild even if this version is already published"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: [".github/workflows/pcmanfm-qt.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-pcmanfm-qt
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      built: ${{ steps.check.outputs.build }}
+      version: ${{ steps.ver.outputs.ours }}
+    steps:
+      - name: Debian trixie with sources
+        run: |
+          sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates curl dpkg-dev devscripts python3-minimal >/dev/null
+
+      - name: Which version
+        id: ver
+        run: |
+          deb=$(apt-cache policy pcmanfm-qt | awk '/Candidate:/ {print $2}')
+          echo "debian=$deb" >> "$GITHUB_OUTPUT"
+          echo "ours=$deb+dv1" >> "$GITHUB_OUTPUT"
+          echo "Debian's pcmanfm-qt: $deb" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Already built for it?
+        id: check
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"; repo="${GITHUB_REPOSITORY#*/}"
+          idx=$(curl -fsSL "https://$owner.github.io/$repo/dists/stable/main/binary-amd64/Packages" || true)
+          if [ "${{ github.event.inputs.force }}" != true ] && printf '%s\n' "$idx" | grep -A3 '^Package: pcmanfm-qt$' | grep -qxF "Version: ${{ steps.ver.outputs.ours }}"; then
+            echo "build=false" >> "$GITHUB_OUTPUT"; echo "Already published." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Source, patch, build
+        if: steps.check.outputs.build == 'true'
+        run: |
+          set -e
+          apt-get build-dep -y -qq pcmanfm-qt >/dev/null
+          mkdir src && cd src
+          apt-get source -qq pcmanfm-qt
+          cd pcmanfm-qt-*/
+          f=pcmanfm/desktopwindow.cpp
+          old='    if((screenNum_ == 0 || qApp->primaryScreen()->virtualSiblings().size() > 1)) {'
+          grep -qxF "$old" "$f" || { echo "::error::pcmanfm-qt changed; the patch needs updating"; exit 1; }
+          python3 - "$f" "$old" <<'PY'
+          import sys
+          p, old = sys.argv[1], sys.argv[2]
+          new = ("    // DanteVera: under Wayland each screen has its own desktop; icons only on the first one\n"
+                 "    if(screenNum_ == 0 || (QGuiApplication::platformName() != QLatin1String(\"wayland\")\n"
+                 "                           && qApp->primaryScreen()->virtualSiblings().size() > 1)) {")
+          s = open(p).read()
+          open(p, "w").write(s.replace(old, new, 1))
+          PY
+          grep -n "DanteVera" "$f"
+          DEBEMAIL="actions@users.noreply.github.com" DEBFULLNAME="DanteVera" \
+            dch -v "${{ steps.ver.outputs.ours }}" -D trixie "Desktop icons only on the first screen under Wayland (DanteVera)."
+          DEB_BUILD_OPTIONS="nocheck parallel=$(nproc)" dpkg-buildpackage -b -us -uc >/dev/null
+          cd .. && ls -la *.deb
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp pcmanfm-qt_*_amd64.deb "$GITHUB_WORKSPACE/out/"
+          cp pcmanfm-qt-l10n_*_all.deb "$GITHUB_WORKSPACE/out/" 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.build == 'true'
+        with:
+          name: pcmanfm-qt-deb
+          path: out/*.deb
+
+  publish:
+    needs: build
+    if: needs.build.outputs.built == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pcmanfm-qt-deb
+          path: newdeb
+      - name: Tools
+        run: (sudo apt-get update -qq || true) && sudo apt-get install -y -qq apt-utils dpkg-dev gnupg >/dev/null
+      - name: Import the signing key
+        env:
+          KEY: ${{ secrets.DV_SIGNING_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::No signing key"; exit 1; }
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -m 700 "$GNUPGHOME"
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          printf '%s\n' "$KEY" | gpg --batch --import
+          echo "allow-loopback-pinentry" > "$GNUPGHOME/gpg-agent.conf"
+          gpgconf --kill gpg-agent
+          FPR=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
+          owner="${GITHUB_REPOSITORY_OWNER,,}"; repo="${GITHUB_REPOSITORY#*/}"
+          printf 'GH_USER=%s\nGH_REPO=%s\nREPO_URL=https://%s.github.io/%s\nKEY_FPR=%s\n' \
+            "$GITHUB_REPOSITORY_OWNER" "$GITHUB_REPOSITORY" "$owner" "$repo" "$FPR" > packaging/repo.conf
+      - name: Add to the update site
+        env:
+          PASS: ${{ secrets.DV_SIGNING_PASSPHRASE }}
+        run: |
+          set -e
+          v="${{ needs.build.outputs.version }}"
+          for try in 1 2 3 4 5; do
+            rm -rf site
+            git clone -q --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" site
+            cp newdeb/*.deb site/pool/main/
+            packaging/publish-site.sh site --reindex "Desktop icons on one monitor (pcmanfm-qt $v)"
+            git -C site add -A
+            git -C site -c user.name="DanteVera publisher" -c user.email="actions@users.noreply.github.com" commit -qm "pcmanfm-qt $v"
+            git -C site push -q origin gh-pages && { ok=1; break; }
+            echo "The site changed meanwhile; trying again"; sleep $((try * 10))
+          done
+          [ "${ok:-}" ] || { echo "::error::Couldn't publish to the site"; exit 1; }
+          echo "Published pcmanfm-qt $v" >> "$GITHUB_STEP_SUMMARY"

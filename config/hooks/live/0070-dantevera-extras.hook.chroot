@@ -1,6 +1,7 @@
 #!/bin/sh
 # DanteVera's own add-ons from its update site: title bars built for this exact Hyprland
-# (dantevera-hyprbars) and official DXVK for Windows games (dantevera-dxvk). If the site can't be
+# (dantevera-hyprbars), official DXVK for Windows games (dantevera-dxvk), and pcmanfm-qt with desktop
+# icons on the main monitor only. If the site can't be
 # reached, or no title bars exist yet for this Hyprland, the ISO is built without them and
 # installed PCs pick them up from Settings later.
 export DEBIAN_FRONTEND=noninteractive
@@ -9,5 +10,7 @@ apt-get update || true
 for p in dantevera-dxvk dantevera-hyprbars; do
     apt-get install -y --no-install-recommends "$p" || echo "DanteVera: skipped $p"
 done
+# DanteVera's pcmanfm-qt (desktop icons on the main monitor only), newer than Debian's
+apt-get install -y --only-upgrade pcmanfm-qt || echo "DanteVera: kept Debian's pcmanfm-qt"
 apt-get clean
 exit 0
