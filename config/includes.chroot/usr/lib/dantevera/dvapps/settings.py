@@ -65,7 +65,7 @@ KEYWORDS = {
     "remote": "tailscale vnc rdp remote ssh",
     "background": "wallpaper picture",
     "colors": "accent theme color red amber ice",
-    "taskbar": "start pin bar top bottom super key",
+    "taskbar": "start pin bar top bottom super key search box google",
     "windows": "floating tiled title bars desktop icons snap",
     "installed": "uninstall remove apps programs",
     "defaults": "default browser open with",
@@ -429,6 +429,7 @@ class SettingsBackend:
         return [
             {"rows": [
                 row("Taskbar position", None, segment("taskbar", d["taskbar"], [["Top", "top"], ["Bottom", "bottom"]])),
+                row("Search box", "A search box on the taskbar, like Windows: apps, settings and Google.", switch("search_box", d.get("search_box", True))),
                 row("Open Start with the Super key", "Tap Super (the Windows key) on its own. Super + S always works.", switch("super_start", d["super_start"])),
             ]},
             {"title": "Pinned to the taskbar", "rows": pinned + [row("Pin more apps", "Open Start, right-click an app, choose Pin to taskbar.",
@@ -584,7 +585,7 @@ class SettingsBackend:
             s.set_monitor(sub, **{key: int(value) if key == "transform" else str(value)})
         elif key in ("scale", "mode", "taskbar"):
             s.desk_set(key, str(value))
-        elif key in ("super_start", "icons", "tap_to_click", "natural_scroll", "reduce_motion", "auto_rotate"):
+        elif key in ("super_start", "search_box", "icons", "tap_to_click", "natural_scroll", "reduce_motion", "auto_rotate"):
             s.desk_set(key, bool(value))
         elif key == "sensitivity":
             s.desk_set("sensitivity", max(-1.0, min(1.0, float(value) / 10)))

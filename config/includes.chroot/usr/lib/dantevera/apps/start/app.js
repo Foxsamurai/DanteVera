@@ -34,7 +34,7 @@ function renderList() {
   }
   sel = Math.min(sel, Math.max(0, shownList.length - 1));
   if (q) settingsHits(q, list);
-  if (!shownList.length) { list.append(el('div', { class: 'empty' }, 'No app matches “' + $('q').value + '”.')); askVeraRow(list); return; }
+  if (!shownList.length) { list.append(el('div', { class: 'empty' }, 'No app matches “' + $('q').value + '”.')); webRow(list); askVeraRow(list); return; }
   let letter = null;
   shownList.forEach((a, i) => {
     const L = /[a-z]/i.test(a.name[0]) ? a.name[0].toUpperCase() : '#';
@@ -44,8 +44,16 @@ function renderList() {
       onclick: () => launch(a), oncontextmenu: (e) => menu(e, a),
     }, el('span', { class: 'ic' }, icon(a, 15)), el('span', { class: 'nm' }, a.name, q && a.comment ? el('span', { class: 'sub' }, a.comment) : null)));
   });
-  if (q) askVeraRow(list);
+  if (q) { webRow(list); askVeraRow(list); }
 }
+
+// Search the web (Google), like the Windows search box
+function webRow(list) {
+  const q = $('q').value.trim();
+  list.append(el('button', { type: 'button', class: 'entry web' + (shownList.length ? '' : ' sel'), onclick: () => web(q) },
+    el('span', { class: 'ic' }, dvIcon('browser', 15)), el('span', { class: 'nm' }, 'Search Google', el('span', { class: 'sub' }, '“' + q + '”'))));
+}
+async function web(q) { await call('web', { q }); close(); }
 
 // Last row of a search: hand the words to Vera instead
 function askVeraRow(list) {
@@ -66,7 +74,7 @@ async function settingsHits(q, list) {
   const box = el('div', { class: 'set-hits' }, el('div', { class: 'lbl letter' }, 'Settings'),
     hits.map((h) => el('button', { type: 'button', class: 'entry', onclick: async () => { await call('open_settings', { page: h.page }); close(); } },
       el('span', { class: 'ic' }, dvIcon(h.icon, 15)), el('span', { class: 'nm' }, h.name, el('span', { class: 'sub' }, h.desc)))));
-  const av = list.querySelector('.ask-vera');
+  const av = list.querySelector('.web') || list.querySelector('.ask-vera');
   if (av) list.insertBefore(box, av); else list.append(box);
 }
 
@@ -143,6 +151,8 @@ document.addEventListener('keydown', (e) => {
     launch(shownList[sel]);
   } else if (e.key === 'Enter' && firstSetting) {
     call('open_settings', { page: firstSetting.page }).then(close);
+  } else if (e.key === 'Enter') {  // nothing on this computer matches: search the web
+    web($('q').value.trim());
   }
 });
 document.addEventListener('click', (e) => { if (!e.target.closest('.powermenu, .ctx, #power')) hideMenus(); });

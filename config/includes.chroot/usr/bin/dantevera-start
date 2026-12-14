@@ -2,6 +2,7 @@
 """The DanteVera Start menu (tap Super, or click START on the taskbar).
   dantevera-start              open or close it
   dantevera-start --hidden     load it in the background at login, so it opens instantly
+  dantevera-start --search     open it to search (the taskbar's search box)
   dantevera-start --launch ID  open an app, or switch to it if it's open (pinned taskbar icons)
 Add --serve to open it in a browser instead (DV_FAKE=1 for demo apps)."""
 import os
@@ -22,7 +23,7 @@ if "--serve" not in sys.argv and "--hidden" not in sys.argv:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
             s.settimeout(1)
             s.connect(path)
-            s.sendall(b"toggle")
+            s.sendall(b"toggle")  # the search box toggles too: clicking it again closes Start
         sys.exit(0)
     except OSError:
         pass

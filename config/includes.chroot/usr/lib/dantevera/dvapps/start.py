@@ -106,6 +106,15 @@ class StartBackend:
                     hits.append({"page": sid, "name": name, "desc": desc, "icon": icon, "rank": 0 if name.lower().startswith(q) else 1})
         return sorted(hits, key=lambda h: h["rank"])[:4]
 
+    def rpc_web(self, q):
+        """Search Google in the web browser."""
+        from urllib.parse import quote_plus
+        q = q.strip()[:500]
+        if q and not self.fake:
+            subprocess.Popen(["xdg-open", "https://www.google.com/search?q=" + quote_plus(q)], start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"ok": True}
+
     def rpc_ask_vera(self, q):
         from .askvera import ask
         ask(q)

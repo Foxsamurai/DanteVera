@@ -149,3 +149,21 @@ window#waybar.bottom { border-bottom: none; border-top: 1px solid #34393F; }
 #battery { padding: 0 12px; border-left: 1px solid #34393F; }
 #battery.low { color: #F2A900; }
 #battery.critical:not(.charging) { color: #FF6A55; }
+
+/* Search box (like Windows): a sunken field; clicking it opens Start to search apps, settings and Google */
+#custom-search {
+    background-image: url("/usr/share/dantevera/icons/taskbar-search.svg");
+    background-size: 14px 14px;
+    background-repeat: no-repeat;
+    background-position: 10px center;
+    background-color: #0B0C0D;
+    min-width: 150px;
+    padding: 0 12px 0 32px;
+    margin: 5px 6px 5px 0;
+    color: #9AA0A8;
+    font-family: "IBM Plex Sans", sans-serif;
+    border: 1px solid #34393F;
+    border-radius: 3px;
+    box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.5);
+}
+#custom-search:hover { border-color: #5A6068; color: #E8E8E3; }

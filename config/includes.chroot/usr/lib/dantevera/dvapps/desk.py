@@ -21,7 +21,7 @@ SETTINGS = CFG / "dantevera" / "desktop.json"
 DISPLAY_CONF = CFG / "hypr" / "display.conf"
 DESKTOP_CONF = CFG / "hypr" / "desktop.conf"
 LAYOUT = CFG / "waybar" / "layout.jsonc"
-DEFAULTS = {"scale": "auto", "mode": "floating", "taskbar": "top", "super_start": True, "icons": True, "titlebars": "auto",
+DEFAULTS = {"scale": "auto", "mode": "floating", "taskbar": "top", "super_start": True, "search_box": True, "icons": True, "titlebars": "auto",
             # Settings app: input, accessibility, per-monitor resolution and rotation
             "kb_layout": "us", "sensitivity": 0.0, "natural_scroll": True, "tap_to_click": True,
             "cursor_size": 24, "reduce_motion": False, "text_scale": 1.0, "monitors": {}, "auto_rotate": True}
@@ -321,6 +321,10 @@ def layout(s):
     p = desktopapps.pins()
     by_id = {a["id"]: a for a in desktopapps.apps()}
     mods, defs, pinned_classes = ["custom/start"], {}, []
+    if s.get("search_box", True):  # a search box like Windows: opens Start to search apps, settings and Google
+        mods.append("custom/search")
+        defs["custom/search"] = {"format": "<span size='9.5pt'>Search</span>", "tooltip-format": "Search apps, settings and Google",
+                                 "on-click": "dantevera-start --search", "align": 0}
     for i, app_id in enumerate(p["taskbar"]):
         a = by_id.get(app_id)
         icon = desktopapps.icon_path(a["icon"]) if a else None
