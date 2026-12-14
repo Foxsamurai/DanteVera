@@ -18,7 +18,7 @@ if [[ "$VER" != --reindex ]]; then
     cp "$HERE/out/dantevera-archive-keyring_${VER}_all.deb" "$SITE/dantevera-archive-keyring.deb"
     cp "$HERE/dantevera-archive-keyring.gpg" "$SITE/dantevera-archive-keyring.gpg"
 fi
-for name in dantevera dantevera-archive-keyring dantevera-hyprbars dantevera-dxvk pcmanfm-qt pcmanfm-qt-l10n; do   # keep the 3 newest versions of each
+for name in dantevera dantevera-archive-keyring dantevera-hyprbars dantevera-dxvk pcmanfm-qt pcmanfm-qt-l10n lan-mouse; do   # keep the 3 newest versions of each
     find "$pool" -name "${name}_*.deb" | sort -V | head -n -3 | xargs -r rm -f
 done
 

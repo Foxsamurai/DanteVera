@@ -13,6 +13,7 @@ APPS = [
     ("discord", "Discord", "Voice and text chat", "Talk and media", "flatpak", "com.discordapp.Discord"),
     ("spotify", "Spotify", "Music", "Talk and media", "flatpak", "com.spotify.Client"),
     ("obs", "OBS Studio", "Record and stream your screen", "Talk and media", "flatpak", "com.obsproject.Studio"),
+    ("lanmouse", "Lan Mouse", "One mouse and keyboard for this PC and another (Windows, Mac, Linux): move off the screen edge to cross over", "Work", "dv", "lan-mouse"),
     ("claude", "Claude", "Anthropic's AI assistant: chat, Cowork and Claude Code", "Work", "anthropic", "claude-desktop"),
     ("libreoffice", "LibreOffice", "Documents, spreadsheets, slides", "Work", "flatpak", "org.libreoffice.LibreOffice"),
     ("vscode", "VS Code", "Code editor", "Work", "flatpak", "com.visualstudio.code"),
@@ -58,7 +59,9 @@ class GetAppsBackend:
         have = set()
         for aid, _n, _d, _g, src, pkg in APPS:
             if ((src == "flatpak" and pkg in flat) or (aid == "steam" and shutil.which("steam"))
-                    or (src == "anthropic" and shutil.which(pkg))):
+                    or (src == "anthropic" and shutil.which(pkg))
+                    or (src == "dv" and subprocess.run(["dpkg-query", "-W", "-f=${Status}", pkg], capture_output=True,
+                                                       text=True).stdout.endswith("installed"))):
                 have.add(aid)
         return have
 
@@ -93,6 +96,9 @@ class GetAppsBackend:
                 self.emit("progress", {"id": a[0], "status": "installing"})
             if flat:
                 subprocess.run(["dantevera-task", "flatpak", *flat])
+            dv = [a[5] for a in chosen if a[4] == "dv"]  # DanteVera's own packages (update site, signed)
+            if dv:
+                subprocess.run(["dantevera-task", "install", *dv])
             if any(a[4] == "anthropic" for a in chosen):
                 subprocess.run(["dantevera-task", "claude"])
             if apt:  # Steam shows its license, which needs a terminal to read and accept
