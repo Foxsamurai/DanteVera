@@ -73,3 +73,4 @@
 2026-12-13 1.0.76 Turning the screen keeps a separate desktop icon layout for landscape and portrait, so icons come back where they were
 2026-12-14 1.0.77 Search box on the taskbar like Windows: opens Start to search apps, settings and Google; Enter searches Google when nothing on the computer matches
 2026-12-14 1.0.78 Desktop icons on the main monitor only: build Debian's pcmanfm-qt with a one-line change (icons on the first screen under Wayland; other screens keep the wallpaper)
+2026-12-14 Desktop icons on one monitor (pcmanfm-qt 2.1.0-2+dv1)

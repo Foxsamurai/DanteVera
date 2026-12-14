@@ -134,3 +134,48 @@ Description: DanteVera desktop, apps and Vera
  Everything DanteVera adds to Debian: the Lab Instrument desktop, Vera, Glove Studio,
  Flash Station, Setup, Get apps, the menu, themes, icons and system services.
 
+Package: pcmanfm-qt-l10n
+Architecture: all
+Version: 2.1.0-2+dv1
+Multi-Arch: foreign
+Priority: optional
+Section: localization
+Source: pcmanfm-qt
+Maintainer: LXQt Packaging Team <team+lxqt@tracker.debian.org>
+Installed-Size: 2098
+Depends: qt6-translations-l10n
+Filename: pool/main/pcmanfm-qt-l10n_2.1.0-2+dv1_all.deb
+Size: 294296
+MD5sum: f9c354e604153ac625a60fab17f446ad
+SHA1: 9570483471bdcb777b1453afc56ada00103b7de2
+SHA256: a35f6486e42cc2bd06098d10611633682532168d97f08997b9c4b6750cf0805b
+SHA512: 034044275042e06c4cda29b7eb028ba0e7d0ce60bef546307f37b67bf6fb2cefe04e22bc91c4c0fd2773b8167e7fe7927f2e9a8df04b6b3ebfa183209a62bfe5
+Homepage: https://github.com/lxqt/pcmanfm-qt
+Description: Language package for pcmanfm-qt
+ PCManFM-Qt is the Qt port of the LXDE file manager PCManFM.
+ .
+ This package contains the l10n files needed by pcmanfm-qt.
+
+Package: pcmanfm-qt
+Architecture: amd64
+Version: 2.1.0-2+dv1
+Priority: optional
+Section: x11
+Maintainer: LXQt Packaging Team <team+lxqt@tracker.debian.org>
+Installed-Size: 857
+Depends: default-dbus-session-bus | dbus-session-bus | dbus-x11, desktop-file-utils, lxqt-sudo, libc6 (>= 2.34), libfm-qt6-15 (>= 2.1.0~), libglib2.0-0t64 (>= 2.40.0), liblayershellqtinterface6 (>= 6.1.0), libqt6core6t64 (>= 6.8.2), libqt6dbus6 (>= 6.1.2), libqt6gui6 (>= 6.4.0), libqt6widgets6 (>= 6.3.0), libstdc++6 (>= 11), libxcb1
+Recommends: eject, ffmpegthumbnailer, gvfs-backends, gvfs-fuse, lximage-qt, lxqt-policykit, lxqt-qtplugin (>= 2.0.0~), papirus-icon-theme | breeze-icon-theme | faenza-icon-theme | oxygen-icon-theme, pcmanfm-qt-l10n
+Suggests: cdtool
+Filename: pool/main/pcmanfm-qt_2.1.0-2+dv1_amd64.deb
+Size: 256088
+MD5sum: 6a432837d9b48d52bf6b38e6cbd76b94
+SHA1: ef62d5492a0bb0faae7b75e76d680502ee03727e
+SHA256: 284a19a956c27726134193339fa9350d728d680ec40c4fd299b39699659ccd84
+SHA512: 98d509107b38f16efc654d516e999399623c4b068856ccb1b77818a52905fb250e652c6ce2546c987c3d68a1b23fadf0e319855fa583c606cf7dd1429ed09afc
+Homepage: https://github.com/lxqt/pcmanfm-qt
+Description: extremely fast and lightweight file and desktop icon manager
+ PCManFM-Qt is the Qt port of the LXDE file manager PCManFM.
+ .
+ Libfm-Qt is a companion library providing components to build desktop file
+ managers.
+
