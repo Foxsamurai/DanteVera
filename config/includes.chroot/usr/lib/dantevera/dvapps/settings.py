@@ -65,7 +65,7 @@ KEYWORDS = {
     "remote": "tailscale vnc rdp remote ssh",
     "background": "wallpaper picture",
     "colors": "accent theme color red amber ice",
-    "taskbar": "start pin bar top bottom super key search box google",
+    "taskbar": "start pin bar top bottom super key search box google size small big large bigger smaller",
     "windows": "floating tiled title bars desktop icons snap",
     "installed": "uninstall remove apps programs",
     "defaults": "default browser open with",
@@ -429,6 +429,7 @@ class SettingsBackend:
         return [
             {"rows": [
                 row("Taskbar position", None, segment("taskbar", d["taskbar"], [["Top", "top"], ["Bottom", "bottom"]])),
+                row("Taskbar size", None, segment("taskbar_size", d.get("taskbar_size", "normal"), [["Small", "small"], ["Normal", "normal"], ["Large", "large"]])),
                 row("Search box", "A search box on the taskbar, like Windows: apps, settings and Google.", switch("search_box", d.get("search_box", True))),
                 row("Open Start with the Super key", "Tap Super (the Windows key) on its own. Super + S always works.", switch("super_start", d["super_start"])),
             ]},
@@ -583,7 +584,7 @@ class SettingsBackend:
         s = self.sys
         if key in ("mode", "transform") and sub:  # a monitor's resolution or rotation
             s.set_monitor(sub, **{key: int(value) if key == "transform" else str(value)})
-        elif key in ("scale", "mode", "taskbar"):
+        elif key in ("scale", "mode", "taskbar", "taskbar_size"):
             s.desk_set(key, str(value))
         elif key in ("super_start", "search_box", "icons", "tap_to_click", "natural_scroll", "reduce_motion", "auto_rotate"):
             s.desk_set(key, bool(value))

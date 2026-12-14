@@ -21,7 +21,8 @@ SETTINGS = CFG / "dantevera" / "desktop.json"
 DISPLAY_CONF = CFG / "hypr" / "display.conf"
 DESKTOP_CONF = CFG / "hypr" / "desktop.conf"
 LAYOUT = CFG / "waybar" / "layout.jsonc"
-DEFAULTS = {"scale": "auto", "mode": "floating", "taskbar": "top", "super_start": True, "search_box": True, "icons": True, "titlebars": "auto",
+SIZE_CSS_PATH = CFG / "waybar" / "size.css"
+DEFAULTS = {"scale": "auto", "mode": "floating", "taskbar": "top", "super_start": True, "search_box": True, "taskbar_size": "normal", "icons": True, "titlebars": "auto",
             # Settings app: input, accessibility, per-monitor resolution and rotation
             "kb_layout": "us", "sensitivity": 0.0, "natural_scroll": True, "tap_to_click": True,
             "cursor_size": 24, "reduce_motion": False, "text_scale": 1.0, "monitors": {}, "auto_rotate": True}
@@ -29,6 +30,12 @@ SCALES = ["auto", "1", "1.25", "1.5", "1.75", "2"]
 START_W, START_H = 680, 600
 PANEL_W, PANEL_H = 400, 700
 BAR_H = 36
+# Taskbar sizes (Settings → Taskbar & Start): height, text size, icon scale
+BAR_SIZES = {"small": (30, 11, 0.82), "normal": (36, 12, 1.0), "large": (44, 14, 1.25)}
+
+
+def bar_size(s=None):
+    return BAR_SIZES.get((s or load()).get("taskbar_size"), BAR_SIZES["normal"])
 
 
 # Title bars built by DanteVera for this exact Hyprland (package dantevera-hyprbars)
@@ -220,7 +227,7 @@ def desktop_conf(s, monitors):
                 "# Title bars with minimize, maximize and close on GTK apps (Files, Terminal…)",
                 "env = GTK_CSD,1"]) + [""]
     top = s["taskbar"] == "top"
-    y = BAR_H + 6
+    y = bar_size(s)[0] + 6
     out += ["# The Start menu",
             f"windowrule = float on, pin on, size {START_W} {START_H}, "
             + (f"move 8 {y}" if top else f"move 8 monitor_h-{START_H + y}")
@@ -321,6 +328,7 @@ def layout(s):
     open window when clicked), then other open apps, like Windows."""
     p = desktopapps.pins()
     by_id = {a["id"]: a for a in desktopapps.apps()}
+    height, _font, k = bar_size(s)
     mods, defs, pinned_classes = ["custom/start"], {}, []
     if s.get("search_box", True):  # a search box like Windows: opens Start to search apps, settings and Google
         mods.append("custom/search")
@@ -337,14 +345,15 @@ def layout(s):
         cls = desktopapps.window_class(app_id)
         if icons:
             defs[name] = {"exec": f"dantevera-pin '{cls}' '{icons[0]}' '{icons[1]}' '{a['name']}'", "interval": 1,
-                          "size": 26, "tooltip": True, "on-click": f"dantevera-start --launch {app_id}"}
+                          "size": round(26 * k), "tooltip": True, "on-click": f"dantevera-start --launch {app_id}"}
             pinned_classes.append(cls)
         else:
-            defs[name] = {"path": icon, "size": 20, "tooltip": True, "tooltip-format": a["name"],
+            defs[name] = {"path": icon, "size": round(20 * k), "tooltip": True, "tooltip-format": a["name"],
                           "on-click": f"dantevera-start --launch {app_id}"}
     mods += ["hyprland/workspaces", "custom/desktop", "wlr/taskbar"]
     taskbar = dict(TASKBAR, **({"ignore-list": pinned_classes} if pinned_classes else {}))
-    data = {"position": s["taskbar"], "modules-left": mods, "wlr/taskbar": taskbar, **defs}
+    taskbar["icon-size"] = round(TASKBAR.get("icon-size", 18) * k)
+    data = {"position": s["taskbar"], "height": height, "modules-left": mods, "wlr/taskbar": taskbar, **defs}
     return "// Written by DanteVera (Settings → Personalization → Taskbar). Change it there.\n" + json.dumps(data, indent=4) + "\n"
 
 
@@ -396,6 +405,16 @@ def _firefox_titlebar(ours):
                     pass
 
 
+def size_css(s):
+    """Text and key sizes for the chosen taskbar size (imported by the taskbar's style.css)."""
+    _h, font, k = bar_size(s)
+    return (f"/* Written by DanteVera (Settings → Taskbar & Start → Taskbar size). */\n"
+            f"window#waybar * {{ font-size: {font}px; }}\n"
+            f"window#waybar #custom-start {{ background-size: {round(17 * k)}px {round(17 * k)}px, 100% 100%;"
+            f" padding-left: {round(32 * k)}px; }}\n"
+            f"window#waybar #custom-search {{ min-width: {round(150 * k)}px; background-size: {round(14 * k)}px {round(14 * k)}px; }}\n")
+
+
 def apply(s=None, quiet=False):
     """Write the generated files and tell Hyprland and Waybar to pick them up."""
     s = s or load()
@@ -403,6 +422,7 @@ def apply(s=None, quiet=False):
     changed_h = _write(DISPLAY_CONF, display_conf(s, monitors))
     changed_h |= _write(DESKTOP_CONF, desktop_conf(s, monitors))
     changed_w = _write(LAYOUT, layout(s))
+    changed_w |= _write(SIZE_CSS_PATH, size_css(s))
     if changed_h and _sock(".socket.sock"):
         hypr("reload")
         if s["mode"] == "floating":
@@ -494,6 +514,8 @@ def set_value(key, value):
         raise ValueError("mode is floating or tiled")
     elif key == "taskbar" and value not in ("top", "bottom"):
         raise ValueError("taskbar is top or bottom")
+    elif key == "taskbar_size" and value not in BAR_SIZES:
+        raise ValueError("taskbar size is small, normal or large")
     old_mode = s["mode"]
     s[key] = value
     save(s, only=key)

@@ -1,0 +1,4 @@
+/* Written by DanteVera (Settings → Taskbar & Start → Taskbar size). */
+window#waybar * { font-size: 12px; }
+window#waybar #custom-start { background-size: 17px 17px, 100% 100%; padding-left: 32px; }
+window#waybar #custom-search { min-width: 150px; background-size: 14px 14px; }

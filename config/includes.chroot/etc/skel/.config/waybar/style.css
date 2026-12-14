@@ -1,5 +1,6 @@
 /* DanteVera Waybar · Lab Instrument: flat matte strip, hairline sections, engraved labels. */
 @import "theme.css";
+@import "size.css";   /* taskbar size, written by Settings (Small / Normal / Large) */
 
 * {
     font-family: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;

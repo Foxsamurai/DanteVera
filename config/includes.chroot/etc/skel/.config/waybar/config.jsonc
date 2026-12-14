@@ -2,10 +2,9 @@
 // Labels are drawn with Pango markup; colors match the DanteVera apps.
 {
     "layer": "top",
-    // Position and the left side (Start, pinned apps) come from layout.jsonc,
+    // Position, height (taskbar size) and the left side (Start, pinned apps) come from layout.jsonc,
     // which Setup → Desktop writes. Everything else is here.
     "include": ["~/.config/waybar/layout.jsonc"],
-    "height": 36,
     "spacing": 0,
     "modules-center": [],
     "modules-right": [
