@@ -33,7 +33,7 @@ check "the installer is there" test -x /usr/bin/calamares
 # The installer's boot loader step: found the way the installer finds it (its module file).
 step=$(sed -n 's/^command: *"\{0,1\}\([^"]*\)"\{0,1\}.*/\1/p' /usr/lib/calamares/modules/bootloader-config/module.desc 2>/dev/null | head -1)
 say "INFO the installer's boot loader step: ${step:-not found}"
-[ -n "$step" ] && grep -h "apt-get" "$step" 2>/dev/null | sed 's/^ */DV-SELFTEST:    /' > "$out"
+[ -n "$step" ] && grep -hE "apt|dpkg|grub-(efi|pc)|install" "$step" 2>/dev/null | head -12 | sed 's/^ */DV-SELFTEST:    /' > "$out"
 check "the installer's boot loader step is there" test -x "${step:-/nonexistent}"
 # The desktop needs a graphics card, which the virtual PC may not have: report it, don't fail on it.
 sleep 60
