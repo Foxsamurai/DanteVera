@@ -1,8 +1,11 @@
 # Desktop icons on the main monitor only. pcmanfm-qt draws DanteVera's desktop (wallpaper and icons).
 # Under Wayland it gives every monitor a full copy of the desktop icons, with no setting to change that.
-# This builds Debian's own pcmanfm-qt with one small change: icons only on the first screen (the others
-# keep the wallpaper), as it already behaves on X11. Published as pcmanfm-qt <Debian version>+dv1, so
-# it replaces Debian's. Runs daily: when Debian updates pcmanfm-qt, the patched build follows.
+# This builds Debian's own pcmanfm-qt with two small changes:
+#  1. icons only on the first screen (the others keep the wallpaper), as it already behaves on X11;
+#  2. the desktop never takes the keyboard. Hyprland gives a new window no keyboard while a layer
+#     (the desktop) holds it, so after clicking the desktop, new windows (the installer, a terminal,
+#     a rename box) couldn't be typed into until clicked or dragged. Mouse use is unchanged.
+# Published as pcmanfm-qt <Debian version>+dv2, so it replaces Debian's. Runs daily: when Debian updates pcmanfm-qt, the patched build follows.
 name: Build pcmanfm-qt (desktop icons on one monitor)
 
 on:
@@ -47,7 +50,7 @@ jobs:
         run: |
           deb=$(apt-cache policy pcmanfm-qt | awk '/Candidate:/ {print $2}')
           echo "debian=$deb" >> "$GITHUB_OUTPUT"
-          echo "ours=$deb+dv1" >> "$GITHUB_OUTPUT"
+          echo "ours=$deb+dv2" >> "$GITHUB_OUTPUT"
           echo "Debian's pcmanfm-qt: $deb" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Already built for it?
@@ -81,9 +84,13 @@ jobs:
           s = open(p).read()
           open(p, "w").write(s.replace(old, new, 1))
           PY
+          kb='                layershell->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);'
+          grep -qxF "$kb" "$f" || { echo "::error::pcmanfm-qt changed; the keyboard patch needs updating"; exit 1; }
+          sed -i 's/setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityOnDemand);/setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone); \/\/ DanteVera: new windows get the keyboard/' "$f"
           grep -n "DanteVera" "$f"
+          [ "$(grep -c DanteVera "$f")" -ge 2 ] || { echo "::error::a patch didn't apply"; exit 1; }
           DEBEMAIL="actions@users.noreply.github.com" DEBFULLNAME="DanteVera" \
-            dch -v "${{ steps.ver.outputs.ours }}" -D trixie "Desktop icons only on the first screen under Wayland (DanteVera)."
+            dch -v "${{ steps.ver.outputs.ours }}" -D trixie "DanteVera: desktop icons only on the first screen under Wayland; the desktop doesn't take the keyboard."
           DEB_BUILD_OPTIONS="nocheck parallel=$(nproc)" dpkg-buildpackage -b -us -uc >/dev/null
           cd .. && ls -la *.deb
           mkdir -p "$GITHUB_WORKSPACE/out"
