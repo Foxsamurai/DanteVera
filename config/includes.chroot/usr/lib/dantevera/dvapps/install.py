@@ -159,6 +159,10 @@ class InstallBackend:
                   f"s=re.sub(r'(?m)^initialPartitioningChoice:.*\\n?', '', s); "
                   f"open(p,'w').write(s.rstrip()+'\\ninitialPartitioningChoice: {choice}\\n')")
         run(["python3", "-c", script], sudo=True)
+        # Hyprland skips drawing when the screen seems unchanged (to save power). The installer then
+        # waits for a redraw that doesn't come, so a page (the summary's Install button) only appears
+        # after you click something else. Draw every frame while installing: the live session only.
+        subprocess.run(["hyprctl", "keyword", "misc:vfr", "false"], capture_output=True)
         env = {k: os.environ.get(k, "") for k in ("XDG_RUNTIME_DIR", "WAYLAND_DISPLAY")}
         subprocess.Popen(["sudo", "-n", "-E", "env", "QT_QPA_PLATFORM=wayland", f"XDG_RUNTIME_DIR={env['XDG_RUNTIME_DIR']}",
                           f"WAYLAND_DISPLAY={env['WAYLAND_DISPLAY']}", "calamares"], start_new_session=True)
