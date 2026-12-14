@@ -86,3 +86,4 @@
 2026-12-14 1.1.5 Installer: draw every frame while it runs (live session only), so the summary page's Install button appears without clicking elsewhere
 2026-12-14 1.1.6 Taskbar size: Small / Normal / Large in Settings → Taskbar & Start (height, text, icons, Start key and search box)
 2026-12-14 1.1.7 Taskbar: computer stats can fold into a STATS tab that slides out (Auto: when the taskbar is Large), so nothing is pushed off screen
+2026-12-14 1.1.8 STATS pops up a panel above/below the taskbar: CPU with the busiest programs and a history, temperatures, graphics card, memory, disk, network, Bluetooth, glove, Tailscale; CPU/MEM on the taskbar open it too
