@@ -29,6 +29,7 @@ DEFAULTS = {"scale": "auto", "mode": "floating", "taskbar": "top", "super_start"
 SCALES = ["auto", "1", "1.25", "1.5", "1.75", "2"]
 START_W, START_H = 680, 600
 PANEL_W, PANEL_H = 400, 700
+STATS_W, STATS_H = 360, 650
 BAR_H = 36
 # Taskbar sizes (Settings → Taskbar & Start): height, text size, icon scale
 BAR_SIZES = {"small": (30, 11, 0.82), "normal": (36, 12, 1.0), "large": (44, 14, 1.25)}
@@ -237,6 +238,10 @@ def desktop_conf(s, monitors):
             + (f"move monitor_w-{PANEL_W + 8} {y}" if top else f"move monitor_w-{PANEL_W + 8} monitor_h-{PANEL_H + y}")
             + ", match:class org.dantevera.panel",
             "windowrule = float on, pin on, size monitor_w monitor_h, move 0 0, match:class org.dantevera.power",
+            "# The STATS pop-up (by the STATS button on the right of the taskbar)",
+            f"windowrule = float on, pin on, size {STATS_W} {STATS_H}, "
+            + (f"move monitor_w-{STATS_W + 8} {y}" if top else f"move monitor_w-{STATS_W + 8} monitor_h-{STATS_H + y}")
+            + ", match:class org.dantevera.stats",
             "windowrule = float on, size 1000 760, match:class org.dantevera.hello",
             "windowrule = float on, size 980 640, match:class org.dantevera.games",
             "windowrule = float on, pin on, size 634 300, match:class org.dantevera.snap", ""]
@@ -419,13 +424,11 @@ def stats_in_tab(s):
 def right_side(s):
     if not stats_in_tab(s):
         return ["custom/updates", *STATS, "battery", "pulseaudio", "tray", "custom/notification", "custom/clock", "custom/power"], {}
-    group = {"orientation": "inherit", "modules": ["custom/stats", *STATS],
-             "drawer": {"transition-duration": 250, "children-class": "stat", "click-to-reveal": True,
-                        "transition-left-to-right": False}}
     handle = {"format": "<span size='8.5pt' letter_spacing='1800'>STATS</span>",
-              "tooltip-format": "Click to show or hide CPU, memory, network, Bluetooth and the glove"}
-    return (["custom/updates", "group/stats", "battery", "pulseaudio", "tray", "custom/notification", "custom/clock", "custom/power"],
-            {"group/stats": group, "custom/stats": handle})
+              "tooltip-format": "CPU, memory, disk, temperatures, network, Bluetooth and the glove",
+              "on-click": "dantevera-stats"}
+    return (["custom/updates", "custom/stats", "battery", "pulseaudio", "tray", "custom/notification", "custom/clock", "custom/power"],
+            {"custom/stats": handle})
 
 
 def size_css(s):

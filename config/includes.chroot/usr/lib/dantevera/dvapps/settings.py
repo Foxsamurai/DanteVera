@@ -430,7 +430,7 @@ class SettingsBackend:
             {"rows": [
                 row("Taskbar position", None, segment("taskbar", d["taskbar"], [["Top", "top"], ["Bottom", "bottom"]])),
                 row("Taskbar size", None, segment("taskbar_size", d.get("taskbar_size", "normal"), [["Small", "small"], ["Normal", "normal"], ["Large", "large"]])),
-                row("Computer stats", "CPU, memory, network, Bluetooth and the glove. Tab: they fold into a STATS tab you click to slide out (Auto does that when the taskbar is Large).",
+                row("Computer stats", "CPU, memory, network, Bluetooth and the glove. Tab: one STATS button that pops up a panel with them, plus disk, temperatures and the busiest programs (Auto does that when the taskbar is Large).",
                     segment("taskbar_stats", d.get("taskbar_stats", "auto"), [["Auto", "auto"], ["Shown", "shown"], ["Tab", "tab"]])),
                 row("Search box", "A search box on the taskbar, like Windows: apps, settings and Google.", switch("search_box", d.get("search_box", True))),
                 row("Open Start with the Super key", "Tap Super (the Windows key) on its own. Super + S always works.", switch("super_start", d["super_start"])),

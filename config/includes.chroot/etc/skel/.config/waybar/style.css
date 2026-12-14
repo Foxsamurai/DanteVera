@@ -169,7 +169,7 @@ window#waybar.bottom { border-bottom: none; border-top: 1px solid #34393F; }
 }
 #custom-search:hover { border-color: #5A6068; color: #E8E8E3; }
 
-/* STATS tab: click it to slide the computer stats out (Settings → Taskbar & Start → Computer stats) */
+/* STATS button: click it to pop up the computer stats (Settings → Taskbar & Start → Computer stats) */
 #custom-stats { padding: 0 12px; color: #9AA0A8; border-left: 1px solid #34393F; }
 #custom-stats:hover { background: #2A2E33; color: #E8E8E3; }
 

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stats</title>
+<link rel="stylesheet" href="../shared/dv.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="st" id="st">
+  <header class="head">
+    <b>This computer</b><span class="grow"></span><span class="mono muted" id="uptime"></span>
+  </header>
+
+  <section class="card" id="c-cpu">
+    <div class="row"><span class="lbl">CPU</span><span class="grow"></span><span class="mono muted small" id="cpu-temp"></span><span class="big mono" id="cpu-pct">—</span></div>
+    <div class="bar"><i id="cpu-bar"></i></div>
+    <div class="spark" id="spark" aria-hidden="true"></div>
+    <div class="procs" id="procs"></div>
+  </section>
+
+  <section class="card" id="c-gpu" hidden>
+    <div class="row"><span class="lbl">Graphics</span><span class="grow"></span><span class="mono muted small" id="gpu-temp"></span><span class="big mono" id="gpu-pct">—</span></div>
+    <div class="bar"><i id="gpu-bar"></i></div>
+    <div class="sub"><span id="gpu-name"></span><span class="grow"></span><span class="mono" id="gpu-vram"></span></div>
+  </section>
+
+  <section class="pair">
+    <button type="button" class="card mini" data-open="taskman" title="Open Task Manager">
+      <span class="lbl">Memory</span><span class="big mono" id="mem">—</span><div class="bar"><i id="mem-bar"></i></div><span class="sub mono" id="mem-sub"></span>
+    </button>
+    <button type="button" class="card mini" data-open="storage" title="Storage settings">
+      <span class="lbl">Disk</span><span class="big mono" id="disk">—</span><div class="bar"><i id="disk-bar"></i></div><span class="sub mono" id="disk-sub"></span>
+    </button>
+  </section>
+
+  <section class="list">
+    <button type="button" class="item" data-open="wifi"><span class="lbl">Network</span><span class="val" id="net">—</span></button>
+    <button type="button" class="item" data-open="bluetooth"><span class="lbl">Bluetooth</span><span class="val" id="bt">—</span></button>
+    <button type="button" class="item" data-open="glove" id="i-glove"><span class="lbl">Glove</span><span class="val" id="glove">—</span></button>
+    <button type="button" class="item" data-open="tailscale" id="i-ts"><span class="lbl">Tailscale</span><span class="val" id="ts">—</span></button>
+  </section>
+
+  <button type="button" class="tm" data-open="taskman">Open Task Manager  ›</button>
+</div>
+<script src="../shared/dv.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

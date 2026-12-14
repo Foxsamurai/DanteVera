@@ -1,8 +1,8 @@
 #!/bin/sh
 # Runs on every left click (Hyprland bindn, the click still goes through). If the Start menu or
-# quick settings is open and the click landed outside it, close it, like Windows.
+# quick settings (or the STATS pop-up) is open and the click landed outside it, close it, like Windows.
 run="${XDG_RUNTIME_DIR:-/tmp}"
-for app in start panel; do
+for app in start panel stats; do
     [ -e "$run/dantevera-$app.open" ] || continue
     cur=$(hyprctl cursorpos 2>/dev/null) || exit 0
     geo=$(hyprctl clients 2>/dev/null | awk -v c="org.dantevera.$app" '

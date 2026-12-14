@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""The STATS pop-up: click STATS on the taskbar (CPU and the busiest programs, memory, disk,
+temperatures, graphics card, network, Bluetooth, the glove, Tailscale).
+  dantevera-stats            open or close it
+Add --serve to open it in a browser instead (DV_FAKE=1 pretends)."""
+import os
+import socket
+import sys
+
+sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
+if "--serve" not in sys.argv and "--hidden" not in sys.argv:
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(1)
+            s.connect(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dantevera-stats.sock"))
+            s.sendall(b"toggle")
+        sys.exit(0)
+    except OSError:
+        pass
+from dvapps import desk  # noqa: E402
+from dvapps.webapp import run  # noqa: E402
+from dvapps.stats import StatsBackend  # noqa: E402
+
+if desk.load().get("taskbar") == "bottom":
+    os.environ.setdefault("DV_APP_QUERY", "bar=bottom")
+run("stats", StatsBackend, "Stats", size=(360, 650), popup=True)
