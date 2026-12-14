@@ -136,10 +136,24 @@ def maximize():
         return
     if not c.get("floating"):  # tiled windows use Hyprland's maximize
         desk.hypr("dispatch fullscreen 1")
-    elif c["address"] in _state():
+    elif c["address"] in _state() and still_maximized(c):
         max_off(c)
     else:
+        if c["address"] in _state():  # it was maximized, then dragged or resized: it isn't anymore
+            st = _state()
+            st.pop(c["address"], None)
+            _save(st)
         max_on(c)
+
+
+def still_maximized(c):
+    """Does the window still fill the screen? (Dragging a maximized window makes it an ordinary one.)"""
+    m = monitor_of(c)
+    if not m:
+        return True
+    x, y, w, h = usable(m)
+    (cx, cy), (cw, ch) = c["at"], c["size"]
+    return cw >= w * 0.9 and ch >= (h - desk.titlebar_height()) * 0.85 and abs(cx - x) < 40 and abs(cy - y) < 80
 
 
 ZONES = {  # name: (left, top, right, bottom) as fractions of the screen above the taskbar

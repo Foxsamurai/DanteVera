@@ -23,7 +23,8 @@ A=(-o Dir::Etc::sourcelist=$S/medium.list -o Dir::Etc::sourceparts=$S/parts -o D
 check "no network (a real offline test)" bash -c '! getent hosts deb.debian.org'
 check "the stick has its own package archive" test -s $M/dists/trixie/main/binary-amd64/Packages
 check "offline: the installer can read the stick" apt-get "${A[@]}" update
-check "offline: UEFI boot loader installs from the stick" apt-get "${A[@]}" -y --reinstall --download-only install grub-efi-amd64
+# The exact packages the installer's boot loader step asks for (calamares-bootloader-config).
+check "offline: UEFI boot loader installs from the stick (the installer's grub-efi)" apt-get "${A[@]}" -y --reinstall --download-only install grub-efi
 check "offline: Secure Boot parts install from the stick" apt-get "${A[@]}" -y --reinstall --download-only install shim-signed grub-efi-amd64-signed
 check "offline: BIOS boot loader installs from the stick" apt-get "${A[@]}" -y --reinstall --download-only install grub-pc
 check "offline: encrypted-disk tools install from the stick" apt-get "${A[@]}" -y --reinstall --download-only install cryptsetup cryptsetup-initramfs keyutils
@@ -35,6 +36,13 @@ step=$(sed -n 's/^command: *"\{0,1\}\([^"]*\)"\{0,1\}.*/\1/p' /usr/lib/calamares
 say "INFO the installer's boot loader step: ${step:-not found}"
 [ -n "$step" ] && grep -hE "apt|dpkg|grub-(efi|pc)|install" "$step" 2>/dev/null | head -12 | sed 's/^ */DV-SELFTEST:    /' > "$out"
 check "the installer's boot loader step is there" test -x "${step:-/nonexistent}"
+# Every package that step installs with apt, read from the step itself, must come from the stick.
+if [ -n "$step" ]; then
+    while read -r pkgs; do
+        # shellcheck disable=SC2086  # several package names
+        check "offline: the installer's own step installs: $pkgs" apt-get "${A[@]}" -y --reinstall --download-only install $pkgs
+    done < <(grep -oE 'apt-get -y install [a-z0-9][a-z0-9 .+-]*' "$step" | sed 's/apt-get -y install //')
+fi
 # The desktop needs a graphics card, which the virtual PC may not have: report it, don't fail on it.
 sleep 60
 if pgrep -x Hyprland >/dev/null; then say "INFO the desktop (Hyprland) is running"

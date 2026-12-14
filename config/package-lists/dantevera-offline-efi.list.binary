@@ -1,6 +1,8 @@
 # Carried on the USB stick (in its own small package archive) so the installer works with no
 # internet: its boot loader step installs these from the stick (Debian's sources-media step).
-# UEFI PCs, Secure Boot, and encrypted disks.
+# UEFI PCs, Secure Boot, and encrypted disks. The installer itself asks for "grub-efi" (which
+# brings grub-efi-amd64), so both are listed.
+grub-efi
 grub-efi-amd64
 grub-efi-amd64-signed
 shim-signed
