@@ -1,6 +1,8 @@
 #!/bin/sh
 # DanteVera live-build configuration (Debian 13 "trixie", amd64, Hyprland)
 set -e
+# The version line (1.0, 1.1, 2.0…) names the stick: packaging/VERSION, copied here by build.sh.
+DV_VERSION="$(cat config/dantevera-version 2>/dev/null || echo 1)"
 
 lb config noauto \
 	--distribution trixie \
@@ -11,7 +13,7 @@ lb config noauto \
 	--firmware-chroot true \
 	--iso-application "DanteVera" \
 	--iso-publisher "DanteVera" \
-	--iso-volume "DanteVera 1.0" \
-	--image-name "DanteVera-1.0" \
+	--iso-volume "DanteVera ${DV_VERSION}" \
+	--image-name "DanteVera-${DV_VERSION}" \
 	--bootappend-live "boot=live components quiet splash live-config.username=dante live-config.hostname=dantevera live-config.user-fullname=Dante live-config.locales=en_US.UTF-8 live-config.user-default-groups=audio,cdrom,dip,floppy,video,plugdev,netdev,bluetooth,dialout,sudo,lpadmin,scanner" \
 	"${@}"

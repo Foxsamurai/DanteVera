@@ -77,6 +77,7 @@ if [[ -d build ]]; then
 fi
 mkdir -p build output
 cp -a auto config build/
+cp packaging/VERSION build/config/dantevera-version
 cp "$LIST_OK" "build/$LIST_SRC"
 
 # Fix things that break if the files passed through Windows.
@@ -167,7 +168,7 @@ lb build
 
 iso="$(ls -1t ./*.iso 2>/dev/null | head -n1 || true)"
 [[ -n "$iso" ]] || die "The build finished without an ISO. Check build/build.log."
-final="$HERE/output/DanteVera-1.0-amd64.iso"
+final="$HERE/output/DanteVera-$(cat "$HERE/packaging/VERSION")-amd64.iso"
 mv "$iso" "$final"
 (cd "$HERE/output" && sha256sum "$(basename "$final")" > "$(basename "$final").sha256")
 if [[ -n "${SUDO_USER:-}" ]]; then
