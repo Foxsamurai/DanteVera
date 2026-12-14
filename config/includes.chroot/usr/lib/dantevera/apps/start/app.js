@@ -18,9 +18,20 @@ function score(a, q) {
   if (n.startsWith(q)) return 0;
   if (n.split(/[\s-]+/).some((w) => w.startsWith(q))) return 1;
   if (n.includes(q)) return 2;
-  if ((a.generic + ' ' + a.keywords + ' ' + a.comment).toLowerCase().includes(q)) return 3;
+  const text = (a.generic + ' ' + a.keywords + ' ' + a.comment + ' ' + a.id).toLowerCase();
+  if (text.includes(q)) return 3;
+  // Everyday words for apps that describe themselves differently ("camera" finds guvcview's "UVC viewer")
+  if ((SYNONYMS[q] || []).some((w) => n.includes(w) || text.includes(w))) return 3;
   return -1;
 }
+const SYNONYMS = {
+  camera: ['webcam', 'uvc', 'snapshot', 'photo booth'], webcam: ['camera', 'uvc', 'snapshot'],
+  calculator: ['calc'], notes: ['text editor', 'mousepad'], notepad: ['text editor', 'mousepad'],
+  explorer: ['file manager', 'thunar', 'files'], 'task manager': ['system monitor', 'taskman'],
+  paint: ['image editor', 'gimp', 'drawing'], 'control panel': ['settings'], store: ['get apps', 'software'],
+  pdf: ['document viewer', 'evince'], music: ['audio', 'spotify'], video: ['mpv', 'media player'],
+  zip: ['archive', 'file roller'], 'snipping tool': ['screenshot'], screenshot: ['capture'],
+};
 
 function renderList() {
   const q = $('q').value.trim().toLowerCase();
