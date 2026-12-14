@@ -91,3 +91,4 @@
 2026-12-14 1.1.10 Lan Mouse: packaged weekly from its newest release (built in Debian 13, opens its firewall port), one-click in the Store (Work)
 2026-12-14 Lan Mouse 0.11.0-0dv1
 2026-12-14 1.1.11 Updates can't be paused by a terminal any more (apt read nothing from it, dpkg gets no pseudo-terminal); the Installing window says when a step has had no progress for 10 minutes
+2026-12-14 1.1.12 Maximize flush with the screen edges and the taskbar (no gaps), so with the taskbar at the bottom the title bar reaches the top
