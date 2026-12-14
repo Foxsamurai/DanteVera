@@ -85,3 +85,4 @@
 2026-12-14 1.1.4 Offline installs: carry grub-efi (the package Debian 13's installer actually asks for); self-test checks the installer's own packages. Maximize after dragging a maximized window maximizes again instead of shrinking it
 2026-12-14 1.1.5 Installer: draw every frame while it runs (live session only), so the summary page's Install button appears without clicking elsewhere
 2026-12-14 1.1.6 Taskbar size: Small / Normal / Large in Settings → Taskbar & Start (height, text, icons, Start key and search box)
+2026-12-14 1.1.7 Taskbar: computer stats can fold into a STATS tab that slides out (Auto: when the taskbar is Large), so nothing is pushed off screen
