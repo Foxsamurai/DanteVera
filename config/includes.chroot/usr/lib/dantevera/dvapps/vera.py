@@ -163,6 +163,17 @@ How to work:
 - Do not run commands that delete data or change system settings unless the user clearly asked for it."""
 
 
+def _first_name():
+    """For the greeting: the first word of your full name, or your user name."""
+    import pwd
+    try:
+        pw = pwd.getpwuid(os.getuid())
+        name = (pw.pw_gecos.split(",")[0].split() or [pw.pw_name])[0]
+        return name[:1].upper() + name[1:]
+    except (KeyError, IndexError):
+        return ""
+
+
 class FakeModel:
     """A scripted model for testing the interface (DV_FAKE=1)."""
     name = "demo"
@@ -270,7 +281,7 @@ class VeraBackend:
         public["has_key"] = bool(self.settings.get("api_key"))
         return {"settings": public, "engine": engine, "ram_gb": ram, "recommended": rec, "recommended_note": rec_note,
                 "choices": MODEL_CHOICES, "workspace": str(self.workspace), "vision": vision, "busy": self.busy,
-                "transcript": self._transcript(), "fake": self.fake}
+                "transcript": self._transcript(), "fake": self.fake, "user": _first_name()}
 
     def rpc_save_settings(self, settings):
         for k in ("provider", "model", "endpoint", "mode"):

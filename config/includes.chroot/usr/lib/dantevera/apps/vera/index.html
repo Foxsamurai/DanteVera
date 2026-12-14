@@ -6,76 +6,60 @@
 <link rel="stylesheet" href="../shared/dv.css">
 <link rel="stylesheet" href="app.css">
 </head>
-<body>
+<body class="empty">
 <div class="app">
-  <header class="header">
-    <svg class="lens" id="lens" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+  <header class="top">
+    <svg class="lens" id="lens" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="10" fill="none" stroke="#9AA0A8" stroke-width="1.5"/>
       <path d="M12 1v3M12 20v3M1 12h3M20 12h3" stroke="#9AA0A8" stroke-width="1.5"/>
       <circle cx="12" cy="12" r="5.5" fill="#111315" stroke="#E0301E" stroke-width="1.5"/>
       <circle class="core" cx="12" cy="12" r="2.6" fill="#E0301E"/>
     </svg>
-    <h1>Vera</h1>
-    <span id="status-led" class="led"></span>
-    <span id="status" class="lbl status">Starting</span>
+    <span class="name">Vera</span>
+    <button type="button" id="open-settings" class="modelpill" title="Model and settings">
+      <span id="status-led" class="led"></span><span id="r-model">—</span><span class="sep">·</span><span id="status">Starting</span>
+    </button>
     <span class="grow"></span>
-    <button id="new-chat" class="small">New chat</button>
+    <button type="button" id="new-chat" class="ghost" title="New chat (Ctrl+N)">New chat</button>
   </header>
 
-  <div class="body">
-    <main class="main">
-      <div id="setup" class="setup" hidden></div>
-      <div id="chat" class="chat scroll" aria-live="polite"></div>
-      <div id="suggest" class="suggest"></div>
-      <form id="composer" class="composer">
-        <div class="row">
-          <button type="button" id="talk" class="talk" aria-pressed="false" title="Talk instead of typing (voice typing runs on this computer)" data-icon="mic">Talk</button>
-          <button type="button" id="look" class="look" aria-pressed="false" title="Attach a screenshot of your screen to this message" data-icon="look">Look</button>
-          <label class="prompt">
-            <span class="caret" aria-hidden="true">›</span>
-            <textarea id="input" rows="1" aria-label="Message Vera" placeholder="Ask Vera, or describe what you need…"></textarea>
-          </label>
-          <button type="submit" id="send" class="primary">Send</button>
-          <button type="button" id="stop" class="amber" hidden>Stop</button>
-        </div>
-        <div class="hints"><span class="lbl">Enter · send</span><span class="lbl">Shift Enter · new line</span><span class="lbl">Talk · speak your message</span><span class="lbl">Look · attach screen</span></div>
-      </form>
-    </main>
+  <main class="main">
+    <div id="setup" class="setup" hidden></div>
+    <div id="chat" class="chat scroll" aria-live="polite"></div>
 
-    <aside class="side" aria-label="Vera status">
-      <section>
-        <div class="lbl head">Engine</div>
-        <div class="readout"><span class="lbl">Model</span><span id="r-model" class="mono">—</span></div>
-        <div class="readout"><span class="lbl">Runs on</span><span id="r-where" class="mono">—</span></div>
-        <div class="readout"><span class="lbl">Sees screen</span><span id="r-vision" class="mono">—</span></div>
-        <div class="readout"><span class="lbl">Memory</span><span id="r-ram" class="mono">—</span></div>
-        <button id="open-settings" class="small wide">Change model</button>
-      </section>
-      <section>
-        <div class="lbl head">Permission</div>
-        <div class="segment" role="group" aria-label="Permission mode">
-          <button type="button" class="seg" data-mode="careful" aria-pressed="true">Careful</button>
-          <button type="button" class="seg" data-mode="trusted" aria-pressed="false">Trusted</button>
+    <form id="composer" class="composer">
+      <div class="box">
+        <textarea id="input" rows="1" aria-label="Message Vera" placeholder="How can I help?"></textarea>
+        <div class="tools">
+          <button type="button" id="look" class="ghost" aria-pressed="false" title="Attach your screen (click again to pick just an area)" data-icon="look" data-icon-size="15">Look</button>
+          <button type="button" id="talk" class="ghost" aria-pressed="false" title="Talk instead of typing (voice typing runs on this computer)" data-icon="mic" data-icon-size="15">Talk</button>
+          <span class="grow"></span>
+          <div class="mode-wrap">
+            <button type="button" id="mode-btn" class="ghost mode" aria-haspopup="menu" aria-expanded="false" title="What Vera may do without asking">Careful</button>
+            <div id="mode-menu" class="mode-menu" role="menu" hidden>
+              <button type="button" class="seg" role="menuitemradio" data-mode="careful" aria-pressed="true"><b>Careful</b><span>Every change asks first. Looking around runs on its own.</span></button>
+              <button type="button" class="seg" role="menuitemradio" data-mode="trusted" aria-pressed="false"><b>Trusted</b><span>Everyday changes run on their own. sudo, deleting and disks still ask.</span></button>
+            </div>
+          </div>
+          <button type="submit" id="send" class="send" title="Send (Enter)" aria-label="Send">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>
+          </button>
+          <button type="button" id="stop" class="send stop" title="Stop (Esc)" aria-label="Stop" hidden>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" rx="2" fill="currentColor"/></svg>
+          </button>
         </div>
-        <p id="mode-note" class="note"></p>
-      </section>
-      <section>
-        <div class="lbl head">Workspace</div>
-        <button id="workspace" class="link mono">~/Lab/vera</button>
-      </section>
-      <section class="bottom">
-        <div class="lbl head">This chat</div>
-        <div class="readout"><span class="lbl">Commands</span><span id="r-cmds" class="mono">0</span></div>
-        <div class="readout"><span class="lbl">Waiting</span><span id="r-wait" class="mono">0</span></div>
-        <div class="readout"><span class="lbl">Screenshots</span><span id="r-shots" class="mono">0</span></div>
-      </section>
-    </aside>
-  </div>
+      </div>
+      <p class="foot" id="foot">Vera can make mistakes. Changes to your computer always wait for your OK.</p>
+    </form>
+    <div id="suggest" class="suggest"></div>
+  </main>
 </div>
 
-<aside id="drawer" class="drawer panel screws" hidden aria-label="Model settings">
-  <h2>Model <span class="sub"><button id="close-settings" class="small">Done</button></span></h2>
-  <div class="col">
+<aside id="drawer" class="drawer" hidden aria-label="Vera settings">
+  <div class="drawer-head"><b>Settings</b><span class="grow"></span><button type="button" id="close-settings" class="ghost">Done</button></div>
+
+  <section>
+    <div class="sec-title">Model</div>
     <label class="field">Where Vera runs
       <select id="provider">
         <option value="ollama">This computer (Ollama) · private, offline</option>
@@ -85,14 +69,13 @@
     </label>
 
     <div id="ollama-box" class="col">
-      <div id="engine" class="card engine"></div>
-      <div class="lbl">Model</div>
+      <div id="engine" class="engine"></div>
       <div id="choices" class="choices"></div>
       <label class="field">Any other Ollama model
         <input id="ollama-model" placeholder="gemma4:12b">
       </label>
-      <div id="pull" class="card" hidden>
-        <div class="row"><span id="pull-title" class="lbl">Downloading</span><span class="grow"></span><span id="pull-pct" class="mono">0%</span></div>
+      <div id="pull" class="pullbox" hidden>
+        <div class="row"><span id="pull-title">Downloading</span><span class="grow"></span><span id="pull-pct" class="mono">0%</span></div>
         <div class="bar"><i id="pull-bar"></i></div>
         <span id="pull-status" class="mono small-text muted"></span>
       </div>
@@ -104,9 +87,17 @@
       <label class="field">API key <input id="api-key" type="password" placeholder="saved only on this computer"></label>
       <span id="key-note" class="small-text muted"></span>
     </div>
+    <div class="row"><span class="grow"></span><button type="button" id="save-settings" class="primary">Save</button></div>
+  </section>
 
-    <div class="row"><span class="grow"></span><button id="save-settings" class="primary">Save</button></div>
-  </div>
+  <section>
+    <div class="sec-title">About this setup</div>
+    <div class="readout"><span>Runs on</span><span id="r-where">—</span></div>
+    <div class="readout"><span>Can see your screen</span><span id="r-vision">—</span></div>
+    <div class="readout"><span>Computer memory</span><span id="r-ram">—</span></div>
+    <div class="readout"><span>Permission</span><span id="mode-note">—</span></div>
+    <div class="readout"><span>Vera's workspace</span><button type="button" id="workspace" class="link">~/Lab/vera</button></div>
+  </section>
 </aside>
 
 <script src="../shared/dv.js"></script>

@@ -11,10 +11,10 @@ const runs = {};
 const counts = { cmds: 0, wait: 0, shots: 0 };
 
 const SUGGESTIONS = [
-  'What is using my CPU right now?',
-  'Write a script that backs up ~/Lab every night',
-  'Is my glove connected?',
-  'Look at my screen and tell me what went wrong',
+  ['settings', 'Why is my computer slow right now?'],
+  ['look', 'Look at my screen and tell me what went wrong'],
+  ['games', 'Help me get a Windows game running'],
+  ['files', 'Write a script that backs up my Documents every night'],
 ];
 const VERBS = { run_command: 'Run', read_file: 'Read', write_file: 'Write', list_files: 'List', look_at_screen: 'Look', lab_action: 'Action' };
 const MODE_NOTES = {
@@ -44,11 +44,15 @@ async function refresh() {
   $('r-where').textContent = where();
   const v = $('r-vision');
   v.textContent = state.vision == null ? '—' : state.vision ? 'yes' : 'no';
-  v.className = 'mono ' + (state.vision ? 'yes' : state.vision === false ? 'no' : '');
+  v.className = state.vision ? 'yes' : state.vision === false ? 'no' : '';
   $('r-ram').textContent = state.ram_gb ? state.ram_gb.toFixed(1) + ' GB' : '—';
   $('workspace').textContent = shortPath(state.workspace);
   document.querySelectorAll('.seg').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode)));
-  $('mode-note').textContent = MODE_NOTES[s.mode] || MODE_NOTES.careful;
+  $('mode-note').textContent = s.mode === 'trusted' ? 'Trusted' : 'Careful';
+  $('mode-btn').textContent = s.mode === 'trusted' ? 'Trusted' : 'Careful';
+  $('mode-btn').classList.toggle('trusted', s.mode === 'trusted');
+  $('mode-btn').title = MODE_NOTES[s.mode] || MODE_NOTES.careful;
+  if (document.body.classList.contains('empty')) hello();
   renderSetup();
   setBusy(state.busy);
   return state;
@@ -70,11 +74,7 @@ function setBusy(b) {
   }
 }
 
-function updateCounts() {
-  $('r-cmds').textContent = counts.cmds;
-  $('r-wait').textContent = counts.wait;
-  $('r-shots').textContent = counts.shots;
-}
+function updateCounts() {}  // (the old side panel counted these; kept for the calls below)
 
 /* ---------------------------------------------------------------- setup banner */
 function renderSetup() {
@@ -107,13 +107,25 @@ function renderSetup() {
 const chat = $('chat');
 function scroll() { chat.scrollTop = chat.scrollHeight; }
 
+function lensMark(cls) {
+  const m = $('lens').cloneNode(true);
+  m.removeAttribute('id');
+  m.setAttribute('class', cls);
+  return m;
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  const part = h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const name = state && state.user;
+  return name ? `${part}, ${name}` : part;
+}
+
 function hello() {
+  document.body.classList.add('empty');
   chat.innerHTML = '';
-  chat.append(el('div', { class: 'hello' },
-    el('h2', {}, 'Vera · ready'),
-    el('p', {}, 'Ask about this computer, your lab or your code. Vera checks things with commands, writes scripts in her workspace and looks at your screen when you press Look.'),
-    el('p', {}, 'Anything that changes your system waits for your OK.'),
-    el('div', { class: 'ticks' })));
+  chat.append(el('div', { class: 'hello' }, lensMark('mark'), el('h2', {}, greeting()),
+    el('p', {}, 'Ask about this computer, your files or your code. Press Look to show Vera your screen.')));
   renderSuggestions(true);
 }
 
@@ -121,33 +133,37 @@ function renderSuggestions(show) {
   const box = $('suggest');
   box.innerHTML = '';
   if (!show) return;
-  SUGGESTIONS.forEach((t) => box.append(el('button', { type: 'button', onclick: () => { if (t.startsWith('Look')) setLook(true); send(t); } }, t)));
+  SUGGESTIONS.forEach(([ic, t]) => box.append(el('button', { type: 'button', onclick: () => { if (t.startsWith('Look')) setLook(true); send(t); } }, dvIcon(ic, 16), el('span', {}, t))));
 }
 
 function clearHello() {
   const h = chat.querySelector('.hello');
   if (h) h.remove();
+  document.body.classList.remove('empty');
   renderSuggestions(false);
 }
 
-function row(kind, who, content) {
+function row(kind, content) {
   clearHello();
-  const r = el('div', { class: 'row-msg ' + kind }, el('span', { class: 'lbl who' }, who), el('div', { class: 'text' }, content));
+  const r = kind === 'vera'
+    ? el('div', { class: 'msg vera' }, lensMark('avatar'), el('div', { class: 'text' }, content))
+    : el('div', { class: 'msg ' + kind }, content);
   chat.append(r);
   scroll();
   return r;
 }
 
 function addUser(text, looked) {
-  row('user', 'You', [text, looked ? el('div', { class: 'looked' }, el('span', { class: 'led on' }), el('span', { class: 'lbl' }, 'Screenshot attached')) : null]);
+  row('user', [text, looked ? el('div', { class: 'looked' }, dvIcon('look', 13), 'Screenshot attached') : null]);
   if (looked) { counts.shots++; updateCounts(); }
 }
-function addAssistant(text) { row('vera', 'Vera', MD.render(text)); }
-function addError(text) { row('error', 'Error', text); }
+function addAssistant(text) { row('vera', MD.render(text)); }
+function addError(text) { row('error', text); }
 
 function showWorking(on) {
   if (on && !working) {
-    working = el('div', { class: 'working' }, el('span', { class: 'led amber' }), el('span', { class: 'lbl' }, 'Working'));
+    clearHello();
+    working = el('div', { class: 'working', 'aria-label': 'Vera is working' }, el('i'), el('i'), el('i'));
     chat.append(working);
     setStatus('Working', 'amber');
     scroll();
@@ -158,9 +174,9 @@ function showWorking(on) {
 }
 
 function addRun(t) {
-  const state = el('span', { class: 'lbl state' }, 'Running');
+  const state = el('span', { class: 'state' }, 'Running');
   const card = el('div', { class: 'run running' },
-    el('div', { class: 'head' }, el('span', { class: 'lbl verb' }, VERBS[t.name] || 'Tool'), el('code', { title: t.detail || '' }, t.detail || t.label), el('span', { class: 'led amber' }), state),
+    el('div', { class: 'head' }, el('span', { class: 'verb' }, VERBS[t.name] || 'Tool'), el('code', { title: t.detail || '' }, t.detail || t.label), el('span', { class: 'led amber' }), state),
     t.name === 'run_command' && t.label && t.label !== 'Run a command' ? el('div', { class: 'why' }, t.label) : null);
   runs[t.id] = card;
   chat.append(card);
@@ -177,7 +193,7 @@ function updateRun(u) {
   card.querySelector('.led').className = 'led ' + (u.status === 'done' ? 'on' : 'red');
   if (u.output) {
     const lines = u.output.split('\n').length;
-    card.append(el('details', { open: lines <= 8 }, el('summary', { class: 'lbl' }, `Output · ${lines} line${lines === 1 ? '' : 's'}`), el('pre', {}, u.output)));
+    card.append(el('details', { open: lines <= 8 }, el('summary', {}, `Output · ${lines} line${lines === 1 ? '' : 's'}`), el('pre', {}, u.output)));
   }
   scroll();
 }
@@ -191,14 +207,14 @@ function addApproval(a) {
     await call('approve', { id: a.id, allow, remember });
   };
   const card = el('div', { class: 'approval' + (danger ? ' danger' : ''), id: 'ap-' + a.id, role: 'alertdialog', 'aria-label': a.title },
-    el('div', { class: 'bar-head' }, el('b', {}, danger ? 'Risky · always asks' : 'Needs approval'), el('span', {}, { command: 'command', write: 'file', read: 'private file', screen: 'screen', lab: 'lab action' }[a.kind] || a.kind)),
+    el('div', { class: 'bar-head' }, el('b', {}, danger ? 'This one is risky. Allow it?' : 'Vera would like to do this'), el('span', {}, { command: 'Command', write: 'Change a file', read: 'Read a private file', screen: 'See your screen', lab: 'Lab action' }[a.kind] || a.kind)),
     el('div', { class: 'what' }, a.detail),
     danger ? el('div', { class: 'warn' }, 'This can change your system or delete data. Allow it only if you understand it.') : null,
     el('div', { class: 'keys' },
       el('button', { class: danger ? 'primary' : 'amber', onclick: () => answer(true, false) }, danger ? 'Allow once' : 'Allow'),
       danger ? null : el('button', { onclick: () => answer(true, true), title: 'Don’t ask again for this exact thing in this chat' }, 'Allow for this chat'),
       el('button', { onclick: () => answer(false, false) }, 'Deny')),
-    el('div', { class: 'result lbl' }));
+    el('div', { class: 'result' }));
   chat.append(card);
   setStatus('Waiting for you', 'amber');
   $('lens').classList.remove('working');
@@ -301,12 +317,21 @@ $('new-chat').addEventListener('click', async () => {
   setBusy(false);
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('drawer').hidden) closeSettings();
+  if (e.ctrlKey && e.key.toLowerCase() === 'n') { e.preventDefault(); $('new-chat').click(); return; }
+  if (e.key === 'Escape' && !$('mode-menu').hidden) modeMenu(false);
+  else if (e.key === 'Escape' && !$('drawer').hidden) closeSettings();
   else if (e.key === 'Escape' && busy) $('stop').click();
 });
 
 /* ---------------------------------------------------------------- permission switch */
+function modeMenu(open) {
+  $('mode-menu').hidden = !open;
+  $('mode-btn').setAttribute('aria-expanded', String(open));
+}
+$('mode-btn').addEventListener('click', (e) => { e.stopPropagation(); modeMenu($('mode-menu').hidden); });
+document.addEventListener('click', (e) => { if (!e.target.closest('.mode-wrap')) modeMenu(false); });
 document.querySelectorAll('.seg').forEach((b) => b.addEventListener('click', async () => {
+  modeMenu(false);
   if (b.dataset.mode === state.settings.mode) return;
   await call('save_settings', { settings: { mode: b.dataset.mode } });
   await refresh();
