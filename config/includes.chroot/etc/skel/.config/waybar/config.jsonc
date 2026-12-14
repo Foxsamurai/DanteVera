@@ -2,26 +2,12 @@
 // Labels are drawn with Pango markup; colors match the DanteVera apps.
 {
     "layer": "top",
-    // Position, height (taskbar size) and the left side (Start, pinned apps) come from layout.jsonc,
+    // Position, height (taskbar size), the left side (Start, pinned apps) and the order of the right side
+    // (computer stats shown or in a STATS tab) come from layout.jsonc,
     // which Setup → Desktop writes. Everything else is here.
     "include": ["~/.config/waybar/layout.jsonc"],
     "spacing": 0,
     "modules-center": [],
-    "modules-right": [
-        "custom/updates",
-        "cpu",
-        "memory",
-        "custom/glove",
-        "custom/tailscale",
-        "battery",
-        "network",
-        "bluetooth",
-        "pulseaudio",
-        "tray",
-        "custom/notification",
-        "custom/clock",
-        "custom/power"
-    ],
     "custom/start": {
         "format": "<span size='8.5pt' letter_spacing='1800'>START</span>",
         "tooltip-format": "Start (tap Super) · right-click for the DanteVera menu",

@@ -22,7 +22,7 @@ DISPLAY_CONF = CFG / "hypr" / "display.conf"
 DESKTOP_CONF = CFG / "hypr" / "desktop.conf"
 LAYOUT = CFG / "waybar" / "layout.jsonc"
 SIZE_CSS_PATH = CFG / "waybar" / "size.css"
-DEFAULTS = {"scale": "auto", "mode": "floating", "taskbar": "top", "super_start": True, "search_box": True, "taskbar_size": "normal", "icons": True, "titlebars": "auto",
+DEFAULTS = {"scale": "auto", "mode": "floating", "taskbar": "top", "super_start": True, "search_box": True, "taskbar_size": "normal", "taskbar_stats": "auto", "icons": True, "titlebars": "auto",
             # Settings app: input, accessibility, per-monitor resolution and rotation
             "kb_layout": "us", "sensitivity": 0.0, "natural_scroll": True, "tap_to_click": True,
             "cursor_size": 24, "reduce_motion": False, "text_scale": 1.0, "monitors": {}, "auto_rotate": True}
@@ -353,7 +353,9 @@ def layout(s):
     mods += ["hyprland/workspaces", "custom/desktop", "wlr/taskbar"]
     taskbar = dict(TASKBAR, **({"ignore-list": pinned_classes} if pinned_classes else {}))
     taskbar["icon-size"] = round(TASKBAR.get("icon-size", 18) * k)
-    data = {"position": s["taskbar"], "height": height, "modules-left": mods, "wlr/taskbar": taskbar, **defs}
+    right, right_defs = right_side(s)
+    data = {"position": s["taskbar"], "height": height, "modules-left": mods, "modules-right": right,
+            "wlr/taskbar": taskbar, **defs, **right_defs}
     return "// Written by DanteVera (Settings → Personalization → Taskbar). Change it there.\n" + json.dumps(data, indent=4) + "\n"
 
 
@@ -403,6 +405,27 @@ def _firefox_titlebar(ours):
                     uj.write_text("\n".join(new) + "\n")
                 except OSError:
                     pass
+
+
+# The right side of the taskbar. The computer stats can fold into a STATS tab that slides out.
+STATS = ["cpu", "memory", "custom/glove", "custom/tailscale", "network", "bluetooth"]
+
+
+def stats_in_tab(s):
+    mode = s.get("taskbar_stats", "auto")
+    return mode == "tab" or (mode == "auto" and s.get("taskbar_size") == "large")
+
+
+def right_side(s):
+    if not stats_in_tab(s):
+        return ["custom/updates", *STATS, "battery", "pulseaudio", "tray", "custom/notification", "custom/clock", "custom/power"], {}
+    group = {"orientation": "inherit", "modules": ["custom/stats", *STATS],
+             "drawer": {"transition-duration": 250, "children-class": "stat", "click-to-reveal": True,
+                        "transition-left-to-right": False}}
+    handle = {"format": "<span size='8.5pt' letter_spacing='1800'>STATS</span>",
+              "tooltip-format": "Click to show or hide CPU, memory, network, Bluetooth and the glove"}
+    return (["custom/updates", "group/stats", "battery", "pulseaudio", "tray", "custom/notification", "custom/clock", "custom/power"],
+            {"group/stats": group, "custom/stats": handle})
 
 
 def size_css(s):
@@ -514,6 +537,8 @@ def set_value(key, value):
         raise ValueError("mode is floating or tiled")
     elif key == "taskbar" and value not in ("top", "bottom"):
         raise ValueError("taskbar is top or bottom")
+    elif key == "taskbar_stats" and value not in ("auto", "shown", "tab"):
+        raise ValueError("taskbar stats is auto, shown or tab")
     elif key == "taskbar_size" and value not in BAR_SIZES:
         raise ValueError("taskbar size is small, normal or large")
     old_mode = s["mode"]
