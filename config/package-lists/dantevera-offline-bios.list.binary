@@ -1,0 +1,3 @@
+# Older (BIOS) PCs: the installer's boot loader step installs grub-pc from the stick when offline.
+# (A separate list: grub-pc and grub-efi-amd64 can't be installed together.)
+grub-pc
