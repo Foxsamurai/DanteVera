@@ -35,18 +35,21 @@ def online():
 def friendly_error(log):
     """Turn the last lines of a failed job into one sentence a person can act on."""
     text = "\n".join(log[-40:])
-    if re.search(r"Could not resolve|Temporary failure resolving|Failed to fetch|Couldn't reach", text):
-        return "There's no internet connection right now. Connect and try again."
+    if "No space left" in text:
+        return "The drive is full. Free some space (Settings → Storage) and try again."
+    if "dpkg was interrupted" in text:
+        return "An earlier install was interrupted and couldn't be finished automatically. Ask Vera for help with it."
     if re.search(r"Could not get lock|Unable to acquire the dpkg frontend lock", text):
         return "Another update is already running in the background. Try again in a few minutes."
-    if "dpkg was interrupted" in text:
-        return "An earlier install was interrupted. Try again: DanteVera finishes it first."
+    if re.search(r"Could not resolve|Temporary failure resolving", text) or (
+            re.search(r"Failed to fetch|Couldn't reach", text) and not online()):
+        return "There's no internet connection right now. Connect and try again."
+    if re.search(r"Failed to fetch|Couldn't reach", text):
+        return "Some update files couldn't be downloaded. Try again in a few minutes."
     if re.search(r"Unable to locate package|has no installation candidate", text):
         return "That app isn't available from your update sources."
     if "would also remove" in text:
         return "Removing it would also remove other programs, so DanteVera stopped to keep them safe."
-    if "No space left" in text:
-        return "The drive is full. Free some space (Settings → Storage) and try again."
     return "Something went wrong. Show details has the full story."
 
 

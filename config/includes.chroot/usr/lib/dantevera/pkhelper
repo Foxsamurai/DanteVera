@@ -21,9 +21,37 @@ valid_pkgs() {
     (( $# )) || { echo "No apps named"; exit 2; }
     for p in "$@"; do [[ "$p" =~ ^[a-z0-9][a-z0-9.+-]*(:[a-z0-9]+)?$ ]] || { echo "Not an app name: $p"; exit 2; }; done
 }
-refresh() { step "Checking for the newest versions"; apt_ update; }
+refresh() { tidy_sources; step "Checking for the newest versions"; apt_ update; }
+# The installer also lists backports in sources.list, so the copy in backports.list only made apt
+# print "configured multiple times" warnings.
+tidy_sources() {
+    if [[ -f /etc/apt/sources.list.d/backports.list ]] && \
+       grep -Eq '^[[:space:]]*deb[[:space:]].*trixie-backports' /etc/apt/sources.list 2>/dev/null; then
+        rm -f /etc/apt/sources.list.d/backports.list
+    fi
+}
+# A full drive stops installs half way: clear apt's downloaded files (they can be fetched again)
+# when less than 1 GB is free.
+make_room() {
+    local free
+    free=$(df -Pk /var/cache/apt/archives 2>/dev/null | awk 'NR==2 {print $4}')
+    if [[ -n "$free" ]] && (( free < 1048576 )); then
+        step "Making room: clearing downloaded update files"
+        apt-get clean
+    fi
+}
+# An install that was cut off (a full drive, power, a crash) blocks every other one with
+# "dpkg was interrupted": finish it first.
+finish_earlier() {
+    if [[ -n "$(ls -A /var/lib/dpkg/updates 2>/dev/null)" ]] || [[ -n "$(dpkg --audit 2>/dev/null)" ]]; then
+        step "Finishing an earlier install that was interrupted"
+        dpkg --force-confdef --force-confold --configure -a || true
+        apt_ -f install || true
+    fi
+}
 
 job="${1:-}"; shift || true
+case "$job" in update|install|remove|deb|repair) make_room; finish_earlier ;; esac
 case "$job" in
     update)
         refresh || exit 1
