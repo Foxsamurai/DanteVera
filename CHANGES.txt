@@ -100,3 +100,4 @@
 2026-12-15 MouseVera 0.1.2
 2026-12-15 1.1.17 Vera Auto: on PCs without a graphics card, the cloud answers everything but private things
 2026-12-15 1.1.18 Vera: send Gemini's thought signatures back (fixes the 400 after a tool step); output thrown into /dev/null isn't risky
+2026-12-15 1.1.19 Updates: finish an interrupted install first, clear apt's cache when the drive is nearly full, stop blaming the internet, drop the duplicate backports source
