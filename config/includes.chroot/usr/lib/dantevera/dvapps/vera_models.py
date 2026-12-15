@@ -190,8 +190,14 @@ class OpenAICompat:
             elif m["role"] == "assistant":
                 x = {"role": "assistant", "content": m.get("content", "") or None}
                 if m.get("tool_calls"):
-                    x["tool_calls"] = [{"id": c["id"], "type": "function",
-                                        "function": {"name": c["name"], "arguments": json.dumps(c["args"])}} for c in m["tool_calls"]]
+                    x["tool_calls"] = []
+                    for i, c in enumerate(m["tool_calls"]):
+                        tc = {"id": c["id"], "type": "function",
+                              "function": {"name": c["name"], "arguments": json.dumps(c["args"])}}
+                        extra = c.get("extra") or (self.missing_signature() if i == 0 else None)
+                        if extra:
+                            tc["extra_content"] = extra
+                        x["tool_calls"].append(tc)
                 msgs.append(x)
             elif m["role"] == "tool":
                 msgs.append({"role": "tool", "tool_call_id": m["tool_call_id"], "content": m["content"]})
@@ -222,8 +228,15 @@ class OpenAICompat:
                 args = json.loads(fn.get("arguments") or "{}")
             except ValueError:
                 args = {}
-            calls.append({"id": c.get("id") or _new_id(), "name": fn.get("name", ""), "args": args})
+            call = {"id": c.get("id") or _new_id(), "name": fn.get("name", ""), "args": args}
+            if c.get("extra_content"):
+                call["extra"] = c["extra_content"]
+            calls.append(call)
         return {"content": msg.get("content") or "", "tool_calls": calls}
+
+    def missing_signature(self):
+        """What to send back for a tool call that came without the service's own extra data."""
+        return None
 
     def _streamed(self, payload, headers, on_text):
         """The same request, streamed (server-sent events): text as it comes, tool calls pieced together."""
@@ -247,8 +260,9 @@ class OpenAICompat:
                 on_text(delta["content"])
             for tc in delta.get("tool_calls") or []:
                 i = tc.get("index", len(parts))
-                p = parts.setdefault(i, {"id": "", "name": "", "arguments": ""})
+                p = parts.setdefault(i, {"id": "", "name": "", "arguments": "", "extra": None})
                 p["id"] = tc.get("id") or p["id"]
+                p["extra"] = tc.get("extra_content") or p["extra"]
                 fn = tc.get("function") or {}
                 p["name"] = fn.get("name") or p["name"]
                 p["arguments"] += fn.get("arguments") or ""
@@ -258,7 +272,10 @@ class OpenAICompat:
                 args = json.loads(p["arguments"] or "{}")
             except ValueError:
                 args = {}
-            calls.append({"id": p["id"] or _new_id(), "name": p["name"], "args": args})
+            call = {"id": p["id"] or _new_id(), "name": p["name"], "args": args}
+            if p["extra"]:
+                call["extra"] = p["extra"]
+            calls.append(call)
         return {"content": text, "tool_calls": calls}
 
     def can_see(self):
@@ -290,6 +307,11 @@ class Gemini(OpenAICompat):
 
     def __init__(self, model, api_key="", **_):
         super().__init__(model, "https://generativelanguage.googleapis.com/v1beta/openai", api_key)
+
+    def missing_signature(self):
+        # Gemini wants back the "thought signature" it gave each step. A step that has none (one taken
+        # by the local brain, or from an older chat) gets Google's documented stand-in instead.
+        return {"google": {"thought_signature": "skip_thought_signature_validator"}}
 
     @staticmethod
     def best(ids):

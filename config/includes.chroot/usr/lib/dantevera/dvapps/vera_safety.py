@@ -56,6 +56,8 @@ def command_level(command, workspace=None):
     cmd = command.strip()
     if not cmd:
         return "safe"
+    # Throwing output away (2>/dev/null, &>/dev/null, >/dev/null 2>&1) changes nothing.
+    cmd = re.sub(r"(\d|&)?>>?\s*/dev/(null|stdout|stderr)\b|\d>&\d", " ", cmd).strip()
     for pat in DANGER_PATTERNS:
         if re.search(pat, cmd):
             return "danger"
