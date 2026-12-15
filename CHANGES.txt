@@ -96,3 +96,4 @@
 2026-12-14 1.1.14 Start understands everyday words (camera, calculator, notepad, task manager, snipping tool…)
 2026-12-15 1.1.15 MouseVera: DanteVera's own mouse-and-keyboard sharing (DanteVera + Windows), Store entry, CI package and .exe
 2026-12-15 MouseVera 0.1.1
+2026-12-15 1.1.16 MouseVera: optional admin mode on Windows (works in admin windows); retire Lan Mouse from the Store
