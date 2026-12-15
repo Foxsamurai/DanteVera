@@ -4,8 +4,9 @@
   cloud  a free cloud model (Gemini or Groq): smarter and quicker on weak PCs, but limited per minute/day.
 
 For each message Vera decides which brain should lead (no extra request: judged from the message
-itself). Private, quick or simple things stay local; hard jobs (scripts, errors, setup, screenshots)
-go to the cloud. If the cloud's free limit runs out mid-task, the local brain finishes the task, and
+itself). Private things stay local. On a computer without a graphics card for AI everything else goes to
+the cloud (the local model would take minutes); with one, quick or simple things stay local and
+hard jobs (scripts, errors, setup, screenshots) go to the cloud. If the cloud's free limit runs out mid-task, the local brain finishes the task, and
 the cloud rests for a while. Either brain can hand a self-contained piece of work to the other with
 the `delegate` tool.
 """
@@ -89,6 +90,8 @@ class Brains:
             return "local", "it sounds private, so it stays on this computer"
         if has_image:
             return "cloud", "reading a screenshot is more accurate in the cloud"
+        if not self.has_gpu:  # without a graphics card the local model can take minutes; the cloud takes seconds
+            return "cloud", "this computer has no graphics card for AI, so the cloud answers much faster"
         if len(text) > 220 or HARD.search(text) or text.count("?") > 1:
             return "cloud", "it looks like a bigger job"
         if self.has_gpu and len(text.split()) > 3:
