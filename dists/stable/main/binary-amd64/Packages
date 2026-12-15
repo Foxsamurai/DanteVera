@@ -172,6 +172,25 @@ Description: one mouse and keyboard for two computers
  of the screen and it continues on the other one. Pairing is confirmed
  with a code on both screens and the connection is encrypted.
 
+Package: mousevera
+Architecture: amd64
+Version: 0.1.2
+Priority: optional
+Section: utils
+Maintainer: DanteVera <actions@users.noreply.github.com>
+Recommends: libnotify-bin
+Filename: pool/main/mousevera_0.1.2_amd64.deb
+Size: 2316260
+MD5sum: c5fc48b202f3320aa988b113e7858b2a
+SHA1: a7b88c4ea2bdcc4d99d3d3fc8048c9cb3167f209
+SHA256: 24bc63addbc88276178c19cf9bf1855f58e284600eae616f8d03917408bef5c1
+SHA512: 3dd474813daa57f97f3c4e153e6da70a8718d4c83dad20b2c8b057688da558fd5e3ef98e0ca7545a46a5f8a2ad30a4021bf5c5192811f58b13e8ecc382cf702e
+Description: one mouse and keyboard for two computers
+ MouseVera shares this computer's mouse and keyboard with another computer
+ on the same network (DanteVera or Windows): move the pointer off the edge
+ of the screen and it continues on the other one. Pairing is confirmed
+ with a code on both screens and the connection is encrypted.
+
 Package: pcmanfm-qt-l10n
 Architecture: all
 Version: 2.1.0-2+dv1
