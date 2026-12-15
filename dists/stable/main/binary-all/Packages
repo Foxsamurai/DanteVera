@@ -153,6 +153,25 @@ Description: share one mouse and keyboard between computers
  same network, moving across as if their screens were side by side. It
  works on Hyprland, Windows and macOS. Built for DanteVera.
 
+Package: mousevera
+Architecture: amd64
+Version: 0.1.1
+Priority: optional
+Section: utils
+Maintainer: DanteVera <actions@users.noreply.github.com>
+Recommends: libnotify-bin
+Filename: pool/main/mousevera_0.1.1_amd64.deb
+Size: 2315878
+MD5sum: f03ea24afa4612ebb4164dc02d3c0841
+SHA1: b37e81a247680464562a73c58e35a4664db1524f
+SHA256: c62468e0a28c3637af83e59025497a08cdd0d3b89e6f9c37a813181feb0eddf5
+SHA512: 7e1781d59361d878ca04670fa933f7ac801b3e7a9f40d3a629a0e3a90783eee884aa636ad7931eb53e7eddde524ffdc579b310627bca52c4131adf81abe1ba24
+Description: one mouse and keyboard for two computers
+ MouseVera shares this computer's mouse and keyboard with another computer
+ on the same network (DanteVera or Windows): move the pointer off the edge
+ of the screen and it continues on the other one. Pairing is confirmed
+ with a code on both screens and the connection is encrypted.
+
 Package: pcmanfm-qt-l10n
 Architecture: all
 Version: 2.1.0-2+dv1
