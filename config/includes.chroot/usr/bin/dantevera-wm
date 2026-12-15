@@ -3,6 +3,7 @@
   dantevera-wm daemon          runs at login: restores minimized windows when you click them in
                                the taskbar, and keeps new floating windows on screen
   dantevera-wm minimize        hide the active window (it stays in the taskbar)
+  dantevera-wm restore ADDRESS bring a minimized window back where you are (DanteVera's taskbar)
   dantevera-wm maximize        maximize or restore the active window
   dantevera-wm snap left|right|up|down
                                floating: snap to halves and quarters / maximize / restore or
@@ -11,6 +12,7 @@
                                put a window into part of the screen (fractions; Super + Z picker)"""
 import json
 import os
+import re
 import socket
 import sys
 import time
@@ -464,6 +466,8 @@ def main(argv):
         daemon()
     elif cmd == "minimize":
         minimize()
+    elif cmd == "restore" and len(argv) == 2 and re.fullmatch(r"0x[0-9a-fA-F]+", argv[1]):
+        restore(argv[1])
     elif cmd == "maximize":
         maximize()
     elif cmd == "snap" and len(argv) == 2 and argv[1] in ("left", "right", "up", "down"):

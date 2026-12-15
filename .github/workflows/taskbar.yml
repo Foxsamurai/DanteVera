@@ -1,0 +1,103 @@
+# DanteVera's taskbar module (taskbar/): built inside Debian 13 against its GTK, published as the
+# package dantevera-taskbar (DanteVera recommends it, so updates install it).
+name: Taskbar module
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["taskbar/**", ".github/workflows/taskbar.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: publish          # never at the same time as the main publisher
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      ver: ${{ steps.v.outputs.ver }}
+    steps:
+      - name: Tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates git build-essential pkg-config dpkg-dev \
+            libgtk-3-dev libjson-glib-dev >/dev/null
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        run: echo "ver=$(cat taskbar/VERSION).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+      - name: Build and package
+        env:
+          VER: ${{ steps.v.outputs.ver }}
+        run: |
+          set -e
+          cd taskbar
+          gcc -shared -fPIC -O2 -Wall -Wextra -Werror -o dv-taskbar.so dv-taskbar.c \
+            $(pkg-config --cflags --libs gtk+-3.0 json-glib-1.0 gio-unix-2.0)
+          for sym in wbcffi_version wbcffi_init wbcffi_deinit; do nm -D dv-taskbar.so | grep -q " $sym$" || { echo "missing $sym"; exit 1; }; done
+          P=/tmp/pkg; mkdir -p $P/DEBIAN $P/usr/lib/dantevera $P/usr/share/doc/dantevera-taskbar
+          install -m644 dv-taskbar.so $P/usr/lib/dantevera/dv-taskbar.so
+          cp README.md $P/usr/share/doc/dantevera-taskbar/
+          mkdir -p /tmp/sh/debian && printf "Source: dantevera-taskbar\n\nPackage: dantevera-taskbar\nArchitecture: amd64\n" > /tmp/sh/debian/control
+          deps=$(cd /tmp/sh && dpkg-shlibdeps -O "$P/usr/lib/dantevera/dv-taskbar.so" 2>/dev/null | sed "s/^shlibs:Depends=//")
+          printf '%s\n' "Package: dantevera-taskbar" "Version: $VER" "Architecture: amd64" \
+            "Maintainer: DanteVera <actions@users.noreply.github.com>" "Section: x11" "Priority: optional" \
+            "Depends: $deps, waybar" \
+            "Description: DanteVera's taskbar buttons for open apps" \
+            " The open-app buttons in DanteVera's taskbar. When more apps are open than" \
+            " fit, the rest go into a \"+N\" menu, so the clock stays visible." > $P/DEBIAN/control
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          dpkg-deb --root-owner-group --build $P "$GITHUB_WORKSPACE/out/dantevera-taskbar_${VER}_amd64.deb"
+          dpkg-deb -I "$GITHUB_WORKSPACE/out/dantevera-taskbar_${VER}_amd64.deb"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: taskbar-deb
+          path: out/*.deb
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: taskbar-deb
+          path: newdeb
+      - name: Tools
+        run: (sudo apt-get update -qq || true) && sudo apt-get install -y -qq apt-utils dpkg-dev gnupg >/dev/null
+      - name: Import the signing key
+        env:
+          KEY: ${{ secrets.DV_SIGNING_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::No signing key"; exit 1; }
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -m 700 "$GNUPGHOME"
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          printf '%s\n' "$KEY" | gpg --batch --import
+          echo "allow-loopback-pinentry" > "$GNUPGHOME/gpg-agent.conf"
+          gpgconf --kill gpg-agent
+          FPR=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
+          owner="${GITHUB_REPOSITORY_OWNER,,}"; repo="${GITHUB_REPOSITORY#*/}"
+          printf 'GH_USER=%s\nGH_REPO=%s\nREPO_URL=https://%s.github.io/%s\nKEY_FPR=%s\n' \
+            "$GITHUB_REPOSITORY_OWNER" "$GITHUB_REPOSITORY" "$owner" "$repo" "$FPR" > packaging/repo.conf
+      - name: Add to the update site
+        env:
+          PASS: ${{ secrets.DV_SIGNING_PASSPHRASE }}
+          VER: ${{ needs.build.outputs.ver }}
+        run: |
+          set -e
+          for try in 1 2 3 4 5; do
+            rm -rf site
+            git clone -q --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" site
+            cp newdeb/*.deb site/pool/main/
+            packaging/publish-site.sh site --reindex "Taskbar $VER"
+            git -C site add -A
+            git -C site -c user.name="DanteVera publisher" -c user.email="actions@users.noreply.github.com" commit -qm "Taskbar $VER"
+            git -C site push -q origin gh-pages && { ok=1; break; }
+            echo "The site changed meanwhile; trying again"; sleep $((try * 10))
+          done
+          [ "${ok:-}" ] || { echo "::error::Couldn't publish to the site"; exit 1; }
+          echo "Published the taskbar $VER" >> "$GITHUB_STEP_SUMMARY"

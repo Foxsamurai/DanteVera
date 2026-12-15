@@ -4,6 +4,17 @@
 [ -f /etc/timeshift/timeshift.json ] || exit 0
 grep -q '"btrfs_mode" : "true"' /etc/timeshift/timeshift.json || exit 0
 command -v timeshift >/dev/null || exit 0
+# A nearly full drive: snapshots keep old files around and would fill it the rest of the way (then
+# installs stop half way). Skip this one and let go of DanteVera's own before-change snapshots.
+free_kb=$(df -Pk / | awk 'NR==2 {print $4}'); size_kb=$(df -Pk / | awk 'NR==2 {print $2}')
+if [ -n "$free_kb" ] && { [ "$free_kb" -lt 5242880 ] || [ $((free_kb * 10)) -lt "${size_kb:-0}" ]; }; then
+    echo "DanteVera: the drive is nearly full, so no snapshot this time (older before-change snapshots removed)."
+    timeshift --list --scripted 2>/dev/null | awk '$4 == "O" && /Before software changes/ {print $3}' |
+    while read -r name; do
+        timeshift --delete --snapshot "$name" --scripted >/dev/null 2>&1
+    done
+    exit 0
+fi
 stamp=/var/lib/dantevera/last-apt-snapshot
 mkdir -p /var/lib/dantevera
 if [ -f "$stamp" ] && [ -n "$(find "$stamp" -mmin -30 2>/dev/null)" ]; then exit 0; fi

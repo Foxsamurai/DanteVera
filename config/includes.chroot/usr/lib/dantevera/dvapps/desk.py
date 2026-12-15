@@ -322,6 +322,7 @@ def pin_icons(app_id, icon):
     return tuple(out)
 
 
+TASKBAR_MODULE = "/usr/lib/dantevera/dv-taskbar.so"  # from the dantevera-taskbar package
 TASKBAR = {
     "format": "{icon}", "icon-size": 22, "icon-theme": "Papirus-Dark", "tooltip-format": "{title}",
     "on-click": "minimize-raise", "on-click-middle": "close",
@@ -357,12 +358,20 @@ def layout(s):
         else:
             defs[name] = {"path": icon, "size": round(20 * k), "tooltip": True, "tooltip-format": a["name"],
                           "on-click": f"dantevera-start --launch {app_id}"}
-    mods += ["hyprland/workspaces", "custom/desktop", "wlr/taskbar"]
     taskbar = dict(TASKBAR, **({"ignore-list": pinned_classes} if pinned_classes else {}))
     taskbar["icon-size"] = round(TASKBAR.get("icon-size", 18) * k)
+    if os.path.exists(TASKBAR_MODULE):
+        # DanteVera's own taskbar: when apps don't fit, the rest go into a "+N" menu, so the clock
+        # and everything on the right stay visible.
+        tb_name = "cffi/taskbar"
+        taskbar = {"module_path": TASKBAR_MODULE, "icon-size": taskbar["icon-size"], "position": s["taskbar"],
+                   "ignore-list": pinned_classes, "app_ids-mapping": TASKBAR["app_ids-mapping"]}
+    else:
+        tb_name = "wlr/taskbar"
+    mods += ["hyprland/workspaces", "custom/desktop", tb_name]
     right, right_defs = right_side(s)
     data = {"position": s["taskbar"], "height": height, "modules-left": mods, "modules-right": right,
-            "wlr/taskbar": taskbar, **defs, **right_defs}
+            tb_name: taskbar, **defs, **right_defs}
     return "// Written by DanteVera (Settings → Personalization → Taskbar). Change it there.\n" + json.dumps(data, indent=4) + "\n"
 
 

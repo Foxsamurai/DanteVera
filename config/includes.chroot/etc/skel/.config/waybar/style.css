@@ -96,6 +96,11 @@ window#waybar.bottom { border-bottom: none; border-top: 1px solid #34393F; }
 #taskbar button:hover { background: #202327; }
 #taskbar button.active { background: #2A2E33; border-bottom: 3px solid @accent; }
 #taskbar button.minimized { border-bottom-color: #34393F; }
+/* More open apps than fit: a "+N" button, and its list (opens up from a bottom taskbar) */
+#taskbar button.more { padding: 0 10px; border-bottom-color: transparent; color: #E8E8E3; font-weight: 600; }
+menu.taskbar-more { background: #17191C; border: 1px solid #34393F; padding: 6px 0; }
+menu.taskbar-more menuitem { padding: 6px 14px; color: #E8E8E3; }
+menu.taskbar-more menuitem:hover { background: #2A2E33; }
 
 #custom-updates, #custom-tailscale, #cpu, #memory, #custom-glove, #network, #bluetooth, #pulseaudio, #tray, #custom-notification, #custom-clock, #custom-power {
     padding: 0 12px;
