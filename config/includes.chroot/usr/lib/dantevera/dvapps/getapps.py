@@ -13,6 +13,7 @@ APPS = [
     ("discord", "Discord", "Voice and text chat", "Talk and media", "flatpak", "com.discordapp.Discord"),
     ("spotify", "Spotify", "Music", "Talk and media", "flatpak", "com.spotify.Client"),
     ("obs", "OBS Studio", "Record and stream your screen", "Talk and media", "flatpak", "com.obsproject.Studio"),
+    ("mousevera", "MouseVera", "DanteVera's own way to use one mouse and keyboard on this PC and a Windows PC: move off the screen edge to cross over", "Work", "dv", "mousevera"),
     ("lanmouse", "Lan Mouse", "One mouse and keyboard for this PC and another (Windows, Mac, Linux): move off the screen edge to cross over", "Work", "dv", "lan-mouse"),
     ("claude", "Claude", "Anthropic's AI assistant: chat, Cowork and Claude Code", "Work", "anthropic", "claude-desktop"),
     ("libreoffice", "LibreOffice", "Documents, spreadsheets, slides", "Work", "flatpak", "org.libreoffice.LibreOffice"),

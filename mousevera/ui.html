@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MouseVera</title>
+<style>
+  :root { --g0:#111315; --g1:#17191C; --g2:#1F2226; --g3:#2A2E33; --line:#34393F; --ink:#E8E8E3; --soft:#C3C6C9; --muted:#8B9096; --accent:#E0301E; --ok:#4CC38A; --amber:#F2B33D; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--g0); color: var(--ink); font: 14px/1.5 "Segoe UI", "IBM Plex Sans", system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 28px 20px 40px; display: flex; flex-direction: column; gap: 18px; }
+  h1 { margin: 0; font-size: 22px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  h1 small { font-size: 12px; color: var(--muted); font-weight: 400; }
+  h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 600; }
+  .card { background: var(--g1); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .led { width: 9px; height: 9px; border-radius: 50%; background: #4A5058; flex: none; }
+  .led.on { background: var(--ok); box-shadow: 0 0 8px rgba(76,195,138,.6); }
+  .led.busy { background: var(--amber); }
+  button { font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); background: var(--g3); border: 1px solid #454B53; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+  button:hover { border-color: #6A7078; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.ghost { background: transparent; border-color: transparent; color: var(--muted); font-weight: 500; }
+  button.ghost:hover { color: var(--ink); background: var(--g2); }
+  input, select { font: inherit; color: var(--ink); background: var(--g0); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  input:focus, select:focus { outline: none; border-color: #6A7078; }
+  .peer { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .peer:first-of-type { border-top: none; padding-top: 0; }
+  .peer b { font-size: 15px; }
+  .sides { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 34px); gap: 4px; }
+  .sides button { padding: 0; font-weight: 500; }
+  .sides .me { grid-column: 2; grid-row: 2; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); border: 1px dashed var(--line); border-radius: 8px; }
+  .sides [data-side=top] { grid-column: 2; grid-row: 1; } .sides [data-side=left] { grid-column: 1; grid-row: 2; }
+  .sides [data-side=right] { grid-column: 3; grid-row: 2; } .sides [data-side=bottom] { grid-column: 2; grid-row: 3; }
+  .sides button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .code { font: 600 28px/1 Consolas, "JetBrains Mono", monospace; letter-spacing: .08em; }
+  .ask { border-color: #6B5310; background: #1A1608; }
+  .problem { border-color: #6E2A22; background: #1E0C09; color: #FFB3A8; }
+  .err { color: #FF8C7A; font-size: 13px; }
+  .switch { position: relative; width: 40px; height: 22px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; border-radius: 11px; background: var(--g3); border: 1px solid #454B53; cursor: pointer; }
+  .switch span::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--soft); transition: transform .15s; }
+  .switch input:checked + span { background: var(--accent); border-color: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(18px); background: #fff; }
+  .big-status { display: flex; align-items: center; gap: 12px; font-size: 15px; }
+  .big-status .led { width: 12px; height: 12px; }
+  code { font-family: Consolas, "JetBrains Mono", monospace; font-size: 13px; color: var(--soft); }
+</style>
+</head>
+<body>
+<main>
+  <h1>MouseVera <small id="ver"></small></h1>
+  <div class="card problem" id="problem" hidden></div>
+
+  <div class="card big-status"><span class="led" id="status-led"></span><span id="status" class="grow">Starting…</span></div>
+
+  <div id="asks"></div>
+
+  <section class="card">
+    <h2>Your other computers</h2>
+    <div id="peers"></div>
+  </section>
+
+  <section class="card">
+    <h2>Pair a computer</h2>
+    <p class="muted" style="margin:0 0 10px">Start MouseVera on the other computer too. It shows up here when both are on the same network.</p>
+    <div id="nearby"></div>
+    <div class="row" style="margin-top:10px">
+      <input id="addr" class="grow" placeholder="Not listed? Type its address, like 192.168.1.20">
+      <button id="pair-addr">Pair</button>
+    </div>
+    <div id="pair-msg" class="muted" style="margin-top:6px"></div>
+  </section>
+
+  <section class="card">
+    <h2>This computer</h2>
+    <div class="row" style="margin-bottom:10px"><span class="grow">Name</span><input id="name" style="width:200px"></div>
+    <div class="row" style="margin-bottom:10px"><span class="grow">Pointer speed on the other computer</span><input id="speed" type="range" min="0.3" max="3" step="0.1" style="width:200px"><span id="speed-v" class="muted" style="width:36px"></span></div>
+    <div class="row" style="margin-bottom:10px"><span class="grow">Start MouseVera when you sign in</span><label class="switch"><input type="checkbox" id="auto"><span></span></label></div>
+    <div class="muted">This computer's address: <span id="addrs"></span></div>
+    <div class="row" style="margin-top:12px"><span class="grow muted">MouseVera keeps running in the background; you can close this page.</span><button class="ghost" id="quit">Turn off MouseVera</button></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const api = async (path, body) => {
+  const r = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-MouseVera': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'Something went wrong');
+  return j;
+};
+const h = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v);
+  kids.flat().forEach((k) => k != null && e.append(k));
+  return e;
+};
+const SIDES = { left: 'Left', right: 'Right', top: 'Above', bottom: 'Below' };
+let editing = false, last = '';
+
+function render(s) {
+  $('ver').textContent = s.version;
+  $('problem').hidden = !s.problem;
+  $('problem').textContent = s.problem || '';
+  const active = s.peers.find((p) => p.active), conn = s.peers.filter((p) => p.connected);
+  $('status-led').className = 'led ' + (active ? 'busy' : conn.length ? 'on' : '');
+  $('status').textContent = active ? (s.mode === 1 ? 'Your mouse and keyboard are on ' + active.name + ' now.' : active.name + ' is using this computer now.')
+    : conn.length ? 'Ready. Move the mouse off the ' + conn.map((p) => (p.side === 'top' ? 'top' : p.side === 'bottom' ? 'bottom' : p.side) + ' edge to go to ' + p.name).join(', or the ') + '.'
+    : s.peers.length ? 'Looking for ' + s.peers.map((p) => p.name).join(', ') + '… (start MouseVera there too)' : 'Not paired yet. Pair your other computer below.';
+
+  $('asks').replaceChildren(...s.pending.map((p) => h('div', { class: 'card ask' },
+    h('h2', {}, p.name + ' wants to pair'),
+    h('div', { class: 'row' }, h('span', { class: 'code grow' }, p.code),
+      h('button', { class: 'primary', onclick: () => api('answer', { fp: p.fp, yes: true }).then(refresh) }, 'The codes match, pair'),
+      h('button', { onclick: () => api('answer', { fp: p.fp, yes: false }).then(refresh) }, 'Decline')),
+    h('p', { class: 'muted', style: 'margin:8px 0 0' }, 'Only pair if ' + p.name + ' shows exactly the same code.'))));
+
+  $('peers').replaceChildren(...(s.peers.length ? s.peers.map((p) => h('div', { class: 'peer' },
+    h('div', { class: 'row' }, h('span', { class: 'led ' + (p.active ? 'busy' : p.connected ? 'on' : '') }), h('b', { class: 'grow' }, p.name),
+      h('span', { class: 'muted' }, p.connected ? 'Connected' : 'Not connected'),
+      h('button', { class: 'ghost', onclick: () => confirm('Unpair ' + p.name + '?') && api('forget', { fp: p.fp }).then(refresh) }, 'Unpair')),
+    p.error && !p.connected ? h('div', { class: 'err' }, p.error) : null,
+    h('div', { class: 'row' }, h('div', { class: 'sides' }, h('div', { class: 'me' }, 'this PC'),
+      ...Object.keys(SIDES).map((k) => h('button', { 'data-side': k, class: p.side === k ? 'on' : '', title: p.name + ' is ' + SIDES[k].toLowerCase() + ' of this computer',
+        onclick: () => api('side', { fp: p.fp, side: k }).then(refresh) }, SIDES[k]))),
+      h('span', { class: 'muted grow' }, 'Where is ' + p.name + ' compared with this computer? Pick the side; set it the opposite way on ' + p.name + '.'))))
+    : [h('p', { class: 'muted', style: 'margin:0' }, 'None yet.')]));
+
+  $('nearby').replaceChildren(...(s.nearby.length ? s.nearby.map((n) => h('div', { class: 'row', style: 'padding:6px 0' },
+    h('span', { class: 'grow' }, h('b', {}, n.name), ' ', h('span', { class: 'muted' }, n.addr.split(':')[0])),
+    h('button', { class: 'primary', onclick: () => pair(n.addr, n.code, n.name) }, 'Pair')))
+    : [h('p', { class: 'muted', style: 'margin:0' }, 'No other computer with MouseVera found yet.')]));
+
+  if (!editing) {
+    $('name').value = s.name;
+    $('speed').value = s.speed;
+    $('auto').checked = s.autostart;
+  }
+  $('speed-v').textContent = Number($('speed').value).toFixed(1) + '×';
+  $('addrs').textContent = s.addresses.join(', ') || '—';
+}
+
+async function pair(addr, code, name) {
+  $('pair-msg').textContent = 'Asking ' + (name || addr) + '… ' + (code ? 'Check that it shows the code ' + code + ' and accept it there.' : 'Accept it on the other computer if the codes match.');
+  try {
+    const r = await api('pair', { addr });
+    $('pair-msg').textContent = 'Paired with ' + r.name + '. Now pick which side it is on.';
+  } catch (e) { $('pair-msg').textContent = e.message; }
+  refresh();
+}
+
+async function refresh() {
+  try { const s = await api('state'); const k = JSON.stringify(s); if (k !== last) { last = k; render(s); } }
+  catch (e) { $('status').textContent = 'MouseVera isn’t running. Start it again from the Start menu.'; $('status-led').className = 'led'; }
+}
+$('pair-addr').addEventListener('click', () => $('addr').value.trim() && pair($('addr').value.trim()));
+for (const id of ['name', 'speed']) {
+  $(id).addEventListener('focus', () => { editing = true; });
+  $(id).addEventListener('change', () => { editing = false; api('settings', id === 'name' ? { name: $('name').value } : { speed: Number($('speed').value) }).then(refresh); });
+}
+$('speed').addEventListener('input', () => { $('speed-v').textContent = Number($('speed').value).toFixed(1) + '×'; });
+$('auto').addEventListener('change', () => api('settings', { autostart: $('auto').checked }).then(refresh));
+$('quit').addEventListener('click', () => confirm('Turn MouseVera off on this computer? Sharing stops until you start it again.') && api('stop', {}).then(() => { $('status').textContent = 'MouseVera is off.'; }));
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+# MouseVera: DanteVera's own "one mouse and keyboard for two computers" (mousevera/ in this repo).
+# Tests it, then builds
+#   - the package mousevera for DanteVera (in the update site, installable from the Store), and
+#   - MouseVera.exe for Windows, on the update site at /mousevera/MouseVera.exe
+# whenever mousevera/ changes.
+name: MouseVera
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["mousevera/**", ".github/workflows/mousevera.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      ver: ${{ steps.v.outputs.ver }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Version
+        id: v
+        run: echo "ver=$(cat mousevera/VERSION).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+      - name: Test
+        working-directory: mousevera
+        run: |
+          go vet ./...
+          go test -race -count=2 ./...
+          GOOS=windows go build -o /dev/null .
+      - name: Build
+        working-directory: mousevera
+        env:
+          VER: ${{ steps.v.outputs.ver }}
+        run: |
+          set -e
+          mkdir -p ../out
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=$VER" -o ../out/mousevera .
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H=windowsgui -X main.version=$VER" -o ../out/MouseVera.exe .
+      - name: Package for DanteVera
+        env:
+          VER: ${{ steps.v.outputs.ver }}
+        run: |
+          set -e
+          P=pkg
+          mkdir -p $P/DEBIAN $P/usr/bin $P/usr/share/applications $P/usr/lib/udev/rules.d $P/usr/lib/modules-load.d \
+            $P/etc/ufw/applications.d $P/usr/share/doc/mousevera
+          install -m755 out/mousevera $P/usr/bin/mousevera
+          cat > $P/usr/share/applications/mousevera.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=MouseVera
+          Comment=One mouse and keyboard for this computer and another: move off the screen edge to cross over
+          Exec=mousevera
+          Icon=input-mouse
+          Categories=Utility;Network;
+          Keywords=mouse;keyboard;share;kvm;synergy;deskflow;lan mouse;other computer;
+          EOF
+          # The virtual mouse and keyboard: people in the input group may create one
+          echo 'KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"' \
+            > $P/usr/lib/udev/rules.d/70-mousevera.rules
+          echo uinput > $P/usr/lib/modules-load.d/mousevera.conf
+          printf "[MouseVera]\ntitle=MouseVera\ndescription=One mouse and keyboard for two computers\nports=24860/tcp|24861/udp\n" \
+            > $P/etc/ufw/applications.d/mousevera
+          printf "MouseVera %s, part of DanteVera (https://github.com/%s).\n" "$VER" "$GITHUB_REPOSITORY" > $P/usr/share/doc/mousevera/README
+          cat > $P/DEBIAN/control <<CTL
+          Package: mousevera
+          Version: $VER
+          Architecture: amd64
+          Maintainer: DanteVera <actions@users.noreply.github.com>
+          Section: utils
+          Priority: optional
+          Recommends: libnotify-bin
+          Description: one mouse and keyboard for two computers
+           MouseVera shares this computer's mouse and keyboard with another computer
+           on the same network (DanteVera or Windows): move the pointer off the edge
+           of the screen and it continues on the other one. Pairing is confirmed
+           with a code on both screens and the connection is encrypted.
+          CTL
+          sed -i "s/^          //" $P/DEBIAN/control $P/usr/share/applications/mousevera.desktop
+          printf "/etc/ufw/applications.d/mousevera\n" > $P/DEBIAN/conffiles
+          cat > $P/DEBIAN/postinst <<'SH'
+          #!/bin/sh
+          set -e
+          if [ "$1" = configure ]; then
+              modprobe uinput 2>/dev/null || true
+              udevadm control --reload 2>/dev/null || true
+              udevadm trigger --sysname-match=uinput 2>/dev/null || true
+              # The people who use this computer may read the mouse and keyboard (needed to share them);
+              # takes effect the next time they sign in.
+              getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ {print $1}' | \
+                  while read -r u; do usermod -aG input "$u" 2>/dev/null || true; done
+              if command -v ufw >/dev/null; then ufw allow MouseVera >/dev/null 2>&1 || true; fi
+          fi
+          SH
+          cat > $P/DEBIAN/prerm <<'SH'
+          #!/bin/sh
+          set -e
+          if [ "$1" = remove ] && command -v ufw >/dev/null; then ufw delete allow MouseVera >/dev/null 2>&1 || true; fi
+          SH
+          sed -i "s/^          //" $P/DEBIAN/postinst $P/DEBIAN/prerm
+          chmod 755 $P/DEBIAN/postinst $P/DEBIAN/prerm
+          dpkg-deb --root-owner-group --build $P "out/mousevera_${VER}_amd64.deb"
+          dpkg-deb -I "out/mousevera_${VER}_amd64.deb"
+          (cd out && sha256sum MouseVera.exe > MouseVera.exe.sha256)
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mousevera
+          path: |
+            out/*.deb
+            out/MouseVera.exe
+            out/MouseVera.exe.sha256
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mousevera
+          path: new
+      - name: Tools
+        run: (sudo apt-get update -qq || true) && sudo apt-get install -y -qq apt-utils dpkg-dev gnupg >/dev/null
+      - name: Import the signing key
+        env:
+          KEY: ${{ secrets.DV_SIGNING_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::No signing key"; exit 1; }
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -m 700 "$GNUPGHOME"
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          printf '%s\n' "$KEY" | gpg --batch --import
+          echo "allow-loopback-pinentry" > "$GNUPGHOME/gpg-agent.conf"
+          gpgconf --kill gpg-agent
+          FPR=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
+          owner="${GITHUB_REPOSITORY_OWNER,,}"; repo="${GITHUB_REPOSITORY#*/}"
+          printf 'GH_USER=%s\nGH_REPO=%s\nREPO_URL=https://%s.github.io/%s\nKEY_FPR=%s\n' \
+            "$GITHUB_REPOSITORY_OWNER" "$GITHUB_REPOSITORY" "$owner" "$repo" "$FPR" > packaging/repo.conf
+      - name: Add to the update site
+        env:
+          PASS: ${{ secrets.DV_SIGNING_PASSPHRASE }}
+          VER: ${{ needs.build.outputs.ver }}
+        run: |
+          set -e
+          for try in 1 2 3 4 5; do
+            rm -rf site
+            git clone -q --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" site
+            cp new/*.deb site/pool/main/
+            mkdir -p site/mousevera
+            cp new/MouseVera.exe new/MouseVera.exe.sha256 site/mousevera/
+            echo "$VER" > site/mousevera/VERSION
+            packaging/publish-site.sh site --reindex "MouseVera $VER"
+            git -C site add -A
+            git -C site -c user.name="DanteVera publisher" -c user.email="actions@users.noreply.github.com" commit -qm "MouseVera $VER"
+            git -C site push -q origin gh-pages && { ok=1; break; }
+            echo "The site changed meanwhile; trying again"; sleep $((try * 10))
+          done
+          [ "${ok:-}" ] || { echo "::error::Couldn't publish to the site"; exit 1; }
+          owner="${GITHUB_REPOSITORY_OWNER,,}"; repo="${GITHUB_REPOSITORY#*/}"
+          echo "Published MouseVera $VER: https://$owner.github.io/$repo/mousevera/MouseVera.exe" >> "$GITHUB_STEP_SUMMARY"
