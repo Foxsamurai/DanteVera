@@ -98,3 +98,4 @@
 2026-12-15 MouseVera 0.1.1
 2026-12-15 1.1.16 MouseVera: optional admin mode on Windows (works in admin windows); retire Lan Mouse from the Store
 2026-12-15 MouseVera 0.1.2
+2026-12-15 1.1.17 Vera Auto: on PCs without a graphics card, the cloud answers everything but private things
