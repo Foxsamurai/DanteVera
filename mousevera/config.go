@@ -33,6 +33,7 @@ type Config struct {
 	Peers     []Peer  `json:"peers"`
 	Speed     float64 `json:"speed"` // how fast the pointer moves on the other computer (1 = as is)
 	Autostart bool    `json:"autostart"`
+	Admin     bool    `json:"admin"` // Windows: run with admin rights so admin windows work too
 }
 
 type Store struct {

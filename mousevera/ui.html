@@ -79,7 +79,11 @@
     <h2>This computer</h2>
     <div class="row" style="margin-bottom:10px"><span class="grow">Name</span><input id="name" style="width:200px"></div>
     <div class="row" style="margin-bottom:10px"><span class="grow">Pointer speed on the other computer</span><input id="speed" type="range" min="0.3" max="3" step="0.1" style="width:200px"><span id="speed-v" class="muted" style="width:36px"></span></div>
-    <div class="row" style="margin-bottom:10px"><span class="grow">Start MouseVera when you sign in</span><label class="switch"><input type="checkbox" id="auto"><span></span></label></div>
+    <div class="row" style="margin-bottom:10px" id="auto-row"><span class="grow">Start MouseVera when you sign in</span><label class="switch"><input type="checkbox" id="auto"><span></span></label></div>
+    <div id="admin-row" hidden style="margin-bottom:10px">
+      <div class="row"><span class="grow">Work in admin windows too<br><span class="muted">Task Manager, installers and other windows with a shield only answer a mouse that has admin rights. Windows asks for permission once; MouseVera then starts with admin rights whenever you sign in.</span></span><label class="switch"><input type="checkbox" id="admin"><span></span></label></div>
+      <div class="muted" id="admin-note" style="margin-top:4px"></div>
+    </div>
     <div class="muted">This computer's address: <span id="addrs"></span></div>
     <div class="row" style="margin-top:12px"><span class="grow muted">MouseVera keeps running in the background; you can close this page.</span><button class="ghost" id="quit">Turn off MouseVera</button></div>
   </section>
@@ -138,7 +142,11 @@ function render(s) {
     $('name').value = s.name;
     $('speed').value = s.speed;
     $('auto').checked = s.autostart;
+    $('admin').checked = s.admin;
   }
+  $('admin-row').hidden = !s.can_admin;
+  $('auto-row').hidden = s.admin;
+  $('admin-note').textContent = !s.admin ? '' : s.elevated ? 'On: MouseVera is running with admin rights.' : 'Restarting MouseVera with admin rights…';
   $('speed-v').textContent = Number($('speed').value).toFixed(1) + '×';
   $('addrs').textContent = s.addresses.join(', ') || '—';
 }
@@ -163,6 +171,13 @@ for (const id of ['name', 'speed']) {
 }
 $('speed').addEventListener('input', () => { $('speed-v').textContent = Number($('speed').value).toFixed(1) + '×'; });
 $('auto').addEventListener('change', () => api('settings', { autostart: $('auto').checked }).then(refresh));
+$('admin').addEventListener('change', async () => {
+  const on = $('admin').checked;
+  $('admin-note').textContent = on ? 'Windows will ask for permission…' : 'Turning off (Windows may ask for permission)…';
+  try { await api('settings', { admin: on }); $('admin-note').textContent = on ? 'Restarting MouseVera with admin rights…' : 'Off. MouseVera runs without admin rights from your next sign-in.'; }
+  catch (e) { $('admin').checked = !on; $('admin-note').textContent = e.message; }
+  setTimeout(refresh, 1500);
+});
 $('quit').addEventListener('click', () => confirm('Turn MouseVera off on this computer? Sharing stops until you start it again.') && api('stop', {}).then(() => { $('status').textContent = 'MouseVera is off.'; }));
 refresh();
 setInterval(refresh, 1000);

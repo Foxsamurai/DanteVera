@@ -476,6 +476,10 @@ func utf16p(s string) *uint16 {
 }
 
 func openBrowser(url string) {
+	if isElevated() { // never give the web browser admin rights: let Windows' own shell open it
+		_ = hidden("explorer.exe", url).Start()
+		return
+	}
 	pShellExecute.Call(0, uintptr(unsafe.Pointer(utf16p("open"))), uintptr(unsafe.Pointer(utf16p(url))), 0, 0, 1)
 }
 

@@ -97,7 +97,8 @@ func (u *UI) api(path string, in map[string]any) (any, error) {
 		for _, p := range u.links.Pendings() {
 			pend = append(pend, map[string]string{"name": p.Name, "fp": p.FP, "code": p.Code})
 		}
-		return map[string]any{"name": cfg.Name, "version": version, "speed": cfg.Speed, "autostart": cfg.Autostart,
+		return map[string]any{"name": cfg.Name, "version": version, "speed": cfg.Speed, "autostart": cfg.Autostart || cfg.Admin,
+			"can_admin": adminSupported(), "admin": cfg.Admin, "elevated": isElevated(),
 			"peers": peers, "nearby": nearby, "pending": pend, "mode": mode, "problem": u.plat.Problem(),
 			"addresses": myAddresses(), "fp": u.st.FP[:12]}, nil
 	case "pair":
@@ -158,7 +159,28 @@ func (u *UI) api(path string, in map[string]any) (any, error) {
 				c.Name = v
 			}
 		})
-		applyAutostart(u.st.C.Autostart)
+		if v, ok := in["admin"].(bool); ok && adminSupported() {
+			restart, err := setAdmin(v)
+			if err != nil {
+				return nil, err
+			}
+			u.st.Update(func(c *Config) {
+				c.Admin = v
+				if !v {
+					c.Autostart = true
+				}
+			})
+			if restart {
+				go func() {
+					time.Sleep(400 * time.Millisecond)
+					u.plat.Grab(false)
+					if restartAsAdmin() == nil {
+						exitProgram()
+					}
+				}()
+			}
+		}
+		applyAutostart(u.st.C.Autostart && !u.st.C.Admin)
 		return map[string]bool{"ok": true}, nil
 	case "stop":
 		go func() { time.Sleep(300 * time.Millisecond); u.plat.Grab(false); exitProgram() }()

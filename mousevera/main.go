@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"time"
 )
 
 const uiPort = 24862
@@ -31,6 +32,10 @@ func main() {
 	}
 	url := "http://127.0.0.1:" + strconv.Itoa(uiPort) + "/"
 	ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(uiPort))
+	for try := 0; err != nil && *bg && try < 40; try++ { // a copy that's handing over to this one may still be closing
+		time.Sleep(200 * time.Millisecond)
+		ln, err = net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(uiPort))
+	}
 	if err != nil { // already running: just show it
 		if !*bg {
 			openBrowser(url)
@@ -53,6 +58,10 @@ func main() {
 	if *ifEnabled && !st.C.Autostart {
 		return
 	}
+	if !*bg && handOff(st) { // admin mode is on: the copy with admin rights takes over
+		ln.Close()
+		return
+	}
 	log.Printf("MouseVera %s, %s, fingerprint %s", version, st.C.Name, st.FP[:16])
 	plat := newPlatform()
 	links := newLinks(st)
@@ -67,7 +76,7 @@ func main() {
 	if err := plat.Start(core.Local); err != nil {
 		log.Printf("input: %v", err)
 	}
-	applyAutostart(st.C.Autostart)
+	applyAutostart(st.C.Autostart && !st.C.Admin)
 	ui := &UI{st: st, links: links, disc: disc, core: core, plat: plat}
 	if !*bg {
 		go openBrowser(url)
