@@ -103,3 +103,4 @@
 2026-12-15 1.1.19 Updates: finish an interrupted install first, clear apt's cache when the drive is nearly full, stop blaming the internet, drop the duplicate backports source
 2026-12-15 1.1.20 Taskbar: DanteVera's own open-app buttons with a +N overflow menu (clock always visible); skip snapshots when the drive is nearly full
 2026-12-15 Taskbar 0.1.1
+2026-12-16 1.1.21 Automatic login starts the DanteVera desktop (installer setting + repair on update)
