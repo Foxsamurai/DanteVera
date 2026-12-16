@@ -111,6 +111,16 @@ if [[ "${1:-}" != --local ]]; then
 			file=$(awk -v n="$name" '/^Package: /{p=($2==n)} p&&/^Filename: /{print $2}' <<<"$idx" | sort -V | tail -1)
 			[[ -n "$file" ]] && curl -fsSL -o "build/config/packages.chroot/$(basename "$file")" "$REPO_URL/$file" && got=$((got + 1))
 		done
+		# DanteVera's own builds of a few programs, so a fresh install has them from the start:
+		# desktop icons on one monitor only (pcmanfm-qt) and the taskbar's "+N" menu.
+		# (The title bars are left to the first update: they must match Hyprland exactly.)
+		idx64=$(curl -fsSL "$REPO_URL/dists/stable/main/binary-amd64/Packages" 2>/dev/null || true)
+		for name in pcmanfm-qt pcmanfm-qt-l10n dantevera-taskbar; do
+			file=$(awk -v n="$name" '/^Package: /{p=($2==n)} p&&/^Filename: /{print $2}' <<<"$idx
+$idx64" | sort -V | tail -1)
+			[[ -n "$file" ]] && curl -fsSL -o "build/config/packages.chroot/$(basename "$file")" "$REPO_URL/$file" \
+				|| echo "Note: $name isn't on the update site; the first update will bring it."
+		done
 	fi
 fi
 if (( got == 2 )); then

@@ -184,7 +184,8 @@ def display_conf(s, monitors):
         if o.get("mode"):  # scale must divide the chosen resolution
             mw, mh = (int(v) for v in o["mode"].split("@")[0].split("x"))
             sc = valid_scale(sc, mw, mh)
-        line = f"monitor = {m['name']}, {mode}, auto, {sc:g}"
+        pos = o.get("position") if re.fullmatch(r"-?\d+x-?\d+", str(o.get("position", ""))) else "auto"
+        line = f"monitor = {m['name']}, {mode}, {pos}, {sc:g}"
         if o.get("transform"):
             line += f", transform, {int(o['transform'])}"
         lines.append(line)
@@ -193,8 +194,37 @@ def display_conf(s, monitors):
 
 
 # ------------------------------------------------------------------ windows / start menu / title bars
+WS_PER_SCREEN = 5
+
+
+def screen_order(s, monitors):
+    """Monitors left to right (then top to bottom), by the arrangement you saved or Hyprland's."""
+    def where(m):
+        p = str(s["monitors"].get(m["name"], {}).get("position", ""))
+        if re.fullmatch(r"-?\d+x-?\d+", p):
+            x, y = (int(v) for v in p.split("x"))
+        else:
+            x, y = m.get("x", 0), m.get("y", 0)
+        return (x, y, m["name"])
+    return sorted(monitors or [], key=where)
+
+
+def workspace_conf(s, monitors):
+    """Each screen gets its own workspaces 1–5 (Super + 1–5 works on the screen you're on)."""
+    out = ["# Workspaces: 1–5 on every screen (Super + 1–5 / Super + Shift + 1–5 use the screen you're on)"]
+    for i, m in enumerate(screen_order(s, monitors)):
+        for k in range(1, WS_PER_SCREEN + 1):
+            ws = i * WS_PER_SCREEN + k
+            out.append(f"workspace = {ws}, monitor:{m['name']}, persistent:true" + (", default:true" if k == 1 else ""))
+    for k in range(1, WS_PER_SCREEN + 1):
+        out += [f"unbind = $mod, {k}", f"bind = $mod, {k}, exec, dantevera-ws {k}",
+                f"unbind = $mod SHIFT, {k}", f"bind = $mod SHIFT, {k}, exec, dantevera-ws {k} move"]
+    return out + [""]
+
+
 def desktop_conf(s, monitors):
     out = ["# Written by DanteVera (Settings → Personalization). Change it there; your own rules go in custom.conf.", ""]
+    out += workspace_conf(s, monitors)
     out += ["# Keyboard, mouse and touchpad (Settings → Bluetooth & devices, Time & language)",
             "input {",
             f"    kb_layout = {s['kb_layout']}",

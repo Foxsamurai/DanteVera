@@ -195,8 +195,8 @@ class SettingsBackend:
                                                 [["Landscape", "0"], ["Portrait", "1"], ["Landscape (flipped)", "2"], ["Portrait (flipped)", "3"]],
                                                 confirm=True)),
             ]})
-        groups.append({"rows": [row("Arrange several monitors", "Drag screens into place, like Windows' display arrangement.",
-                                    buttons(("Arrange", "launch", "wdisplays")))]})
+        groups.append({"rows": [row("Arrange several monitors", "Drag screens into place, like Windows' display arrangement. Close the window to keep it.",
+                                    buttons(("Arrange", "launch", "dantevera-arrange")))]})
         return groups
 
     def _p_sound(self):

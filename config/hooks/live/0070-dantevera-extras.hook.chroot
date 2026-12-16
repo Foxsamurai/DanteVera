@@ -7,7 +7,7 @@
 export DEBIAN_FRONTEND=noninteractive
 [ -f /etc/apt/sources.list.d/dantevera.sources ] || { echo "DanteVera: no update source, skipping add-ons"; exit 0; }
 apt-get update || true
-for p in dantevera-dxvk dantevera-hyprbars; do
+for p in dantevera-dxvk dantevera-hyprbars dantevera-taskbar; do
     apt-get install -y --no-install-recommends "$p" || echo "DanteVera: skipped $p"
 done
 # DanteVera's pcmanfm-qt (desktop icons on the main monitor only), newer than Debian's

@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""dantevera-arrange: arrange the monitors (wdisplays), then keep that arrangement: when the window
+closes, each screen's position is saved in DanteVera's settings, so it's the same after restarting."""
+import json
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/dantevera")
+from dvapps import desk  # noqa: E402
+
+
+def main():
+    subprocess.run(["wdisplays"])
+    mons = desk.hypr_json("monitors") or []
+    if not mons:
+        return
+    s = desk.load()
+    saved = dict(s["monitors"])
+    for m in mons:
+        o = dict(saved.get(m["name"], {}))
+        o["position"] = f"{int(m['x'])}x{int(m['y'])}"
+        saved[m["name"]] = o
+    desk.set_value("monitors", saved)
+    desk.apply()
+    subprocess.run(["notify-send", "-a", "DanteVera", "Displays", "Your monitor arrangement is saved."])
+
+
+if __name__ == "__main__":
+    main()
