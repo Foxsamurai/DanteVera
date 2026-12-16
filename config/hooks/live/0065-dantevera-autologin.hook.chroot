@@ -1,0 +1,21 @@
+#!/bin/sh
+# The installer's "log in automatically" box: start the DanteVera desktop (Hyprland). Without this,
+# Calamares writes the first other desktop session it finds into SDDM's automatic login.
+set -e
+M=/etc/calamares/modules/displaymanager.conf
+[ -f "$M" ] || M_NEW=1
+mkdir -p /etc/calamares/modules
+if [ -n "${M_NEW:-}" ] && [ -f /usr/share/calamares/modules/displaymanager.conf ]; then
+    cp /usr/share/calamares/modules/displaymanager.conf "$M"
+fi
+touch "$M"
+# drop any earlier choice (the key and its indented lines), then add ours
+awk '/^defaultDesktopEnvironment:/ {skip = 1; next} skip && /^[[:space:]]/ {next} {skip = 0; print}' "$M" > "$M.dv"
+mv "$M.dv" "$M"
+grep -q '^displaymanagers:' "$M" || echo 'displaymanagers: [ sddm ]' >> "$M"
+cat >> "$M" <<'CONF'
+defaultDesktopEnvironment:
+    executable: "Hyprland"
+    desktopFile: "hyprland"
+CONF
+echo "DanteVera: automatic login starts Hyprland"; cat "$M"

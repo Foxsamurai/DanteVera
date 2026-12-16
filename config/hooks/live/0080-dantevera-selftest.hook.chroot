@@ -31,6 +31,7 @@ check "offline: encrypted-disk tools install from the stick" apt-get "${A[@]}" -
 check "DanteVera is installed" dpkg-query -W dantevera
 check "the desktop program is DanteVera's (one monitor, typing fix)" bash -c "dpkg-query -W -f='\${Version}' pcmanfm-qt | grep -q '+dv'"
 check "the installer is there" test -x /usr/bin/calamares
+check "automatic login starts the DanteVera desktop" grep -q 'desktopFile: "hyprland"' /etc/calamares/modules/displaymanager.conf
 # The installer's boot loader step: found the way the installer finds it (its module file).
 step=$(sed -n 's/^command: *"\{0,1\}\([^"]*\)"\{0,1\}.*/\1/p' /usr/lib/calamares/modules/bootloader-config/module.desc 2>/dev/null | head -1)
 say "INFO the installer's boot loader step: ${step:-not found}"

@@ -22,5 +22,15 @@ if [ "$1" = configure ]; then
        && ! grep -q "Clover (macOS" /boot/grub/grub.cfg 2>/dev/null; then
         update-grub >/dev/null 2>&1 || true
     fi
+    # Automatic login (the installer's "log in automatically" box) must start the DanteVera desktop.
+    # The installer wrote whichever other desktop session it found first.
+    if [ -f /etc/sddm.conf ] && grep -q '^\[Autologin\]' /etc/sddm.conf && [ -f /usr/share/wayland-sessions/hyprland.desktop ]; then
+        awk '
+            /^\[/ { if (sec && !done) { print "Session=hyprland.desktop"; done = 1 } sec = ($0 == "[Autologin]") }
+            sec && /^Session=/ { if ($0 !~ /^Session=hyprland(\.desktop)?$/) $0 = "Session=hyprland.desktop"; done = 1 }
+            { print }
+            END { if (sec && !done) print "Session=hyprland.desktop" }
+        ' /etc/sddm.conf > /etc/sddm.conf.dv && cat /etc/sddm.conf.dv > /etc/sddm.conf; rm -f /etc/sddm.conf.dv
+    fi
 fi
 exit 0
