@@ -105,3 +105,4 @@
 2026-12-15 Taskbar 0.1.1
 2026-12-16 1.1.21 Automatic login starts the DanteVera desktop (installer setting + repair on update)
 2026-12-16 1.1.22 Multiple monitors: arrangement is saved, each screen has its own workspaces 1-5 (Super+1-5 on the screen you're on); taskbar module on the stick
+2026-12-18 1.1.23 Start menu: don't resend every icon on each open, redraw search when typing pauses, warm up in the background (fixes freezes while typing)
