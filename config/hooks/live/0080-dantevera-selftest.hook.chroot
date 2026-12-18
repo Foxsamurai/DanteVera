@@ -29,7 +29,8 @@ check "offline: Secure Boot parts install from the stick" apt-get "${A[@]}" -y -
 check "offline: BIOS boot loader installs from the stick" apt-get "${A[@]}" -y --reinstall --download-only install grub-pc
 check "offline: encrypted-disk tools install from the stick" apt-get "${A[@]}" -y --reinstall --download-only install cryptsetup cryptsetup-initramfs keyutils
 check "DanteVera is installed" dpkg-query -W dantevera
-check "the desktop program is DanteVera's (one monitor, typing fix)" bash -c "dpkg-query -W -f='\${Version}' pcmanfm-qt | grep -q '+dv'"
+check "DanteVera's desktop icons start (imports and layout code)" python3 /usr/bin/dantevera-icons --self-test
+check "the classic desktop program is DanteVera's (one monitor, typing fix)" bash -c "dpkg-query -W -f='\${Version}' pcmanfm-qt | grep -q '+dv'"
 check "the installer is there" test -x /usr/bin/calamares
 check "automatic login starts the DanteVera desktop" grep -q 'desktopFile: "hyprland"' /etc/calamares/modules/displaymanager.conf
 # The installer's boot loader step: found the way the installer finds it (its module file).

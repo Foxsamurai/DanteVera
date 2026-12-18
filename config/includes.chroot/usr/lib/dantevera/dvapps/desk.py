@@ -25,7 +25,9 @@ SIZE_CSS_PATH = CFG / "waybar" / "size.css"
 DEFAULTS = {"scale": "auto", "mode": "floating", "taskbar": "top", "super_start": True, "search_box": True, "taskbar_size": "normal", "taskbar_stats": "auto", "icons": True, "titlebars": "auto",
             # Settings app: input, accessibility, per-monitor resolution and rotation
             "kb_layout": "us", "sensitivity": 0.0, "natural_scroll": True, "tap_to_click": True,
-            "cursor_size": 24, "reduce_motion": False, "text_scale": 1.0, "monitors": {}, "auto_rotate": True}
+            "cursor_size": 24, "reduce_motion": False, "text_scale": 1.0, "monitors": {}, "auto_rotate": True,
+            # The desktop (wallpaper and icons): DanteVera's own, or "pcmanfm" for the classic one
+            "desktop_engine": "dantevera"}
 SCALES = ["auto", "1", "1.25", "1.5", "1.75", "2"]
 START_W, START_H = 680, 600
 PANEL_W, PANEL_H = 400, 700
@@ -501,17 +503,24 @@ def apply(s=None, quiet=False):
     _firefox_titlebar(bool(s["titlebars"]) and hyprbars_installed())
     if changed_h and _sock(".socket.sock"):
         hypr(f"setcursor {_cursor_theme()} {int(s['cursor_size'])}")
-    icons_running = subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", "pcmanfm-qt.*--desktop"],
-                                   capture_output=True).returncode == 0
+    icons_running = desktop_running()
     if s["icons"] and not icons_running and _sock(".socket.sock"):
         subprocess.Popen(["dantevera-desktop", "start"], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     elif not s["icons"] and icons_running:
-        subprocess.run(["dantevera-desktop", "save"], capture_output=True, timeout=10)
+        subprocess.run(["dantevera-desktop", "stop"], capture_output=True, timeout=10)
     elif icons_running:  # taskbar moved: give the icons room on its side
         subprocess.Popen(["dantevera-desktop", "refresh"], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return s
+
+
+def desktop_running():
+    """The desktop icons are running (DanteVera's own or the classic pcmanfm-qt one)."""
+    for pattern in ("pcmanfm-qt.*--desktop", "bin/dantevera-icons( |$)"):
+        if subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", pattern], capture_output=True).returncode == 0:
+            return True
+    return False
 
 
 def _cursor_theme():
@@ -585,12 +594,17 @@ def set_value(key, value):
         raise ValueError("taskbar stats is auto, shown or tab")
     elif key == "taskbar_size" and value not in BAR_SIZES:
         raise ValueError("taskbar size is small, normal or large")
+    elif key == "desktop_engine" and value not in ("dantevera", "pcmanfm"):
+        raise ValueError("desktop is dantevera or pcmanfm")
     old_mode = s["mode"]
     s[key] = value
     save(s, only=key)
     apply(s)
     if key == "mode" and value == "tiled" and old_mode == "floating":
         tile_existing()
+    if key == "desktop_engine" and s["icons"] and _sock(".socket.sock"):
+        subprocess.Popen(["dantevera-desktop", "restart"], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return s
 
 

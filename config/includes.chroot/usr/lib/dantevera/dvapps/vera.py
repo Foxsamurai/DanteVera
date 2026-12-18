@@ -190,7 +190,7 @@ Lab tools: Glove Studio (dantevera-glove-studio), Flash Station (dantevera-flash
 PrusaSlicer, mosquitto-clients.
 Games and Windows programs: Wine (wine, winecfg, winetricks), Steam with Proton, gamemode (gamemoderun), MangoHud;
 Bottles, Heroic and Lutris install from Flathub through the Games menu (dantevera-menu games).
-Desktop: icons from ~/Desktop (pcmanfm-qt), quick settings via dantevera-quick, updates via dantevera-updates,
+Desktop: icons from ~/Desktop (dantevera-icons; other screens show ~/Desktop/Screen N; classic pcmanfm-qt as fallback), quick settings via dantevera-quick, updates via dantevera-updates,
 optional apps via dantevera-get-apps (Flathub), power modes via powerprofilesctl,
 system snapshots with Timeshift (Btrfs; sudo timeshift --list / --create), KDE Connect for the phone. The user's ESP32 glove pairs over Bluetooth; its settings are ~/.config/dantevera/glove.toml.
 Lab actions available: {", ".join(actions) or "none set up yet"}.

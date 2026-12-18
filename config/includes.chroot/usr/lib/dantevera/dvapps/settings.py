@@ -66,7 +66,7 @@ KEYWORDS = {
     "background": "wallpaper picture",
     "colors": "accent theme color red amber ice",
     "taskbar": "start pin bar top bottom super key search box google size small big large bigger smaller",
-    "windows": "floating tiled title bars desktop icons snap",
+    "windows": "floating tiled title bars desktop icons snap classic desktop style",
     "installed": "uninstall remove apps programs",
     "defaults": "default browser open with",
     "accounts": "password fingerprint user",
@@ -462,7 +462,11 @@ class SettingsBackend:
             row("Window style", "Floating: drag, resize and snap windows (Super + arrows), like Windows. Tiled: windows arrange themselves side by side.",
                 segment("mode", d["mode"], [["Floating", "floating"], ["Tiled", "tiled"]])),
             self._titlebars_row(d, st),
-            row("Desktop icons", "Icons and shortcuts from your Desktop folder.", switch("icons", d["icons"])),
+            row("Desktop icons", "Icons and shortcuts from your Desktop folder. Each extra screen shows the "
+                "Screen 2, Screen 3… folder inside it.", switch("icons", d["icons"])),
+            row("Desktop style", "DanteVera: icons on every screen, F2 to rename, type to find. "
+                "Classic: the older desktop, if something doesn't work right.",
+                segment("desktop_engine", d.get("desktop_engine", "dantevera"), [["DanteVera", "dantevera"], ["Classic", "pcmanfm"]])),
         ]}]
 
     # ------------------------------------------------------------------ Apps
@@ -586,7 +590,7 @@ class SettingsBackend:
         s = self.sys
         if key in ("mode", "transform") and sub:  # a monitor's resolution or rotation
             s.set_monitor(sub, **{key: int(value) if key == "transform" else str(value)})
-        elif key in ("scale", "mode", "taskbar", "taskbar_size", "taskbar_stats"):
+        elif key in ("scale", "mode", "taskbar", "taskbar_size", "taskbar_stats", "desktop_engine"):
             s.desk_set(key, str(value))
         elif key in ("super_start", "search_box", "icons", "tap_to_click", "natural_scroll", "reduce_motion", "auto_rotate"):
             s.desk_set(key, bool(value))

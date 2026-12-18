@@ -1,5 +1,13 @@
 # DanteVera changes
 
+## Update 15 · DanteVera's own desktop icons
+- A new desktop, made for DanteVera: icons on every screen. The main screen shows your Desktop folder;
+  screen 2 shows the "Screen 2" folder inside it, and so on. Drag an icon to another screen to move it there.
+- Works like Windows: F2 renames, Delete moves to the Trash, Enter opens, arrow keys, type a name to
+  jump to it, Ctrl + A / C / X / V, drag a box to select several, right-click for more
+- New windows always get the keyboard (the desktop only takes it while you're using it)
+- Your icons stay where they were. Going back: Settings → Personalization → Windows → Desktop style → Classic
+
 ## Update 14 · tablet features
 - Auto-rotate on tablets and 2-in-1s like the Surface Book: the screen, touch and pen turn with the
   device (Settings → System → Display, and Rotation lock in quick settings)

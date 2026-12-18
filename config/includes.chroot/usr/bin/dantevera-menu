@@ -99,7 +99,12 @@ setup() {
                 "Battery saver") powerprofilesctl set power-saver ;;
             esac && notify-send -i dantevera "Power mode" "$c" ;;
         "Phone"*) kdeconnect-app &>/dev/null & ;;
-        "Desktop icons") pcmanfm-qt --profile=dantevera --desktop-pref=general &>/dev/null & ;;
+        "Desktop icons")
+            if grep -q '"desktop_engine": *"pcmanfm"' "${XDG_CONFIG_HOME:-$HOME/.config}/dantevera/desktop.json" 2>/dev/null; then
+                pcmanfm-qt --profile=dantevera --desktop-pref=general &>/dev/null &
+            else
+                dantevera-settings windows &
+            fi ;;
         "Glove Studio") dantevera-glove-studio & ;;
         "Flash Station") dantevera-flash-station & ;;
         "Keyboard shortcuts") dantevera-keys ;;

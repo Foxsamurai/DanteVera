@@ -50,8 +50,13 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   - `usr/lib/dantevera/pkhelper`: the root helper for apt. Before updates it frees space, finishes an
     interrupted dpkg, and runs apt with stdin closed (a backgrounded apt was once stopped by SIGTTOU).
   - `usr/bin/dantevera-*`: commands (desktop, wm, ws, arrange, restart, rotate, stats, …).
+  - The desktop: `dantevera-icons` (`dvapps/icons.py` GTK3 + gtk-layer-shell, one BOTTOM layer per
+    monitor; logic in `dvapps/iconsgrid.py`, tested by `tests/test_iconsgrid.py`). Screen N shows
+    ~/Desktop/Screen N; positions in ~/.config/dantevera/desktop-icons.json per screen and shape.
+    `dantevera-desktop` runs it when `desktop_engine` is "dantevera" (default) and falls back to the
+    patched pcmanfm-qt ("pcmanfm") if it fails. Test look: `dantevera-icons --window` under Xvfb.
   - `etc/skel/`: default user config. `usr/share/dantevera/migrations/NNN-*.sh`: per-user
-    migrations run at login by `dantevera-migrate` (newest: 040). They run under `set -e`;
+    migrations run at login by `dantevera-migrate` (newest: 041). They run under `set -e`;
     `dv_refresh FILE` replaces a user's copy only if it still matches a past default. Never
     `dv_refresh` files that `dantevera-desk` generates. Harmless pkill/pgrep need `|| true`.
 - `config/hooks/live/*.hook.chroot`: image build hooks (0065 autologin session in Calamares, 0070
@@ -66,7 +71,9 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
 
 ## Things learned the hard way
 - Hyprland: if a focused layer surface has keyboard interactivity other than NONE, new windows don't
-  get keyboard focus. Layers (desktop, bars) must stay NONE unless actively used.
+  get keyboard focus. Layers (desktop, bars) must stay NONE unless actively used. dantevera-icons
+  goes ON_DEMAND only while the pointer is on it / it's in use, and back to NONE on Hyprland's
+  activewindow/openwindow events (focusing the new window), Escape, or launching something.
 - Hyprland's `vfr` skips frames; Calamares waited on them (Install button invisible until a redraw),
   so `install.py` turns vfr off in the live session.
 - Hyprland has no InputCapture/RemoteDesktop portal: Deskflow and most remote-control tools can't
@@ -87,6 +94,6 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   user "liamm"; plus a Windows laptop (MouseVera's other side).
 
 ## Checks before pushing
-pyflakes on changed Python, `node --check` on changed JS, shellcheck on shell scripts, `bash -n` on
+`python3 -m unittest discover -s tests`, pyflakes on changed Python, `node --check` on changed JS, shellcheck on shell scripts, `bash -n` on
 hooks, apps in demo mode (`DV_FAKE=1`) where possible, migrations simulated in order on a temp HOME.
 Things that need real hardware (Hyprland, NVIDIA, Wi-Fi) can't be tested here: say so to Dante.

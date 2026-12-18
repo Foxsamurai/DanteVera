@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # The DanteVera desktop: icons and shortcuts from ~/Desktop, drawn behind your windows.
+# Two engines (Settings → Personalization → Windows → Desktop style, setting desktop_engine):
+#   dantevera  DanteVera's own (dantevera-icons): icons on every screen, F2, typing to find  (default)
+#   pcmanfm    the classic desktop (pcmanfm-qt), the fallback
 # Usage: dantevera-desktop start     start the desktop icons (at login)
+#        dantevera-desktop stop / restart
 #        dantevera-desktop save      remember where the icons are (before signing out or restarting)
 #        dantevera-desktop refresh   move the icon grid away from the taskbar after it moved
 #        dantevera-desktop show      jump to an empty workspace to see the desktop (Super+D)
@@ -14,7 +18,30 @@ PROFILE=dantevera
 SETTINGS="$CFG/pcmanfm-qt/$PROFILE/settings.conf"
 DEFAULT_WP=/usr/share/wallpapers/DanteVera/contents/images/3840x2160.png
 
-running() { pgrep -u "$USER" -f "pcmanfm-qt.*--desktop" >/dev/null; }
+classic_running() { pgrep -u "$USER" -f "pcmanfm-qt.*--desktop" >/dev/null; }
+ours_running() { pgrep -u "$USER" -f "bin/dantevera-icons( |$)" >/dev/null; }
+running() { classic_running; }
+
+# Which desktop to run: DanteVera's own when it's installed and chosen (the default), else the classic one.
+engine() {
+    local want
+    want=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("desktop_engine", "dantevera"))' \
+        "$CFG/dantevera/desktop.json" 2>/dev/null || echo dantevera)
+    if [[ "$want" != pcmanfm ]] && command -v dantevera-icons >/dev/null \
+        && python3 -c 'import gi; gi.require_version("GtkLayerShell", "0.1"); gi.require_version("Gtk", "3.0"); import cairo; from gi.repository import GtkLayerShell' 2>/dev/null; then
+        echo dantevera
+    elif command -v pcmanfm-qt >/dev/null; then
+        echo pcmanfm
+    else
+        echo none
+    fi
+}
+
+stop_ours() {
+    ours_running || return 0
+    pkill -TERM -u "$USER" -f "bin/dantevera-icons( |$)"   # it saves the icons' places as it closes
+    for _ in $(seq 30); do ours_running || return 0; sleep 0.1; done
+}
 
 # The icon grid, fitted to the screen like Windows: the open area (the screen minus the taskbar)
 # gets as many columns as fit comfortably, and the gap around each icon widens a little so the
@@ -145,7 +172,21 @@ case "${1:-start}" in
             desk="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
             [[ -e "$desk/Shared" ]] || ln -s /mnt/Shared "$desk/Shared"
         fi
-        command -v pcmanfm-qt >/dev/null || exit 0
+        eng=$(engine)
+        if [[ "$eng" == dantevera ]]; then
+            ours_running && exit 0
+            save    # the classic desktop closes cleanly first (it writes its icon positions)
+            mkdir -p "$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
+            trust_launchers
+            # If it fails (it's new), the classic desktop takes over so the icons are never missing.
+            dantevera-icons && exit 0
+            ours_running && exit 0
+            notify-send -i dantevera "Desktop" "DanteVera's desktop icons didn't start, so the classic desktop is used for now." 2>/dev/null
+            command -v pcmanfm-qt >/dev/null || exit 1
+            eng=pcmanfm
+        fi
+        [[ "$eng" == pcmanfm ]] || exit 0
+        stop_ours
         running && exit 0
         mkdir -p "$(dirname "$SETTINGS")" "$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
         [[ -f "$SETTINGS" ]] || cp /usr/share/dantevera/pcmanfm-qt-settings.conf "$SETTINGS" 2>/dev/null
@@ -159,9 +200,15 @@ case "${1:-start}" in
         set_key Desktop AllSticky true
         trust_launchers
         exec pcmanfm-qt --profile="$PROFILE" --desktop ;;
-    save)
+    save)   # (DanteVera's desktop saves every change as it happens)
         save ;;
-    refresh)
+    stop)
+        save; stop_ours ;;
+    restart)
+        save; stop_ours
+        (setsid "$0" start >/dev/null 2>&1 &) ;;
+    refresh)   # (DanteVera's desktop follows the taskbar by itself)
+        classic_running || exit 0
         [[ -f "$SETTINGS" ]] || exit 0
         { read -r want; read -r cellgap; } < <(layout)
         grep -qxF "WorkAreaMargins=$want" "$SETTINGS" && grep -qxF "DesktopCellMargins=@Size($cellgap 10)" "$SETTINGS" && exit 0
@@ -188,17 +235,19 @@ case "${1:-start}" in
         fi ;;
     keep)  # keep NAME: a copy of where the icons are now, and the grid they sit on
         [[ "${2:-}" =~ ^[a-z]+$ ]] || exit 1
+        command -v dantevera-icons >/dev/null && dantevera-icons --keep "$2"
         items="$CFG/pcmanfm-qt/$PROFILE/desktop-items-0.conf"
         [[ -f "$items" ]] || exit 0
         cp "$items" "$CFG/pcmanfm-qt/$PROFILE/layout-$2.conf"
         grep -E '^(WorkAreaMargins|DesktopCellMargins)=' "$SETTINGS" > "$CFG/pcmanfm-qt/$PROFILE/layout-$2.grid" 2>/dev/null ;;
-    use)   # use NAME: put that layout back (the desktop must be closed)
+    use)   # use NAME: put that layout back (the classic desktop must be closed)
         [[ "${2:-}" =~ ^[a-z]+$ ]] || exit 1
+        command -v dantevera-icons >/dev/null && dantevera-icons --use "$2"
         kept="$CFG/pcmanfm-qt/$PROFILE/layout-$2.conf"
         [[ -f "$kept" ]] || exit 0
         cp "$kept" "$CFG/pcmanfm-qt/$PROFILE/desktop-items-0.conf"
         while IFS='=' read -r k v; do
             [[ -n "$k" ]] && set_key Desktop "$k" "$v"
         done < "$CFG/pcmanfm-qt/$PROFILE/layout-$2.grid" ;;
-    *) sed -n '2,10p' "$0"; exit 1 ;;
+    *) sed -n '2,14p' "$0"; exit 1 ;;
 esac
