@@ -8,7 +8,7 @@ const GLYPH = { 'dantevera-vera.desktop': 'vera', 'firefox-esr.desktop': 'browse
   'dantevera-get-apps.desktop': 'update', 'timeshift-gtk.desktop': 'snapshot', 'org.kde.kdeconnect.app.desktop': 'phone' };
 
 function icon(a, size) {
-  if (a.icon) return el('img', { src: a.icon, alt: '' });
+  if (a.icon) return el('img', { src: a.icon, alt: '', decoding: 'async' });
   if (GLYPH[a.id]) return dvIcon(GLYPH[a.id], size);
   return el('span', { class: 'letter-ic' }, (a.name[0] || '?').toUpperCase());
 }
@@ -128,8 +128,13 @@ function menu(e, a) {
   c.style.top = Math.min(e.clientY - box.top, box.height - c.offsetHeight - 6) + 'px';
 }
 
+let appsStamp = null, typing = null;
 async function load() {
-  [apps, pins] = await Promise.all([call('apps'), call('pins')]);
+  const [got, p] = await Promise.all([call('apps', { have: appsStamp }), call('pins')]);
+  const changed = !got.same || JSON.stringify(p) !== JSON.stringify(pins);
+  if (!got.same) { apps = got.apps; appsStamp = got.stamp; }
+  pins = p;
+  if (!changed) return;            // nothing new: leave what's on screen (and what you're typing) alone
   renderList();
   renderTiles();
 }
@@ -145,8 +150,10 @@ function opened() {
   load();  // picks up apps installed since last time (cached on the other side)
 }
 
-$('q').addEventListener('input', () => { sel = 0; renderList(); });
+// Redraw the results once typing pauses for a moment, not on every key.
+$('q').addEventListener('input', () => { sel = 0; clearTimeout(typing); typing = setTimeout(renderList, 70); });
 document.addEventListener('keydown', (e) => {
+  if (typing && (e.key === 'Enter' || e.key.startsWith('Arrow'))) { clearTimeout(typing); typing = null; renderList(); }  // results for what's typed now
   if (e.key === 'Escape') { if (!$('powermenu').hidden || !$('ctx').hidden) hideMenus(); else close(); return; }
   if (!$('q').value.trim()) {
     // Typing anywhere starts a search, like Windows.

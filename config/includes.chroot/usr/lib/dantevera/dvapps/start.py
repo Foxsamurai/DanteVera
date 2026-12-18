@@ -3,6 +3,7 @@ DV_FAKE=1 shows demo apps (for testing in a browser)."""
 import os
 import pwd
 import subprocess
+import threading
 from pathlib import Path
 
 from . import desk, desktopapps
@@ -39,21 +40,36 @@ class StartBackend:
         self._apps = None
         self._stamp = None
         self._fake_pins = None
+        # Get ready in the background, so the first key typed doesn't wait for this
+        threading.Thread(target=self._warm_up, daemon=True).start()
+
+    def _warm_up(self):
+        try:
+            from . import settings  # noqa: F401  (settings search)
+            if not self.fake:
+                self.rpc_apps()
+        except Exception:  # noqa: BLE001  never stop the Start menu over this
+            pass
 
     def _dirs_stamp(self):
         return desktopapps.apps_stamp()
 
-    def rpc_apps(self):
-        """All apps with icons. Cached until an app is installed or removed."""
+    def rpc_apps(self, have=None):
+        """All apps with icons, cached until an app is installed or removed. The page passes the
+        stamp of the list it already has; when nothing changed only {"same": true} goes back, not
+        every icon again (with many games that was megabytes on every open, and typing stalled)."""
         if self.fake:
-            return [{"id": i, "name": n, "comment": c, "keywords": "", "generic": "", "icon": None} for i, n, c in FAKE_APPS]
+            return {"stamp": "fake", "apps": [{"id": i, "name": n, "comment": c, "keywords": "", "generic": "", "icon": None}
+                                              for i, n, c in FAKE_APPS]}
         stamp = self._dirs_stamp()
+        if have is not None and self._apps is not None and str(stamp) == str(have) and stamp == self._stamp:
+            return {"stamp": str(stamp), "same": True}
         if self._apps is None or stamp != self._stamp:
             self._stamp = stamp
             self._apps = [{"id": a["id"], "name": a["name"], "comment": a["comment"], "generic": a["generic"],
                            "keywords": a["keywords"], "icon": desktopapps.icon_data_uri(a["icon"])}
                           for a in desktopapps.apps()]
-        return self._apps
+        return {"stamp": str(stamp), "apps": self._apps}
 
     def rpc_user(self):
         name = os.environ.get("USER") or pwd.getpwuid(os.getuid()).pw_name
