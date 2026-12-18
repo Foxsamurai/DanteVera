@@ -1,0 +1,92 @@
+# DanteVera: guide for Claude
+
+DanteVera is Dante's (GitHub **Foxsamurai**) own Linux: a Debian 13 (trixie) live-build remix with
+Hyprland 0.55 from trixie-backports, a Windows-style desktop in a "Lab Instrument" look, its own apps,
+and signed automatic updates. This repo is **public**. Dante reads on his phone and is not a
+programmer: talk to him in short plain sentences, and be honest when something is untested.
+
+Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
+
+## Hard rules
+- **The signing key never passes through Claude.** It lives only in the GitHub secrets
+  `DV_SIGNING_KEY` / `DV_SIGNING_PASSPHRASE` and Dante's offline backup. Never read, print, move or
+  regenerate it.
+- Before every commit: `git diff --cached | grep -c "BEGIN PGP PRIVATE\|PRIVATE KEY"` must be 0 (or
+  only code text you have checked, e.g. MouseVera's PEM label). Never commit secrets.
+- Never type passwords for Dante. Privileged steps go through his terminal (`sudo`) or a pkexec prompt.
+- Don't repeat any password, Wi-Fi key or PIN he shares; tell him not to post them.
+- Vera's safety design stays: safe commands run on their own; changes ask first; sudo, rm and disk
+  operations always ask; Vera works in her own workspace and only looks at the screen when asked; her
+  memory refuses anything that looks like a password or key; her memory and chats are mode 600.
+- The lock-screen PIN only unlocks the lock screen and is stored as an scrypt hash.
+- Commit messages end with the attribution lines from your system reminder.
+
+## How it ships
+- Push to `main` → `.github/workflows/publish.yml` builds the `dantevera` package (version
+  `packaging/VERSION` + run number, now 1.1.x), signs the apt repo and publishes it to GitHub Pages
+  (branch `gh-pages`, https://foxsamurai.github.io/DanteVera). PCs update from there.
+- Check a run with the REST API (gh GraphQL is unreliable):
+  `gh api "repos/Foxsamurai/DanteVera/actions/workflows/publish.yml/runs?per_page=1"`, then grep the
+  run's logs for `dantevera_1.x.y` to get the version.
+- Other workflows: `hyprbars.yml` (daily; title-bar plugin built for Debian's exact Hyprland,
+  `dantevera-hyprbars`), `pcmanfm-qt.yml` (patched desktop: icons on screen 0 under Wayland,
+  keyboard interactivity NONE), `taskbar.yml` (`dantevera-taskbar`, Waybar CFFI module with a "+N"
+  overflow menu, ABI 1 for Waybar 0.12), `mousevera.yml` (MouseVera: package + Windows .exe),
+  `dxvk.yml`, `iso.yml` (manual: builds the USB image, then boots it in QEMU and runs a self-test
+  that must print `DV-SELFTEST: DONE PASS`). Shared concurrency group `publish` for site writers.
+- `packaging/publish-site.sh` keeps the 3 newest versions of each package on the site.
+- `packaging/build-debs.sh` builds the package: anything under `usr/bin` is made executable, files
+  under `etc/` become conffiles, and the **Recommends** list there is how new dependencies reach
+  existing PCs (apt installs new Recommends on upgrade; package lists only affect new installs).
+- `packaging/debian-dantevera/postinst` runs as root on every update (e.g. it repairs SDDM
+  autologin to start Hyprland).
+
+## Layout
+- `config/includes.chroot/` = files copied into the system.
+  - `usr/lib/dantevera/dvapps/*.py`: app backends (pywebview). `apps/<name>/`: their web UIs.
+    `desk.py` generates Hyprland/Waybar config (display.conf, desktop.conf, layout.jsonc, size.css);
+    `settings.py` the Settings app; `vera*.py` Vera; `start.py` Start menu; `tasks.py`/`pkhelper`
+    installs and updates.
+  - `usr/lib/dantevera/pkhelper`: the root helper for apt. Before updates it frees space, finishes an
+    interrupted dpkg, and runs apt with stdin closed (a backgrounded apt was once stopped by SIGTTOU).
+  - `usr/bin/dantevera-*`: commands (desktop, wm, ws, arrange, restart, rotate, stats, …).
+  - `etc/skel/`: default user config. `usr/share/dantevera/migrations/NNN-*.sh`: per-user
+    migrations run at login by `dantevera-migrate` (newest: 040). They run under `set -e`;
+    `dv_refresh FILE` replaces a user's copy only if it still matches a past default. Never
+    `dv_refresh` files that `dantevera-desk` generates. Harmless pkill/pgrep need `|| true`.
+- `config/hooks/live/*.hook.chroot`: image build hooks (0065 autologin session in Calamares, 0070
+  add-ons from the update site, 0080 self-test).
+- `config/package-lists/`: packages in the image; `*-offline-*.list.binary` puts boot-loader
+  packages on the stick so installs work without internet (Calamares runs
+  `/usr/share/calamares/helpers/calamares-bootloader-config`, which apt-installs grub-efi etc.).
+- `mousevera/`: MouseVera, mouse/keyboard sharing with Windows (Go, standard library only; Linux reads
+  /dev/input and injects via uinput; Windows uses low-level hooks + SendInput; TLS with pinned certs;
+  ports 24860/tcp, 24861/udp, UI 127.0.0.1:24862). `go test -race ./...` runs a full crossing.
+- `taskbar/`: the Waybar taskbar module (C, GTK3, json-glib).
+
+## Things learned the hard way
+- Hyprland: if a focused layer surface has keyboard interactivity other than NONE, new windows don't
+  get keyboard focus. Layers (desktop, bars) must stay NONE unless actively used.
+- Hyprland's `vfr` skips frames; Calamares waited on them (Install button invisible until a redraw),
+  so `install.py` turns vfr off in the live session.
+- Hyprland has no InputCapture/RemoteDesktop portal: Deskflow and most remote-control tools can't
+  control it (viewing works). That's why MouseVera exists.
+- GTK3 popovers can't leave their window; on the thin bar use GtkMenu popups.
+- Workspaces: every screen has its own 1–5 (screen i gets ids i*5+1…i*5+5, labelled 1–5); Super+1–5
+  goes through `dantevera-ws`. Screen order = left to right by saved position (`dantevera-arrange`
+  saves wdisplays' arrangement into DanteVera settings).
+- The Start menu must not resend all icons on every open (megabytes with many games → freezes).
+- Snapshots (Timeshift) before apt fill small disks; `snapshot-before-apt` skips them under 5 GB/10%.
+- Vera with Gemini: send back each tool call's `extra_content` (thought signature) or Gemini returns 400.
+- Vera Auto mode sends everything but private things to the cloud on PCs without a GPU.
+
+## Dante's machines
+- Surface Book 2 (i5-7300U, 8 GB, HD 620, 3000x2000 at scale 2, dual boot with BitLocker Windows).
+- Main PC: RTX 3060, several monitors.
+- His friend's PC (playtester, games, Chrome): MSI MS-7693, GTX 1660, Clover boot loader, USB Wi-Fi,
+  user "liamm"; plus a Windows laptop (MouseVera's other side).
+
+## Checks before pushing
+pyflakes on changed Python, `node --check` on changed JS, shellcheck on shell scripts, `bash -n` on
+hooks, apps in demo mode (`DV_FAKE=1`) where possible, migrations simulated in order on a temp HOME.
+Things that need real hardware (Hyprland, NVIDIA, Wi-Fi) can't be tested here: say so to Dante.
