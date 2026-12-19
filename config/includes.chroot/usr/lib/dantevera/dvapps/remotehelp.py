@@ -35,6 +35,7 @@ import socket
 import ssl
 import struct
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -45,11 +46,24 @@ DATA, CTRL = 0, 1
 MAX_FRAME = 1 << 20
 ASK_TIMEOUT = 60
 DENY_PAUSE = 30            # after a Deny, the same address can't ask again for this long
+WINDOWS = os.name == "nt"     # the helper's side also runs on Windows (RemoteHelp.exe, see remotehelp-windows/)
 NOVNC_DIRS = ("/usr/share/novnc",)
 
 
+def _bundle():
+    """Where the Windows build keeps its pages and noVNC (PyInstaller unpacks them there)."""
+    return Path(getattr(sys, "_MEIPASS", "")) if getattr(sys, "frozen", False) else None
+
+
 def apps_dir():
-    return os.environ.get("DV_APPS_DIR", "/usr/lib/dantevera/apps")
+    b = _bundle()
+    return os.environ.get("DV_APPS_DIR") or (str(b / "apps") if b else "/usr/lib/dantevera/apps")
+
+
+def novnc_dirs():
+    extra = [os.environ["DV_NOVNC"]] if os.environ.get("DV_NOVNC") else []
+    b = _bundle()
+    return extra + ([str(b / "novnc")] if b else []) + list(NOVNC_DIRS)
 
 
 def _home():
@@ -57,10 +71,14 @@ def _home():
 
 
 def config_path():
+    if WINDOWS and os.environ.get("APPDATA"):
+        return Path(os.environ["APPDATA"]) / "DanteVera" / "remote-help.json"
     return Path(os.environ.get("XDG_CONFIG_HOME") or _home() / ".config") / "dantevera" / "remote-help.json"
 
 
 def key_dir():
+    if WINDOWS and os.environ.get("APPDATA"):
+        return Path(os.environ["APPDATA"]) / "DanteVera" / "remote-help"
     return Path(os.environ.get("XDG_DATA_HOME") or _home() / ".local/share") / "dantevera" / "remote-help"
 
 
@@ -132,6 +150,9 @@ def ensure_cert(d=None):
         return cert, key
     d.mkdir(parents=True, exist_ok=True)
     os.chmod(d, 0o700)
+    if not shutil.which("openssl"):    # Windows: RemoteHelp.exe brings the cryptography module instead
+        _make_cert(cert, key)
+        return cert, key
     old = os.umask(0o077)
     try:
         subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
@@ -140,6 +161,24 @@ def ensure_cert(d=None):
     finally:
         os.umask(old)
     return cert, key
+
+
+def _make_cert(cert, key):
+    """The same kind of key and certificate as the openssl command makes, without openssl."""
+    import datetime
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+    k = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "DanteVera Remote Help")])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    c = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(k.public_key())
+         .serial_number(x509.random_serial_number()).not_valid_before(now - datetime.timedelta(days=1))
+         .not_valid_after(now + datetime.timedelta(days=7300)).sign(k, hashes.SHA256()))
+    key.write_bytes(k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                    serialization.NoEncryption()))
+    cert.write_bytes(c.public_bytes(serialization.Encoding.PEM))
 
 
 def fingerprint(der):
@@ -248,15 +287,26 @@ def _readable(socks, timeout):
 
 # ------------------------------------------------------------------ Tailscale
 def _run(cmd, timeout=5):
+    if cmd[0] == "tailscale":
+        cmd = [tailscale_bin() or "tailscale"] + cmd[1:]
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return r.returncode, r.stdout
     except (OSError, subprocess.TimeoutExpired):
         return 1, ""
 
 
+def tailscale_bin():
+    found = shutil.which("tailscale")
+    if not found and WINDOWS:
+        p = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Tailscale" / "tailscale.exe"
+        found = str(p) if p.exists() else None
+    return found
+
+
 def tailscale_ip():
-    if not shutil.which("tailscale"):
+    if not tailscale_bin():
         return None
     code, out = _run(["tailscale", "ip", "-4"])
     ip = out.strip().splitlines()[0] if code == 0 and out.strip() else None
@@ -264,7 +314,7 @@ def tailscale_ip():
 
 
 def tailscale_state():
-    if not shutil.which("tailscale"):
+    if not tailscale_bin():
         return "missing"
     code, out = _run(["tailscale", "status", "--json"])
     try:
@@ -733,7 +783,7 @@ class Bridge:
             rel = path[len("novnc/"):]
             if ".." in rel.split("/"):
                 return None
-            for d in NOVNC_DIRS:
+            for d in novnc_dirs():
                 p = Path(d) / rel
                 if p.is_file():
                     return p
@@ -855,8 +905,9 @@ class RemoteHelpBackend:
                    for k, v in c["known"].items()]
         return {"tailscale": ts, "ip": "100.101.7.12" if self.fake else tailscale_ip(),
                 "accept": c["accept"], "helpers": sorted(helpers, key=lambda h: h["name"].lower()),
-                "daemon": self.fake or _daemon_running(), "novnc": self.fake or any(Path(d).is_dir() for d in NOVNC_DIRS),
-                "session": self._session_info(), "me": my_name()}
+                "daemon": self.fake or WINDOWS or _daemon_running(),
+                "novnc": self.fake or any(Path(d).is_dir() for d in novnc_dirs()),
+                "session": self._session_info(), "me": my_name(), "windows": WINDOWS}
 
     def _session_info(self):
         b = self.bridge
@@ -953,8 +1004,12 @@ class RemoteHelpBackend:
     def rpc_open_browser(self):
         info = self._session_info()
         if info and not self.fake:
-            subprocess.Popen(["xdg-open", info["url"]], start_new_session=True,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if WINDOWS:
+                import webbrowser
+                webbrowser.open(info["url"])
+            else:
+                subprocess.Popen(["xdg-open", info["url"]], start_new_session=True,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return {"ok": bool(info)}
 
     def rpc_forget_server(self, host):
@@ -984,6 +1039,10 @@ class RemoteHelpBackend:
         return self._change(lambda c: c["known"].pop(id, None))
 
     def rpc_setup_tailscale(self):
+        if WINDOWS:   # Tailscale's own Windows installer; sign in with the same account as your other PCs
+            import webbrowser
+            webbrowser.open("https://tailscale.com/download/windows")
+            return {"ok": True}
         from .setup import SetupBackend
         b = SetupBackend()
         b.emit = self.emit

@@ -20,6 +20,13 @@ async function load() {
   ts.classList.toggle('on', state.tailscale === 'on');
   $('no-ts').hidden = state.tailscale === 'on';
   $('ts-setup').textContent = state.tailscale === 'missing' ? 'Set up Tailscale' : 'Turn on Tailscale';
+  if (state.windows) {   // RemoteHelp.exe on Windows: you can help others; getting help needs DanteVera
+    document.querySelector('.tabs [data-tab="get"]').hidden = true;
+    $('s-browser').hidden = true;
+    $('ts-setup').textContent = 'Download Tailscale for Windows';
+    $('ts-setup').hidden = state.tailscale !== 'missing';   // installed but off: the text says to turn it on
+    $('ts-win').hidden = false;
+  }
   $('me').textContent = state.me;
   $('myip').textContent = state.ip ? ` (${state.ip} on Tailscale)` : '';
   const sw = $('accept');

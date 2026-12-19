@@ -261,10 +261,13 @@ def run_serve(app, bridge, port):
     def record(name, data):
         with cond:
             events.append({"name": name, "data": data})
+            if len(events) > 400:       # long-running (Remote Help for Windows): keep the recent ones
+                del events[:200]
+                offset[0] += 200
             cond.notify_all()
 
     bridge.listeners.append(record)
-    offset = [0]  # events are kept for the whole (short-lived) test session
+    offset = [0]
 
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *a, **kw):
@@ -291,6 +294,9 @@ def run_serve(app, bridge, port):
             if u.path == "/events":
                 since = int(parse_qs(u.query).get("since", ["0"])[0])
                 with cond:
+                    if since < 0:   # a page that just loaded: only events from now on, never old ones
+                        self._json({"events": [], "next": offset[0] + len(events)})
+                        return
                     if since >= len(events) + offset[0]:
                         cond.wait(timeout=20)
                     start = max(0, since - offset[0])

@@ -1,5 +1,11 @@
 # DanteVera changes
 
+## Update 19 · Remote Help for Windows
+- New: help a friend's DanteVera PC from a Windows PC. Download RemoteHelp.exe from
+  https://foxsamurai.github.io/DanteVera/remote-help/RemoteHelp.exe, install Tailscale for Windows with the same
+  account, open RemoteHelp.exe and pick your friend's PC. They still click Allow and see the red bar
+- Fixed: Remote Help in a web browser could drop the screen right after connecting
+
 ## Update 18 · signing out
 - Fixed: signing out showed a black screen with a blinking cursor. Now the login screen comes up
 - Fixed: setting up Tailscale said it couldn't tell which Linux this is. It now installs from Tailscale's own

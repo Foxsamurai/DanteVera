@@ -305,5 +305,44 @@ class FakeAppTest(unittest.TestCase):
             del os.environ["DV_FAKE"]
 
 
+
+class WindowsPartsTest(unittest.TestCase):
+    """Bits RemoteHelp.exe (Windows) relies on, checked here too."""
+
+    def test_key_without_openssl(self):
+        import importlib.util
+        if not importlib.util.find_spec("cryptography"):
+            self.skipTest("cryptography not installed")
+        import ssl
+        d = Path(tempfile.mkdtemp())
+        rh._make_cert(d / "cert.pem", d / "key.pem")
+        ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(d / "cert.pem", d / "key.pem")
+
+    def test_browser_page_gets_no_old_events(self):
+        import json as _json
+        import urllib.request
+        from dvapps import webapp
+
+        b = webapp.Bridge.__new__(webapp.Bridge)
+        b.listeners = []
+        port = 24898
+        threading.Thread(target=webapp.run_serve, args=("x", b, port), daemon=True).start()
+        for _ in range(50):
+            if b.listeners:
+                break
+            time.sleep(0.05)
+        b.listeners[0]("status", {"state": "connected", "url": "old"})
+        get = lambda since: _json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/events?since={since}", timeout=5))  # noqa: E731
+        for _ in range(50):
+            try:
+                fresh = get(-1)
+                break
+            except OSError:
+                time.sleep(0.1)
+        self.assertEqual(fresh["events"], [])          # a page that just loaded doesn't replay "connected"
+        b.listeners[0]("status", {"state": "ended"})
+        self.assertEqual([e["data"]["state"] for e in get(fresh["next"])["events"]], ["ended"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -32,6 +32,7 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   `dantevera-hyprbars`), `pcmanfm-qt.yml` (patched desktop: icons on screen 0 under Wayland,
   keyboard interactivity NONE), `taskbar.yml` (`dantevera-taskbar`, Waybar CFFI module with a "+N"
   overflow menu, ABI 1 for Waybar 0.12), `mousevera.yml` (MouseVera: package + Windows .exe),
+  `remotehelp-windows.yml` (RemoteHelp.exe for Windows),
   `dxvk.yml`, `iso.yml` (manual: builds the USB image, then boots it in QEMU and runs a self-test
   that must print `DV-SELFTEST: DONE PASS`). Shared concurrency group `publish` for site writers.
 - `packaging/publish-site.sh` keeps the 3 newest versions of each package on the site.
@@ -76,7 +77,13 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   layer-shell bar with Stop shows the whole session (if it can't show, the session ends). Screen + input =
   wayvnc on a private unix socket during the session only; the helper's app bridges it to noVNC (Debian
   `novnc`) on 127.0.0.1 with a token. Settings ~/.config/dantevera/remote-help.json (600), key in
-  ~/.local/share/dantevera/remote-help (700). Not yet: a Windows helper app (needs a build like MouseVera's).
+  ~/.local/share/dantevera/remote-help (700).
+  Windows helper: `remotehelp-windows/RemoteHelp.py` → RemoteHelp.exe (PyInstaller, built and put on the site at
+  /remote-help/RemoteHelp.exe by `remotehelp-windows.yml`; no signing key, not code-signed). It runs the same
+  backend in browser mode on 127.0.0.1:24873 (only "Help a friend"; getting help needs DanteVera), finds
+  tailscale.exe in Program Files, keeps settings in %APPDATA%\DanteVera, makes its key with `cryptography`
+  when there's no openssl, and bundles noVNC (pinned tarball + sha256 in the workflow). `--selftest` checks a build.
+  Browser-mode pages poll /events?since=-1 first so a reloaded page never replays an old "connected".
   The old open "Remote desktop" (wayvnc on Tailscale :5900, no password, no Allow) was removed in 042;
   `dantevera-quick remote` and Settings/Setup's Remote button now open Remote Help.
 - `dantevera-bar` (`dvapps/barkeeper.py`, tested by `tests/test_barkeeper.py`): the taskbar keeper. One per

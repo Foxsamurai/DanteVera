@@ -1,0 +1,114 @@
+# Remote Help for Windows: help a friend's DanteVera PC from a Windows PC (remotehelp-windows/).
+# Builds RemoteHelp.exe (Python + PyInstaller, with the Remote Help page and noVNC inside) and puts it
+# on the update site at /remote-help/RemoteHelp.exe. No signing key needed: it only adds a file.
+name: Remote Help for Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "remotehelp-windows/**"
+      - "config/includes.chroot/usr/lib/dantevera/dvapps/remotehelp.py"
+      - "config/includes.chroot/usr/lib/dantevera/dvapps/webapp.py"
+      - "config/includes.chroot/usr/lib/dantevera/apps/remote-help/**"
+      - "config/includes.chroot/usr/lib/dantevera/apps/shared/**"
+      - ".github/workflows/remotehelp-windows.yml"
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+env:
+  NOVNC_VER: "1.6.0"
+  NOVNC_SHA256: "5066103959ef4e9b10f37e5a148627360dd8414e4cf8a7db92bdbd022e728aaa"
+jobs:
+  build:
+    runs-on: windows-latest
+    outputs:
+      ver: ${{ steps.v.outputs.ver }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Version
+        id: v
+        run: echo "ver=$(tr -d '\r\n' < remotehelp-windows/VERSION).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+      - name: Tools
+        run: python -m pip install --quiet pyinstaller cryptography
+      - name: noVNC (the screen viewer)
+        run: |
+          set -e
+          curl -fsSL -o novnc.tar.gz "https://github.com/novnc/noVNC/archive/refs/tags/v$NOVNC_VER.tar.gz"
+          echo "$NOVNC_SHA256  novnc.tar.gz" | sha256sum -c -
+          tar -xzf novnc.tar.gz
+          mkdir -p build/novnc
+          cp -r "noVNC-$NOVNC_VER/core" "noVNC-$NOVNC_VER/vendor" "noVNC-$NOVNC_VER/LICENSE.txt" build/novnc/
+      - name: Check it works on Windows
+        env:
+          PYTHONPATH: config/includes.chroot/usr/lib/dantevera
+        run: |
+          python - <<'PY'
+          import os, ssl, tempfile, pathlib
+          os.environ["APPDATA"] = tempfile.mkdtemp()
+          from dvapps import remotehelp as rh, webapp  # noqa: F401
+          assert rh.WINDOWS
+          d = pathlib.Path(tempfile.mkdtemp())
+          rh._make_cert(d / "c.pem", d / "k.pem")
+          ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(d / "c.pem", d / "k.pem")
+          print("ok:", rh.config_path(), rh.key_dir())
+          PY
+      - name: Build RemoteHelp.exe
+        env:
+          VER: ${{ steps.v.outputs.ver }}
+        run: |
+          set -e
+          L=config/includes.chroot/usr/lib/dantevera
+          echo "VERSION = \"$VER\"" > remotehelp-windows/_version.py
+          python -m PyInstaller --noconfirm --onefile --name RemoteHelp --paths "$L" \
+            --hidden-import dvapps.webapp --hidden-import dvapps.remotehelp --hidden-import cryptography \
+            --add-data "$L/apps/remote-help;apps/remote-help" --add-data "$L/apps/shared;apps/shared" \
+            --add-data "build/novnc;novnc" remotehelp-windows/RemoteHelp.py
+          mkdir -p out && cp dist/RemoteHelp.exe out/
+          (cd out && sha256sum RemoteHelp.exe > RemoteHelp.exe.sha256)
+          ls -la out
+      - name: Smoke test the .exe
+        run: |
+          set -e
+          export APPDATA="$RUNNER_TEMP/appdata"
+          ./out/RemoteHelp.exe --selftest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: remotehelp-windows
+          path: out/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: remotehelp-windows
+          path: new
+      - name: Add to the update site
+        env:
+          VER: ${{ needs.build.outputs.ver }}
+        run: |
+          set -e
+          for try in 1 2 3 4 5; do
+            rm -rf site
+            git clone -q --depth 1 --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" site
+            mkdir -p site/remote-help
+            cp new/RemoteHelp.exe new/RemoteHelp.exe.sha256 site/remote-help/
+            echo "$VER" > site/remote-help/VERSION
+            git -C site add -A
+            git -C site -c user.name="DanteVera publisher" -c user.email="actions@users.noreply.github.com" commit -qm "Remote Help for Windows $VER"
+            git -C site push -q origin gh-pages && { ok=1; break; }
+            echo "The site changed meanwhile; trying again"; sleep $((try * 10))
+          done
+          [ "${ok:-}" ] || { echo "::error::Couldn't publish to the site"; exit 1; }
+          owner="${GITHUB_REPOSITORY_OWNER,,}"; repo="${GITHUB_REPOSITORY#*/}"
+          echo "Published Remote Help for Windows $VER: https://$owner.github.io/$repo/remote-help/RemoteHelp.exe" >> "$GITHUB_STEP_SUMMARY"

@@ -33,7 +33,7 @@ const DV = (() => {
   if (!native) {
     document.documentElement.classList.add('browser');
     document.addEventListener('DOMContentLoaded', () => document.body.classList.add('browser'));
-    let since = 0;
+    let since = -1;   // only events from now on (a reloaded page must not replay old ones)
     (async function poll() {
       for (;;) {
         try {
