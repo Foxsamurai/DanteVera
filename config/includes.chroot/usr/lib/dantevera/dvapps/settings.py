@@ -30,7 +30,7 @@ NAV = [
     ]),
     ("network", "Network & internet", "wifi", "Wi-Fi, airplane mode, Tailscale", [
         ("wifi", "Wi-Fi", "wifi", "Connect to a network"),
-        ("remote", "Tailscale & remote desktop", "phone", "Reach this PC from your other devices"),
+        ("remote", "Tailscale & Remote Help", "phone", "Reach this PC from your other devices"),
     ]),
     ("personalization", "Personalization", "look", "Background, colors, taskbar, Start, windows", [
         ("background", "Background", "look", "Wallpaper"),
@@ -62,7 +62,7 @@ KEYWORDS = {
     "mouse": "touchpad pointer speed scroll tap cursor",
     "printers": "print scanner scan",
     "wifi": "wireless internet network password",
-    "remote": "tailscale vnc rdp remote ssh",
+    "remote": "tailscale vnc rdp remote ssh remote help remote desktop screen share",
     "background": "wallpaper picture",
     "colors": "accent theme color red amber ice",
     "taskbar": "start pin bar top bottom super key search box google size small big large bigger smaller",
@@ -403,8 +403,9 @@ class SettingsBackend:
             row("Tailscale", "A private network for your devices: reach this PC from your phone or anywhere, securely.",
                 buttons(("Install" if not ts["installed"] else "Turn off" if ts["on"] else "Turn on", "setup", "tailscale", not ts["on"])),
                 ok("On") if ts["on"] else None),
-            row("Remote desktop", "See and control this PC from your other devices. Only listens on Tailscale.",
-                buttons(("Stop" if st["remote"] else "Start", "setup", "remote")), ok("On · port 5900") if st["remote"] else None),
+            row("Remote Help", "Let a friend on your Tailscale see and use this PC to help you. You always choose Allow or Deny, "
+                "and a red bar with Stop shows while they're connected.",
+                buttons(("Open Remote Help", "setup", "remote")), ok("Friends can ask") if st["remote"] else None),
             row("Connect to another PC", "Windows (RDP), VNC or SSH.", buttons(("Open Remmina", "setup", "remmina"))),
         ]}]
 

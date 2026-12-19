@@ -69,8 +69,8 @@ function sections(s) {
       ['Tailscale', 'Private network for your devices: reach this PC from your phone or anywhere, securely.',
         () => (!s.tailscale.installed ? null : s.tailscale.on ? { text: 'On', cls: 'ok' } : { text: 'Off', cls: 'warn' }),
         [[!s.tailscale.installed ? 'Install' : s.tailscale.on ? 'Turn off' : 'Turn on', 'tailscale']]],
-      ['Remote desktop', 'See and control this PC from your other devices. Only listens on Tailscale.',
-        () => (s.remote ? { text: 'On · port 5900', cls: 'ok' } : null), [[s.remote ? 'Stop' : 'Start', 'remote'], ['Connect to another PC', 'remmina']]],
+      ['Remote Help', 'Let a friend see and use this PC to help you, or help them. They always choose Allow or Deny, and see a red bar with Stop.',
+        () => (s.remote ? { text: 'Friends can ask', cls: 'ok' } : null), [['Open Remote Help', 'remote'], ['Connect to another PC', 'remmina']]],
       ['Phone', 'Notifications, files and clipboard between your phone and PC (KDE Connect).', () => null, [['Pair', 'phone']]],
     ]],
     ['You', [

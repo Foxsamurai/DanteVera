@@ -56,7 +56,7 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
     `dantevera-desktop` runs it when `desktop_engine` is "dantevera" (default) and falls back to the
     patched pcmanfm-qt ("pcmanfm") if it fails. Test look: `dantevera-icons --window` under Xvfb.
   - `etc/skel/`: default user config. `usr/share/dantevera/migrations/NNN-*.sh`: per-user
-    migrations run at login by `dantevera-migrate` (newest: 041). They run under `set -e`;
+    migrations run at login by `dantevera-migrate` (newest: 042). They run under `set -e`;
     `dv_refresh FILE` replaces a user's copy only if it still matches a past default. Never
     `dv_refresh` files that `dantevera-desk` generates. Harmless pkill/pgrep need `|| true`.
 - `config/hooks/live/*.hook.chroot`: image build hooks (0065 autologin session in Calamares, 0070
@@ -77,6 +77,8 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   wayvnc on a private unix socket during the session only; the helper's app bridges it to noVNC (Debian
   `novnc`) on 127.0.0.1 with a token. Settings ~/.config/dantevera/remote-help.json (600), key in
   ~/.local/share/dantevera/remote-help (700). Not yet: a Windows helper app (needs a build like MouseVera's).
+  The old open "Remote desktop" (wayvnc on Tailscale :5900, no password, no Allow) was removed in 042;
+  `dantevera-quick remote` and Settings/Setup's Remote button now open Remote Help.
 - `dantevera-bar` (`dvapps/barkeeper.py`, tested by `tests/test_barkeeper.py`): the taskbar keeper. One per
   sign-in (flock in XDG_RUNTIME_DIR), closes other Waybars and old keepers, restarts Waybar if it
   closes or if Hyprland's `j/layers` shows two `waybar` layers on one screen; ends with its Hyprland.

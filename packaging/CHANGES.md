@@ -5,6 +5,8 @@
 - Your friend always chooses Allow or Deny first (or "Always allow" for your PCs). While you're connected, a red bar
   at the top of their screen shows it, with a Stop button
 - Encrypted, with each PC's key remembered; no passwords. Works in the app's window or your web browser
+- The old Remote desktop switch is gone: it let anyone on your Tailscale in without asking. If it was on, it's
+  turned off; Settings → Tailscale & Remote Help opens Remote Help instead
 
 ## Update 16 · one taskbar
 - Fixed: sometimes two taskbars showed on one screen right after start-up. Only one can run now, and

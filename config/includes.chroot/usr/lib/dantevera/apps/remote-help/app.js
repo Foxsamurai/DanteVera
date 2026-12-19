@@ -104,4 +104,5 @@ $('s-next').addEventListener('click', () => call('next_screen'));
 $('s-browser').addEventListener('click', () => call('open_browser'));
 $('s-full').addEventListener('click', () => { const v = $('view'); (v.requestFullscreen || v.webkitRequestFullscreen).call(v); });
 
+if (new URLSearchParams(location.search).get('tab') === 'get') show('get');
 load().then(() => { if (state.session) { $('view').src = state.session.url; $('s-name').textContent = `Connected to ${state.session.friend}`; show('session'); } else peers(); });

@@ -11,6 +11,15 @@ from pathlib import Path
 
 from . import desk
 
+
+def _remote_help_accepts():
+    """Remote Help lets friends on Tailscale ask to help (they still need this PC's Allow)."""
+    p = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "dantevera" / "remote-help.json"
+    try:
+        return json.loads(p.read_text()).get("accept", True) is not False
+    except (OSError, ValueError, AttributeError):
+        return True
+
 HOME = Path.home()
 CFG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
@@ -164,7 +173,7 @@ class SetupBackend:
         auto = 'Unattended-Upgrade "1"' in read(PERIODIC)
         tailscale = shutil.which("tailscale") is not None
         ts_on = tailscale and sh(["tailscale", "status"], 5)[0] == 0
-        remote = sh(["pgrep", "-u", str(os.getuid()), "-x", "wayvnc"])[0] == 0
+        remote = _remote_help_accepts()
         dictation = (DATA / "dantevera/whisper/bin/python").exists()
         _c, sb = sh(["mokutil", "--sb-state"])
         fp_out = sh(["fprintd-list", os.environ.get("USER", "")], 5)[1].lower() if shutil.which("fprintd-list") else ""
@@ -404,13 +413,10 @@ curl -fsSL https://tailscale.com/install.sh | sh && echo && echo "Now sign in: a
                 return self._terminal(key, "Tailscale", script, lambda: fake_set(tailscale={"installed": True, "on": True}))
             script = "sudo tailscale down && echo 'Tailscale off.'" if st["on"] else "sudo tailscale up"
             return self._terminal(key, "Tailscale", script, lambda: fake_set(tailscale={"installed": True, "on": not st["on"]}))
-        if key == "remote":
-            if self.fake:
-                fake_set(remote=not fs["remote"])
-                self.emit("changed", {"key": key})
-                return {"ok": True}
-            subprocess.run(["dantevera-quick", "remote"])
-            self.emit("changed", {"key": key})
+        if key == "remote":  # Remote Help, on its "Get help" page
+            if not self.fake:
+                subprocess.Popen(["dantevera-remote-help"], env=dict(os.environ, DV_APP_QUERY="tab=get"),
+                                 start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return {"ok": True}
         if key == "fingerprint":
             script = """echo "Touch your fingerprint reader when asked, several times."

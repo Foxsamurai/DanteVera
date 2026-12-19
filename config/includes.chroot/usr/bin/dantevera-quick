@@ -90,19 +90,14 @@ case "${1:-}" in
         if tailscale status >/dev/null 2>&1; then dantevera-terminal --title Tailscale -e bash -lc "sudo tailscale down; sleep 1"
         else dantevera-terminal --title Tailscale -e bash -lc "sudo tailscale up; echo; read -rp 'Press Enter to close' _"; fi
         pkill -RTMIN+10 waybar ;;
-    remote-state) pgrep -u "$USER" -x wayvnc >/dev/null && echo true || echo false ;;
+    # The old "Remote desktop" (an open wayvnc on port 5900, no password, no Allow question) is gone:
+    # Remote Help does it safely. These stop an old one that's still running, then open Remote Help.
+    remote-state) echo false ;;
     remote-set|remote)
-        if pgrep -u "$USER" -x wayvnc >/dev/null; then
-            pkill -u "$USER" -x wayvnc; notify-send -i dantevera "Remote desktop" "Off."
-        else
-            ip=$(tailscale ip -4 2>/dev/null | head -1)
-            if [[ -z "$ip" ]]; then
-                notify-send -i dantevera "Remote desktop" "Turn on Tailscale first. Remote desktop only listens on your private Tailscale network."
-                exit 1
-            fi
-            setsid wayvnc "$ip" 5900 >/dev/null 2>&1 &
-            notify-send -i dantevera "Remote desktop" "On. Connect from your Tailscale devices to $ip:5900 (VNC)."
-        fi ;;
+        for pid in $(pgrep -u "$USER" -x wayvnc || true); do
+            tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q -- --unix-socket || kill "$pid" 2>/dev/null || true
+        done
+        DV_APP_QUERY=tab=get setsid dantevera-remote-help >/dev/null 2>&1 & ;;
     airplane-state) airplane_state ;;
     airplane-set)
         if [[ "$(want "$(airplane_state)")" == true ]]; then nmcli radio all off; bluetoothctl power off >/dev/null 2>&1
