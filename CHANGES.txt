@@ -109,3 +109,4 @@
 2026-12-18 1.1.24 Desktop: DanteVera's own desktop icons (dantevera-icons) on every screen
 2026-12-19 1.1.25 Taskbar: never two bars on one screen (one keeper per sign-in, closes extra Waybars, watchdog restarts a doubled bar)
 2026-12-19 1.1.26 Remote Help: see and use a friend's DanteVera PC over Tailscale (Allow/Deny, red bar with Stop, pinned keys)
+2026-12-19 1.1.27 Remote desktop: remove the open wayvnc on Tailscale :5900 (no password, no Allow); open Remote Help instead
