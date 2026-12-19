@@ -2,6 +2,8 @@
 
 ## Update 18 · signing out
 - Fixed: signing out showed a black screen with a blinking cursor. Now the login screen comes up
+- Fixed: setting up Tailscale said it couldn't tell which Linux this is. It now installs from Tailscale's own
+  Debian package source
 
 ## Update 17 · Remote Help
 - New app: Remote Help (Start → Remote Help). See and use a friend's DanteVera PC to help them, over Tailscale

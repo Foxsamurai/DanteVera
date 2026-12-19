@@ -405,10 +405,21 @@ sudo apt update && sudo apt install -y -t trixie-backports linux-image-amd64 lin
         if key == "tailscale":
             st = self.rpc_state()["tailscale"]
             if not st["installed"]:
-                script = """echo "Installing Tailscale from tailscale.com (their official installer)."
-echo "It adds Tailscale's own package source, so it updates with the rest of DanteVera."
+                # Tailscale's own install.sh only knows ID=debian, and DanteVera's os-release says
+                # ID=dantevera, so do what it does on Debian: add their package source and install.
+                script = """echo "Installing Tailscale from Tailscale's own Debian package source."
+echo "It's added to your package sources, so it updates with the rest of DanteVera."
 echo
-curl -fsSL https://tailscale.com/install.sh | sh && echo && echo "Now sign in: a link appears below. Open it on any device." && sudo tailscale up
+set -o pipefail
+. /etc/os-release; codename="${VERSION_CODENAME:-trixie}"
+base="https://pkgs.tailscale.com/stable/debian/$codename"
+sudo mkdir -p --mode=0755 /usr/share/keyrings \\
+&& curl -fsSL "$base.noarmor.gpg" | sudo tee /usr/share/keyrings/tailscale-archive-keyring.gpg >/dev/null \\
+&& curl -fsSL "$base.tailscale-keyring.list" | sudo tee /etc/apt/sources.list.d/tailscale.list >/dev/null \\
+&& sudo chmod 0644 /usr/share/keyrings/tailscale-archive-keyring.gpg /etc/apt/sources.list.d/tailscale.list \\
+&& sudo apt-get update && sudo apt-get install -y tailscale tailscale-archive-keyring \\
+&& sudo systemctl enable --now tailscaled \\
+&& echo && echo "Now sign in: a link appears below. Open it on any device." && sudo tailscale up
 """
                 return self._terminal(key, "Tailscale", script, lambda: fake_set(tailscale={"installed": True, "on": True}))
             script = "sudo tailscale down && echo 'Tailscale off.'" if st["on"] else "sudo tailscale up"

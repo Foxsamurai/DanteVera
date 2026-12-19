@@ -104,6 +104,8 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   saves wdisplays' arrangement into DanteVera settings).
 - The Start menu must not resend all icons on every open (megabytes with many games → freezes).
 - Snapshots (Timeshift) before apt fill small disks; `snapshot-before-apt` skips them under 5 GB/10%.
+- /etc/os-release says ID=dantevera (ID_LIKE=debian). Vendor install scripts that only check ID (Tailscale's
+  install.sh: "Couldn't determine what kind of Linux is running") fail: add their Debian apt source directly.
 - Vera with Gemini: send back each tool call's `extra_content` (thought signature) or Gemini returns 400.
 - Vera Auto mode sends everything but private things to the cloud on PCs without a GPU.
 - Two taskbars on one screen at start-up (Surface, Dec 2026): the old bash keeper's "already running?"
