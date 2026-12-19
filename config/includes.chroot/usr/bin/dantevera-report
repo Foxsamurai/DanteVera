@@ -20,6 +20,8 @@ for c in json.load(sys.stdin):
     print("  %-28s %-9s %-11s %s" % (c.get("class") or "?", kind, fs, c["workspace"]["name"]))'
 echo "Window helper log (last lines):"
 tail -n 12 "${XDG_RUNTIME_DIR:-/tmp}/dantevera-wm.log" 2>/dev/null | sed 's/^/  /'
+echo "Taskbar keeper log (last lines):"
+tail -n 8 "${XDG_RUNTIME_DIR:-/tmp}/dantevera-bar.log" 2>/dev/null | sed 's/^/  /'
 echo "Panels and layers on screen:"
 hyprctl layers -j 2>/dev/null | python3 -c '
 import json, sys

@@ -1,5 +1,9 @@
 # DanteVera changes
 
+## Update 16 · one taskbar
+- Fixed: sometimes two taskbars showed on one screen right after start-up. Only one can run now, and
+  if a second one ever appears it is closed by itself within a few seconds
+
 ## Update 15 · DanteVera's own desktop icons
 - A new desktop, made for DanteVera: icons on every screen. The main screen shows your Desktop folder;
   screen 2 shows the "Screen 2" folder inside it, and so on. Drag an icon to another screen to move it there.

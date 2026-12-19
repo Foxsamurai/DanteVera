@@ -68,6 +68,10 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   /dev/input and injects via uinput; Windows uses low-level hooks + SendInput; TLS with pinned certs;
   ports 24860/tcp, 24861/udp, UI 127.0.0.1:24862). `go test -race ./...` runs a full crossing.
 - `taskbar/`: the Waybar taskbar module (C, GTK3, json-glib).
+- `dantevera-bar` (`dvapps/barkeeper.py`, tested by `tests/test_barkeeper.py`): the taskbar keeper. One per
+  sign-in (flock in XDG_RUNTIME_DIR), closes other Waybars and old keepers, restarts Waybar if it
+  closes or if Hyprland's `j/layers` shows two `waybar` layers on one screen; ends with its Hyprland.
+  `dantevera-bar --status` shows bars per screen; its log is in dantevera-report.
 
 ## Things learned the hard way
 - Hyprland: if a focused layer surface has keyboard interactivity other than NONE, new windows don't
@@ -86,6 +90,9 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
 - Snapshots (Timeshift) before apt fill small disks; `snapshot-before-apt` skips them under 5 GB/10%.
 - Vera with Gemini: send back each tool call's `extra_content` (thought signature) or Gemini returns 400.
 - Vera Auto mode sends everything but private things to the cloud on PCs without a GPU.
+- Two taskbars on one screen at start-up (Surface, Dec 2026): the old bash keeper's "already running?"
+  check was racy and an old keeper could outlive its Hyprland and attach a Waybar to the next one.
+  Never start Waybar directly; go through `dantevera-bar`. Reloading with `pkill -SIGUSR2 -x waybar` is fine.
 
 ## Dante's machines
 - Surface Book 2 (i5-7300U, 8 GB, HD 620, 3000x2000 at scale 2, dual boot with BitLocker Windows).
@@ -97,3 +104,6 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
 `python3 -m unittest discover -s tests`, pyflakes on changed Python, `node --check` on changed JS, shellcheck on shell scripts, `bash -n` on
 hooks, apps in demo mode (`DV_FAKE=1`) where possible, migrations simulated in order on a temp HOME.
 Things that need real hardware (Hyprland, NVIDIA, Wi-Fi) can't be tested here: say so to Dante.
+On Dante's Windows PC: WSL Ubuntu runs the Linux-only tests (copy the repo to /tmp and strip CRLF first:
+git has core.autocrlf=true there); `pip install --user pyflakes shellcheck-py` gives pyflakes and shellcheck.
+There is no `gh`: use curl on the REST API.
