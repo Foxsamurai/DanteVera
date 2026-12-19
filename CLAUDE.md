@@ -89,6 +89,10 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   get keyboard focus. Layers (desktop, bars) must stay NONE unless actively used. dantevera-icons
   goes ON_DEMAND only while the pointer is on it / it's in use, and back to NONE on Hyprland's
   activewindow/openwindow events (focusing the new window), Escape, or launching something.
+- Signing out of Hyprland left a black screen with a blinking cursor: SDDM starts its login screen on
+  another VT but doesn't switch to it. `/usr/lib/dantevera/after-signout` (pam_exec close_session in
+  /etc/pam.d/sddm and sddm-autologin, added by postinst) activates the greeter's logind session, or
+  restarts SDDM if none comes up; it does nothing while shutting down.
 - Hyprland's `vfr` skips frames; Calamares waited on them (Install button invisible until a redraw),
   so `install.py` turns vfr off in the live session.
 - Hyprland has no InputCapture/RemoteDesktop portal: Deskflow and most remote-control tools can't

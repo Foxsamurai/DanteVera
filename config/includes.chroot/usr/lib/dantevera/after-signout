@@ -1,0 +1,55 @@
+#!/bin/sh
+# After you sign out, show the login screen (not a black screen with a blinking cursor).
+#
+# Runs as root when a desktop session ends: SDDM's PAM files call it (pam_exec, close_session; the
+# package's postinst adds the line). SDDM starts its login screen on its own screen (VT) but does
+# not always switch to it after a Wayland session like Hyprland ends, so the old session's empty
+# text screen stays in front. This waits for the login screen and switches to it. If no login screen
+# comes up at all (it crashed), SDDM is restarted once. Nothing happens while the PC shuts down.
+#   after-signout          (from PAM) start the watcher in the background and return at once
+#   after-signout --watch  the watcher
+set -u
+LOGINCTL="${DV_LOGINCTL:-loginctl}"
+SYSTEMCTL="${DV_SYSTEMCTL:-systemctl}"
+TRIES="${DV_TRIES:-40}"     # half-seconds to wait for the login screen
+
+prop() { "$LOGINCTL" show-session "$1" -p "$2" --value 2>/dev/null; }
+
+stopping() {
+    case "$("$SYSTEMCTL" is-system-running 2>/dev/null)" in stopping) return 0 ;; esac
+    "$SYSTEMCTL" list-jobs --no-legend 2>/dev/null | grep -Eq '(shutdown|reboot|poweroff|halt)\.target'
+}
+
+if [ "${1:-}" = "--watch" ]; then
+    i=0
+    while [ "$i" -lt "$TRIES" ]; do
+        i=$((i + 1))
+        sleep 0.5
+        stopping && exit 0
+        greeter=""
+        busy=""
+        for s in $("$LOGINCTL" list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+            [ "$(prop "$s" Seat)" = seat0 ] || continue
+            [ "$(prop "$s" State)" = closing ] && continue
+            case "$(prop "$s" Class)" in
+                greeter) greeter="$s" ;;
+                user) [ "$(prop "$s" Active)" = yes ] && busy="$s" ;;
+            esac
+        done
+        [ -n "$busy" ] && exit 0                # someone is signed in again (or still): leave it
+        if [ -n "$greeter" ]; then
+            [ "$(prop "$greeter" Active)" = yes ] || "$LOGINCTL" activate "$greeter" 2>/dev/null
+            exit 0
+        fi
+    done
+    # No login screen came up: start SDDM again (once), unless the PC is shutting down.
+    stopping && exit 0
+    "$SYSTEMCTL" is-active --quiet sddm && "$SYSTEMCTL" restart sddm
+    exit 0
+fi
+
+[ "${PAM_TYPE:-close_session}" = close_session ] || exit 0
+[ "${PAM_USER:-}" = sddm ] && exit 0          # the login screen's own session
+command -v "$LOGINCTL" >/dev/null 2>&1 || exit 0
+setsid -f "$0" --watch </dev/null >/dev/null 2>&1
+exit 0

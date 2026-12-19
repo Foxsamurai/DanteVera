@@ -16,6 +16,12 @@ if [ "$1" = configure ]; then
     systemctl enable dantevera-snapshots-setup.service dantevera-firewall-setup.service dantevera-dualboot.service >/dev/null 2>&1 || true
     systemctl enable --now dantevera-check-updates.timer >/dev/null 2>&1 || true
     systemctl restart systemd-binfmt >/dev/null 2>&1 || true
+    # After signing out, show the login screen (SDDM didn't always switch to it: black screen with a cursor).
+    for f in /etc/pam.d/sddm /etc/pam.d/sddm-autologin; do
+        if [ -f "$f" ] && ! grep -q dantevera/after-signout "$f"; then
+            echo "session optional pam_exec.so quiet type=close_session /usr/lib/dantevera/after-signout" >> "$f"
+        fi
+    done
     # Remote Help (port 24870) answers only on the Tailscale network; let it through the firewall there.
     if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "^Status: active"; then
         ufw allow in on tailscale0 to any port 24870 proto tcp comment 'DanteVera Remote Help (Tailscale only)' >/dev/null 2>&1 || true
