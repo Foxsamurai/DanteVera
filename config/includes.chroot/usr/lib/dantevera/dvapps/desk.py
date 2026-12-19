@@ -242,6 +242,8 @@ def desktop_conf(s, monitors):
             "# Warns when the disk is nearly full", "exec-once = dantevera-disk-check", "",
             "# MouseVera (one mouse and keyboard for two computers), if it's installed and set to start",
             "exec-once = sh -c 'command -v mousevera >/dev/null && exec mousevera --background --if-enabled'", "",
+            "# Remote Help: answers when someone on your Tailscale asks to help you (you choose Allow or Deny)",
+            "exec-once = dantevera-remote-help --daemon", "",
             "# A window that asks for attention when it opens (a terminal from the Store, a game) gets it",
             "misc {", "    focus_on_activate = true", "}", "",
             "# The pointer stays where you left it when a window opens or gets focus", "cursor {",

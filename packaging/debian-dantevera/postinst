@@ -16,6 +16,10 @@ if [ "$1" = configure ]; then
     systemctl enable dantevera-snapshots-setup.service dantevera-firewall-setup.service dantevera-dualboot.service >/dev/null 2>&1 || true
     systemctl enable --now dantevera-check-updates.timer >/dev/null 2>&1 || true
     systemctl restart systemd-binfmt >/dev/null 2>&1 || true
+    # Remote Help (port 24870) answers only on the Tailscale network; let it through the firewall there.
+    if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "^Status: active"; then
+        ufw allow in on tailscale0 to any port 24870 proto tcp comment 'DanteVera Remote Help (Tailscale only)' >/dev/null 2>&1 || true
+    fi
     # A PC with Clover on its EFI partition gets "Clover" in the boot menu.
     if [ -x /etc/grub.d/35_dantevera_clover ] && command -v update-grub >/dev/null \
        && find /boot/efi/EFI -maxdepth 2 -iname 'cloverx64.efi' 2>/dev/null | grep -q . \

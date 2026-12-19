@@ -1,5 +1,11 @@
 # DanteVera changes
 
+## Update 17 · Remote Help
+- New app: Remote Help (Start → Remote Help). See and use a friend's DanteVera PC to help them, over Tailscale
+- Your friend always chooses Allow or Deny first (or "Always allow" for your PCs). While you're connected, a red bar
+  at the top of their screen shows it, with a Stop button
+- Encrypted, with each PC's key remembered; no passwords. Works in the app's window or your web browser
+
 ## Update 16 · one taskbar
 - Fixed: sometimes two taskbars showed on one screen right after start-up. Only one can run now, and
   if a second one ever appears it is closed by itself within a few seconds

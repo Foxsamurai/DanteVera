@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Remote Help</title>
+<link rel="stylesheet" href="../shared/dv.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <img class="logo" src="../shared/lens-mark.svg" alt="">
+    <h1>Remote Help</h1>
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="help" class="on">Help a friend</button>
+      <button type="button" role="tab" data-tab="get">Get help</button>
+    </nav>
+    <span class="grow"></span>
+    <span class="ts" id="ts"></span>
+  </header>
+  <main class="main">
+    <!-- Help a friend: pick their PC, wait for Allow, then their screen fills the window -->
+    <section id="help" class="tab scroll pad">
+      <div id="no-ts" class="notice" hidden>
+        <b>Tailscale is needed on both PCs.</b>
+        <p>It's a free private network that connects your PCs over the internet, encrypted. Set it up here, then on your friend's PC
+          (when it shows a sign-in link there, open it on your phone and sign in with <i>your</i> Tailscale account, so their PC joins your network).</p>
+        <button type="button" class="primary" id="ts-setup">Set up Tailscale</button>
+      </div>
+      <div id="pick">
+        <p class="intro">Your friend's PC asks them first: nothing is shared until they click <b>Allow</b>. They see a red bar the whole time and can stop it with one click.</p>
+        <div class="row head"><span class="lbl">Computers on your Tailscale</span><span class="grow"></span>
+          <button type="button" id="refresh">Refresh</button></div>
+        <div id="peers" class="peers"><p class="muted">Looking…</p></div>
+        <div class="row manual">
+          <input id="host" type="text" placeholder="Or type a Tailscale name or address (100.x.y.z)" aria-label="Computer to help">
+          <button type="button" id="go">Help</button>
+        </div>
+      </div>
+      <div id="wait" class="wait" hidden>
+        <div class="big" id="wait-title">Asking…</div>
+        <p id="wait-text"></p>
+        <div class="code" id="code"></div>
+        <p class="muted" id="code-hint">Tell your friend this code. Their screen shows the same one.</p>
+        <button type="button" id="cancel">Cancel</button>
+      </div>
+    </section>
+    <section id="session" class="tab session" hidden>
+      <div class="sbar">
+        <span class="live">●</span><span id="s-name"></span><span class="grow"></span>
+        <button type="button" id="s-next" title="Show their next screen (if they have more than one)">Next screen</button>
+        <button type="button" id="s-full">Full screen</button>
+        <button type="button" id="s-browser" title="Open the same view in your web browser">Open in browser</button>
+        <button type="button" class="primary" id="s-end">End</button>
+      </div>
+      <iframe id="view" title="Your friend's screen" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
+    </section>
+    <!-- Get help: may others ask, and which PCs come in without asking -->
+    <section id="get" class="tab scroll pad" hidden>
+      <div class="row setting">
+        <div><b>Let people on my Tailscale ask to help me</b>
+          <p class="muted">When someone asks, you choose <b>Allow</b> or <b>Deny</b>. Only computers on your own Tailscale network can ask.</p></div>
+        <span class="grow"></span><button type="button" class="switch" id="accept" role="switch" aria-label="Let people ask to help me"><span></span></button>
+      </div>
+      <p class="intro">This PC is <b id="me"></b><span id="myip"></span>.</p>
+      <div class="lbl">Computers that helped you</div>
+      <p class="muted">“Always allow” lets that PC connect without asking (its key is pinned, so no other PC can pretend to be it). You still see the red bar with Stop.</p>
+      <div id="helpers" class="helpers"></div>
+      <p class="muted small" id="daemon-note" hidden>Remote Help starts listening the next time you sign in.</p>
+    </section>
+  </main>
+</div>
+<script src="../shared/dv.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

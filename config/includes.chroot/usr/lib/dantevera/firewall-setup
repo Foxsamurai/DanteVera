@@ -7,5 +7,6 @@ ufw default allow outgoing
 ufw allow 1714:1764/tcp comment 'KDE Connect'
 ufw allow 1714:1764/udp comment 'KDE Connect'
 ufw allow 5353/udp comment 'mDNS (printers, devices)'
+ufw allow in on tailscale0 to any port 24870 proto tcp comment 'DanteVera Remote Help (Tailscale only)'
 ufw --force enable
 mkdir -p /var/lib/dantevera && touch /var/lib/dantevera/firewall-done

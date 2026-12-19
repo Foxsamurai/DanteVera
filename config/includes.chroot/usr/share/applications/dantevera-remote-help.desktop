@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Remote Help
+GenericName=Remote Help
+Comment=See and use a friend's PC to help them, or let a friend help you
+Exec=dantevera-remote-help
+Icon=preferences-desktop-remote-desktop
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=remote;help;support;screen share;control;vnc;getscreen;teamviewer;anydesk;friend;

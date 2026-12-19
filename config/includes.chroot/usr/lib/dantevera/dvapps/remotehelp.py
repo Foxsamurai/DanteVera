@@ -1,0 +1,1024 @@
+"""Remote Help: see and use a friend's DanteVera PC to help them, like getscreen.me.
+
+How it fits together (both PCs are on the same Tailscale network):
+
+  helper's PC (the app)                         friend's PC (dantevera-remote-help --daemon)
+  -------------------------                     ---------------------------------------------
+  "Help" -> TLS to friend:24870  ----------->   listens only on its Tailscale address
+            pins the friend's key (first use)   asks "X wants to help you: Allow / Deny"
+            proves who it is (pairing secret)   (or lets a trusted PC in without asking)
+  noVNC in the app or a browser  <==========>   wayvnc on a private socket: the screen, and
+  (127.0.0.1 only, with a token)   frames       mouse/keyboard via Hyprland's virtual input
+                                                a red bar with Stop while connected
+
+- Encryption: TLS 1.3 inside Tailscale's WireGuard. The friend's key is pinned the first time;
+  if it changes, the app refuses and says so. The helper proves itself with a secret the friend's
+  PC gave it after the first Allow (HMAC over a fresh nonce), so "Always allow" can't be faked.
+- Nothing is shared until the friend clicks Allow (or has marked the PC "Always allow"). wayvnc
+  runs only during a session, on a socket only this user can open, and stops with it.
+- No passwords anywhere. Keys and secrets live in files only you can read (mode 600).
+- DV_FAKE=1: the app pretends (two friends' PCs, a pretend session).
+
+Wire format, both ways: frames of [type 1 byte][length 4 bytes][data]; type 0 = screen data
+(VNC), type 1 = a JSON control message.
+"""
+import hashlib
+import hmac
+import json
+import os
+import platform
+import queue
+import secrets
+import select
+import shutil
+import socket
+import ssl
+import struct
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+PORT = 24870
+VERSION = 1
+DATA, CTRL = 0, 1
+MAX_FRAME = 1 << 20
+ASK_TIMEOUT = 60
+DENY_PAUSE = 30            # after a Deny, the same address can't ask again for this long
+NOVNC_DIRS = ("/usr/share/novnc",)
+
+
+def apps_dir():
+    return os.environ.get("DV_APPS_DIR", "/usr/lib/dantevera/apps")
+
+
+def _home():
+    return Path(os.environ.get("HOME") or Path.home())
+
+
+def config_path():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or _home() / ".config") / "dantevera" / "remote-help.json"
+
+
+def key_dir():
+    return Path(os.environ.get("XDG_DATA_HOME") or _home() / ".local/share") / "dantevera" / "remote-help"
+
+
+def runtime_dir():
+    d = os.environ.get("XDG_RUNTIME_DIR")
+    if d:
+        return Path(d)
+    return Path(os.environ.get("TEMP", "/tmp"))
+
+
+def my_name():
+    return os.environ.get("DV_RH_NAME") or platform.node() or "a DanteVera PC"
+
+
+# ------------------------------------------------------------------ settings (mode 600)
+DEFAULTS = {"accept": True,      # people on my Tailscale may ask to help me (I always choose)
+            "known": {},         # helpers my PC has let in: id -> {name, secret, always}
+            "id": "",            # who I am when I help someone
+            "secrets": {},       # friend's key fingerprint -> the secret it gave me
+            "servers": {}}       # friend's address -> key fingerprint (pinned the first time)
+
+_cfg_lock = threading.Lock()
+
+
+def load_cfg(path=None):
+    path = path or config_path()
+    try:
+        c = json.loads(Path(path).read_text())
+        if not isinstance(c, dict):
+            c = {}
+    except (OSError, ValueError):
+        c = {}
+    out = {k: (c.get(k) if isinstance(c.get(k), type(v)) else (dict(v) if isinstance(v, dict) else v))
+           for k, v in DEFAULTS.items()}
+    if not out["id"]:
+        out["id"] = secrets.token_hex(16)
+        save_cfg(out, path)
+    return out
+
+
+def save_cfg(c, path=None):
+    path = Path(path or config_path())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(c, f, indent=2)
+    os.replace(tmp, path)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+
+
+def update_cfg(fn, path=None):
+    with _cfg_lock:
+        c = load_cfg(path)
+        fn(c)
+        save_cfg(c, path)
+        return c
+
+
+# ------------------------------------------------------------------ keys
+def ensure_cert(d=None):
+    """This PC's own key and certificate (made once with openssl, kept in a mode-700 folder)."""
+    d = Path(d or key_dir())
+    cert, key = d / "cert.pem", d / "key.pem"
+    if cert.exists() and key.exists():
+        return cert, key
+    d.mkdir(parents=True, exist_ok=True)
+    os.chmod(d, 0o700)
+    old = os.umask(0o077)
+    try:
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+                        "-nodes", "-keyout", str(key), "-out", str(cert), "-days", "7300",
+                        "-subj", "/CN=DanteVera Remote Help"], check=True, capture_output=True, timeout=30)
+    finally:
+        os.umask(old)
+    return cert, key
+
+
+def fingerprint(der):
+    return hashlib.sha256(der).hexdigest()
+
+
+def pair_code(server_fp, client_id):
+    """Six digits both screens show, so you can check you reached the right PC."""
+    n = int(hashlib.sha256(f"{server_fp}:{client_id}".encode()).hexdigest()[:10], 16) % 1_000_000
+    return f"{n // 1000:03d} {n % 1000:03d}"
+
+
+def proof(secret, nonce):
+    return hmac.new(bytes.fromhex(secret), bytes.fromhex(nonce), hashlib.sha256).hexdigest()
+
+
+def server_context(cert, key):
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    ctx.load_cert_chain(str(cert), str(key))
+    return ctx
+
+
+def client_context():
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE   # self-made keys: we pin the fingerprint ourselves
+    return ctx
+
+
+# ------------------------------------------------------------------ frames
+def pack(kind, data):
+    if isinstance(data, dict):
+        data = json.dumps(data).encode()
+    return struct.pack(">BI", kind, len(data)) + data
+
+
+class Frames:
+    """Collects bytes and hands back whole frames. .pending holds frames that arrived during the
+    handshake behind a control message (the screen's first bytes can come right after "ok")."""
+    def __init__(self):
+        self.buf = b""
+        self.pending = []
+
+    def feed(self, data):
+        self.buf += data
+        out = []
+        while len(self.buf) >= 5:
+            kind, n = struct.unpack(">BI", self.buf[:5])
+            if n > MAX_FRAME or kind not in (DATA, CTRL):
+                raise ValueError("bad frame")
+            if len(self.buf) < 5 + n:
+                break
+            body, self.buf = self.buf[5:5 + n], self.buf[5 + n:]
+            if kind == CTRL:
+                try:
+                    body = json.loads(body)
+                except ValueError:
+                    raise ValueError("bad control message")
+            out.append((kind, body))
+        return out
+
+
+def _recv_ctrl(sock, frames, timeout):
+    """Wait for the next control message (handshake only: no screen data flows yet)."""
+    end = time.monotonic() + timeout
+    while True:
+        while frames.pending:
+            kind, body = frames.pending.pop(0)
+            if kind == CTRL and isinstance(body, dict):
+                return body
+        left = end - time.monotonic()
+        if left <= 0:
+            raise TimeoutError("no answer")
+        sock.settimeout(left)
+        data = sock.recv(65536)
+        if not data:
+            raise ConnectionError("closed")
+        frames.pending += frames.feed(data)
+
+
+def _hung_up(sock, frames):
+    """The other side closed the connection (checked without waiting)."""
+    try:
+        if not _readable([sock], 0):
+            return False
+        sock.settimeout(1)
+        data = sock.recv(65536)
+    except (OSError, ssl.SSLError):
+        return True
+    if not data:
+        return True
+    frames.pending += frames.feed(data)
+    return any(k == CTRL and b.get("t") == "bye" for k, b in frames.pending)
+
+
+def _readable(socks, timeout):
+    """select() that knows TLS sockets can hold already-decrypted bytes."""
+    ready = [s for s in socks if isinstance(s, ssl.SSLSocket) and s.pending()]
+    if ready:
+        return ready
+    r, _w, _x = select.select(socks, [], [], timeout)
+    return r
+
+
+# ------------------------------------------------------------------ Tailscale
+def _run(cmd, timeout=5):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return r.returncode, r.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return 1, ""
+
+
+def tailscale_ip():
+    if not shutil.which("tailscale"):
+        return None
+    code, out = _run(["tailscale", "ip", "-4"])
+    ip = out.strip().splitlines()[0] if code == 0 and out.strip() else None
+    return ip
+
+
+def tailscale_state():
+    if not shutil.which("tailscale"):
+        return "missing"
+    code, out = _run(["tailscale", "status", "--json"])
+    try:
+        st = json.loads(out).get("BackendState", "") if out else ""
+    except ValueError:
+        st = ""
+    return "on" if st == "Running" else "off"
+
+
+def tailscale_peers():
+    """The other computers on your Tailscale: name, address, online, system."""
+    code, out = _run(["tailscale", "status", "--json"])
+    try:
+        peers = (json.loads(out).get("Peer") or {}).values() if code == 0 else []
+    except ValueError:
+        peers = []
+    res = []
+    for p in peers:
+        ips = [ip for ip in p.get("TailscaleIPs") or [] if "." in ip]
+        if not ips:
+            continue
+        name = (p.get("DNSName") or "").split(".")[0] or p.get("HostName") or ips[0]
+        res.append({"name": name, "host": ips[0], "online": bool(p.get("Online")), "os": p.get("OS", "")})
+    return sorted(res, key=lambda x: (not x["online"], x["name"].lower()))
+
+
+def tailscale_whois(ip):
+    """The name Tailscale knows the asking PC by (it can't be faked by the asker)."""
+    code, out = _run(["tailscale", "whois", "--json", ip])
+    try:
+        node = json.loads(out).get("Node") or {} if code == 0 else {}
+    except ValueError:
+        node = {}
+    return (node.get("ComputedName") or node.get("Name") or "").split(".")[0] or None
+
+
+# ------------------------------------------------------------------ friend's side: the screen
+class Screen:
+    """wayvnc for one session, on a private socket (only this user can open the folder)."""
+    def __init__(self):
+        self.dir = runtime_dir() / "dantevera-remote-help"
+        self.sock = self.dir / "vnc.sock"
+        self.ctl = self.dir / "ctl.sock"
+        self.proc = None
+
+    def start(self):
+        self.dir.mkdir(mode=0o700, exist_ok=True)
+        os.chmod(self.dir, 0o700)
+        for p in (self.sock, self.ctl):
+            try:
+                p.unlink()
+            except OSError:
+                pass
+        cmd = ["wayvnc", "--unix-socket", "--render-cursor", "-S", str(self.ctl)]
+        out = focused_output()
+        if out:
+            cmd += ["-o", out]
+        self.proc = subprocess.Popen(cmd + [str(self.sock)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(50):
+            if self.sock.exists():
+                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                try:
+                    s.connect(str(self.sock))
+                    return s
+                except OSError:
+                    s.close()
+            if self.proc.poll() is not None:
+                break
+            time.sleep(0.1)
+        self.stop()
+        raise RuntimeError("wayvnc didn't start")
+
+    def next_output(self):
+        _run(["wayvncctl", "-S", str(self.ctl), "output-cycle"])
+
+    def stop(self):
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        self.proc = None
+
+
+def focused_output():
+    code, out = _run(["hyprctl", "-j", "monitors"])
+    try:
+        for m in json.loads(out) if code == 0 else []:
+            if m.get("focused"):
+                return m.get("name")
+    except (ValueError, AttributeError):
+        pass
+    return None
+
+
+def ask_with_zenity(name, code, ts_name):
+    """The friend's choice: 'allow', 'always' or 'deny' (no answer in a minute = deny)."""
+    who = name if not ts_name or ts_name.lower() == name.lower() else f"{name} ({ts_name} on your Tailscale)"
+    text = (f"<b>{who}</b> wants to help you.\n\n"
+            "They will see your screen and can use your mouse and keyboard.\n"
+            f"Check with them: their screen shows the code <b>{code}</b>.\n\n"
+            "A red bar stays at the top while they're connected. Click Stop there any time.")
+    try:
+        r = subprocess.run(["zenity", "--question", "--title=Remote Help", "--icon=dantevera", "--width=440",
+                            f"--text={text}", "--ok-label=Allow", "--cancel-label=Deny",
+                            "--extra-button=Always allow this PC", f"--timeout={ASK_TIMEOUT}"],
+                           capture_output=True, text=True, timeout=ASK_TIMEOUT + 10)
+    except (OSError, subprocess.TimeoutExpired):
+        return "deny"
+    if r.returncode == 0:
+        return "allow"
+    if "Always allow" in r.stdout:
+        return "always"
+    return "deny"
+
+
+def show_banner(name):
+    """The red bar with Stop. Returns the process; it ends when Stop is clicked."""
+    return subprocess.Popen(["dantevera-remote-help", "--banner", name])
+
+
+def notify(title, body):
+    _run(["notify-send", "-a", "Remote Help", "-i", "dantevera", title, body])
+
+
+class Server:
+    """The friend's side. One session at a time."""
+    def __init__(self, cfg_path=None, cert=None, key=None, ask=ask_with_zenity, screen=Screen,
+                 banner=show_banner, whois=tailscale_whois, notify=notify):
+        self.cfg_path = cfg_path
+        cert, key = (cert, key) if cert else ensure_cert()
+        self.ctx = server_context(cert, key)
+        self.fp = fingerprint(ssl.PEM_cert_to_DER_cert(Path(cert).read_text()))
+        self.ask, self.screen_cls, self.banner, self.whois, self.notify = ask, screen, banner, whois, notify
+        self.busy = threading.Lock()
+        self.denied = {}           # address -> time of the last Deny
+        self.stop_now = threading.Event()
+        self.srv = None
+
+    def serve(self, bind, port=PORT):
+        self.srv = socket.create_server((bind, port), reuse_port=False)
+        self.srv.settimeout(1)
+        while not self.stop_now.is_set():
+            try:
+                conn, addr = self.srv.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            threading.Thread(target=self.handle, args=(conn, addr[0]), daemon=True).start()
+        self.srv.close()
+
+    def close(self):
+        self.stop_now.set()
+
+    def handle(self, raw, addr):
+        try:
+            raw.settimeout(10)
+            tls = self.ctx.wrap_socket(raw, server_side=True)
+        except (OSError, ssl.SSLError):
+            raw.close()
+            return
+        try:
+            self._session(tls, addr)
+        except (OSError, ValueError, ssl.SSLError, TimeoutError, ConnectionError):
+            pass
+        finally:
+            try:
+                tls.close()
+            except OSError:
+                pass
+
+    def _session(self, tls, addr):
+        frames = Frames()
+        nonce = secrets.token_hex(16)
+        tls.sendall(pack(CTRL, {"t": "hi", "v": VERSION, "name": my_name(), "nonce": nonce}))
+        hello = _recv_ctrl(tls, frames, 15)
+        if hello.get("t") != "hello":
+            return
+        cid, name = str(hello.get("id", ""))[:64], str(hello.get("name", "someone"))[:60]
+        cfg = load_cfg(self.cfg_path)
+        known = cfg["known"].get(cid)
+        valid = bool(known and isinstance(hello.get("proof"), str) and
+                     hmac.compare_digest(proof(known["secret"], nonce), hello["proof"]))
+        if not cfg["accept"]:
+            return tls.sendall(pack(CTRL, {"t": "no", "why": "off"}))
+        if time.monotonic() - self.denied.get(addr, -1e9) < DENY_PAUSE:
+            return tls.sendall(pack(CTRL, {"t": "no", "why": "denied"}))
+        if not self.busy.acquire(blocking=False):
+            return tls.sendall(pack(CTRL, {"t": "no", "why": "busy"}))
+        try:
+            if valid and known.get("always"):
+                choice = "trusted"
+            else:
+                code = pair_code(self.fp, cid)
+                tls.sendall(pack(CTRL, {"t": "asking", "code": code}))
+                choice = self.ask(name, code, self.whois(addr))
+            if choice not in ("allow", "always", "trusted"):
+                self.denied[addr] = time.monotonic()
+                return tls.sendall(pack(CTRL, {"t": "no", "why": "denied"}))
+            if _hung_up(tls, frames):
+                return                      # they gave up (Cancel) while the friend was deciding
+            new_secret = None
+            if not valid:
+                new_secret = secrets.token_hex(32)
+
+            def remember(c):
+                k = c["known"].get(cid) if valid else None
+                if k is None:
+                    k = c["known"][cid] = {"name": name, "secret": new_secret, "always": False}
+                k["name"] = name
+                if choice == "always":
+                    k["always"] = True
+                k["last"] = int(time.time())
+            update_cfg(remember, self.cfg_path)
+            try:
+                screen = self.screen_cls()
+                vnc = screen.start()
+            except (OSError, RuntimeError):
+                return tls.sendall(pack(CTRL, {"t": "no", "why": "screen"}))
+            tls.sendall(pack(CTRL, {"t": "ok", "secret": new_secret, "always": choice in ("always", "trusted")}))
+            bar = self.banner(name)
+            self.notify("Remote Help", f"{name} is connected to this PC. Click Stop on the red bar to end it.")
+            why = "ended"
+            try:
+                why = self._pump(tls, frames, vnc, screen, bar)
+            finally:
+                vnc.close()
+                screen.stop()
+                if bar and bar.poll() is None:
+                    bar.terminate()
+                try:
+                    tls.sendall(pack(CTRL, {"t": "end", "why": why}))
+                except OSError:
+                    pass
+                self.notify("Remote Help", f"{name} is no longer connected.")
+        finally:
+            self.busy.release()
+
+    def _pump(self, tls, frames, vnc, screen, bar):
+        tls.settimeout(None)
+        vnc.settimeout(None)
+        early, frames.pending = frames.pending, []
+        for kind, body in early:
+            if kind == DATA:
+                vnc.sendall(body)
+        while True:
+            if bar is not None and bar.poll() is not None:
+                return "stopped"            # the friend clicked Stop (or the bar couldn't show: then too)
+            if self.stop_now.is_set():
+                return "stopped"
+            for s in _readable([tls, vnc], 0.5):
+                if s is vnc:
+                    data = vnc.recv(65536)
+                    if not data:
+                        return "screen"
+                    tls.sendall(pack(DATA, data))
+                else:
+                    data = tls.recv(65536)
+                    if not data:
+                        return "left"
+                    for kind, body in frames.feed(data):
+                        if kind == DATA:
+                            vnc.sendall(body)
+                        elif body.get("t") == "next":
+                            screen.next_output()
+                        elif body.get("t") == "bye":
+                            return "left"
+
+
+# ------------------------------------------------------------------ helper's side
+class Refused(Exception):
+    def __init__(self, why, text):
+        super().__init__(text)
+        self.why = why
+
+
+WHY = {"off": "That PC isn't taking help requests (Remote Help → Get help is off there).",
+       "busy": "Someone else is helping on that PC right now.",
+       "denied": "Your friend clicked Deny (or didn't answer in time). Wait half a minute before asking again.",
+       "screen": "That PC couldn't share its screen (is wayvnc installed? Is the desktop running?).",
+       "key": "That PC's key changed since last time. If your friend reinstalled, remove it under "
+              "“Computers you helped” and try again. Otherwise don't connect.",
+       "lost": "The connection to your friend's PC was lost.",
+       "unreachable": "Couldn't reach that PC. Is it on, on Tailscale, and has DanteVera's latest update?"}
+
+
+def probe(host, port=PORT, timeout=3):
+    """Does that PC run Remote Help? (Doesn't ask anything on its screen.)"""
+    try:
+        with socket.create_connection((host, port), timeout=timeout) as raw:
+            with client_context().wrap_socket(raw) as tls:
+                msg = _recv_ctrl(tls, Frames(), timeout)
+                return msg.get("t") == "hi" and {"name": msg.get("name")}
+    except (OSError, ssl.SSLError, ValueError, TimeoutError, ConnectionError):
+        return False
+
+
+def connect(host, on_status=lambda st, info: None, port=PORT, cfg_path=None, timeout=ASK_TIMEOUT + 15, hold=None):
+    """Ask to help the PC at host. Returns (tls socket, Frames, info) once the friend allows.
+    hold(tls) is told the connection early, so Cancel can close it while the friend decides."""
+    cfg = load_cfg(cfg_path)
+    try:
+        raw = socket.create_connection((host, port), timeout=8)
+    except OSError:
+        raise Refused("unreachable", WHY["unreachable"])
+    try:
+        tls = client_context().wrap_socket(raw)
+    except (OSError, ssl.SSLError):
+        raw.close()
+        raise Refused("unreachable", WHY["unreachable"])
+    if hold:
+        hold(tls)
+    try:
+        fp = fingerprint(tls.getpeercert(binary_form=True))
+        pinned = cfg["servers"].get(host)
+        if pinned and pinned != fp:
+            raise Refused("key", WHY["key"])
+        frames = Frames()
+        hi = _recv_ctrl(tls, frames, 10)
+        if hi.get("t") != "hi":
+            raise Refused("unreachable", WHY["unreachable"])
+        secret = cfg["secrets"].get(fp)
+        tls.sendall(pack(CTRL, {"t": "hello", "v": VERSION, "id": cfg["id"], "name": my_name(),
+                                "proof": proof(secret, hi["nonce"]) if secret else None}))
+        friend = hi.get("name") or host
+        on_status("waiting", {"friend": friend, "code": pair_code(fp, cfg["id"])})
+        while True:
+            msg = _recv_ctrl(tls, frames, timeout)
+            if msg.get("t") == "asking":
+                on_status("asking", {"friend": friend, "code": msg.get("code")})
+            elif msg.get("t") == "ok":
+                break
+            elif msg.get("t") == "no":
+                why = msg.get("why", "denied")
+                raise Refused(why, WHY.get(why, WHY["denied"]))
+        new = msg.get("secret")
+
+        def remember(c):
+            c["servers"][host] = fp
+            if new:
+                c["secrets"][fp] = new
+        update_cfg(remember, cfg_path)
+        tls.settimeout(None)
+        return tls, frames, {"friend": friend, "always": bool(msg.get("always"))}
+    except BaseException:
+        tls.close()
+        raise
+
+
+# ------------------------------------------------------------------ the viewer bridge (127.0.0.1)
+def ws_accept_key(key):
+    import base64
+    return base64.b64encode(hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+
+
+def ws_frame(data, op=2):
+    n = len(data)
+    if n < 126:
+        head = struct.pack(">BB", 0x80 | op, n)
+    elif n < 65536:
+        head = struct.pack(">BBH", 0x80 | op, 126, n)
+    else:
+        head = struct.pack(">BBQ", 0x80 | op, 127, n)
+    return head + data
+
+
+class WSReader:
+    """Frames from the browser (always masked)."""
+    def __init__(self):
+        self.buf = b""
+
+    def feed(self, data):
+        self.buf += data
+        out = []
+        while len(self.buf) >= 2:
+            b0, b1 = self.buf[0], self.buf[1]
+            n, i = b1 & 0x7F, 2
+            if n == 126:
+                if len(self.buf) < 4:
+                    break
+                n, i = struct.unpack(">H", self.buf[2:4])[0], 4
+            elif n == 127:
+                if len(self.buf) < 10:
+                    break
+                n, i = struct.unpack(">Q", self.buf[2:10])[0], 10
+            if n > MAX_FRAME:
+                raise ValueError("frame too big")
+            masked = b1 & 0x80
+            need = i + (4 if masked else 0) + n
+            if len(self.buf) < need:
+                break
+            mask = self.buf[i:i + 4] if masked else b"\0\0\0\0"
+            body = bytes(c ^ mask[k % 4] for k, c in enumerate(self.buf[need - n:need])) if masked else self.buf[need - n:need]
+            self.buf = self.buf[need:]
+            out.append((b0 & 0x0F, body))
+        return out
+
+
+class Bridge:
+    """Shows the friend's screen: a tiny web server on 127.0.0.1 with the viewer page, noVNC and one
+    WebSocket that carries the session. Only someone with the token can open it."""
+    def __init__(self, tls, frames, on_end=lambda why: None):
+        self.tls, self.frames, self.on_end = tls, frames, on_end
+        self.token = secrets.token_urlsafe(18)
+        self.srv = socket.create_server(("127.0.0.1", 0))
+        self.port = self.srv.getsockname()[1]
+        self.cmds = queue.Queue()
+        self.wake_r, self.wake_w = socket.socketpair()
+        self.used = False
+        self.ended = threading.Event()
+        self._fin = threading.Lock()
+        self._done = False
+        threading.Thread(target=self._accept, daemon=True).start()
+        threading.Timer(90, self._unused).start()
+
+    @property
+    def url(self):
+        return f"http://127.0.0.1:{self.port}/{self.token}/viewer.html"
+
+    def send(self, msg):
+        self.cmds.put(msg)
+        try:
+            self.wake_w.send(b"x")
+        except OSError:
+            pass
+
+    def end(self):
+        self.send({"t": "bye"})
+        threading.Timer(2, lambda: self._finish("left")).start()
+
+    def _unused(self):
+        if not self.used:
+            self._finish("unused")
+
+    def _finish(self, why):
+        with self._fin:
+            if self._done:
+                return
+            self._done = True
+        for s in (self.tls, self.srv, self.wake_r, self.wake_w):
+            try:
+                s.close()
+            except OSError:
+                pass
+        try:
+            self.on_end(why)
+        finally:
+            self.ended.set()
+
+    def _accept(self):
+        while not self.ended.is_set():
+            try:
+                c, _ = self.srv.accept()
+            except OSError:
+                return
+            threading.Thread(target=self._http, args=(c,), daemon=True).start()
+
+    def _file(self, path):
+        """viewer.html from the app; /novnc/… from Debian's novnc package."""
+        if path == "viewer.html":
+            p = Path(apps_dir()) / "remote-help" / "viewer.html"
+            return p if p.is_file() else None
+        if path.startswith("novnc/"):
+            rel = path[len("novnc/"):]
+            if ".." in rel.split("/"):
+                return None
+            for d in NOVNC_DIRS:
+                p = Path(d) / rel
+                if p.is_file():
+                    return p
+        return None
+
+    def _http(self, c):
+        try:
+            c.settimeout(10)
+            req = b""
+            while b"\r\n\r\n" not in req and len(req) < 16384:
+                chunk = c.recv(4096)
+                if not chunk:
+                    return c.close()
+                req += chunk
+            head, _, rest = req.partition(b"\r\n\r\n")
+            lines = head.decode(errors="replace").split("\r\n")
+            parts = lines[0].split(" ")
+            hdr = {k.strip().lower(): v.strip() for k, _s, v in (ln.partition(":") for ln in lines[1:])}
+            path = parts[1].split("?")[0] if len(parts) > 1 else "/"
+            prefix = f"/{self.token}/"
+            if not path.startswith(prefix):
+                c.sendall(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")
+                return c.close()
+            path = path[len(prefix):]
+            if path == "ws" and hdr.get("upgrade", "").lower() == "websocket" and not self.used:
+                self.used = True
+                proto = hdr.get("sec-websocket-protocol", "").split(",")[0].strip()
+                c.sendall(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                           f"Sec-WebSocket-Accept: {ws_accept_key(hdr.get('sec-websocket-key', ''))}\r\n"
+                           + (f"Sec-WebSocket-Protocol: {proto}\r\n" if proto else "") + "\r\n").encode())
+                c.settimeout(None)
+                return self._pump(c, rest)
+            f = self._file(path)
+            if not f:
+                c.sendall(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")
+                return c.close()
+            body = f.read_bytes()
+            ctype = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
+                     ".png": "image/png", ".json": "application/json"}.get(f.suffix, "application/octet-stream")
+            c.sendall(f"HTTP/1.1 200 OK\r\nContent-Type: {ctype}; charset=utf-8\r\nContent-Length: {len(body)}\r\n"
+                      "Cache-Control: no-store\r\nConnection: close\r\n\r\n".encode() + body)
+            c.close()
+        except OSError:
+            c.close()
+
+    def _pump(self, ws, early):
+        reader, why = WSReader(), "left"
+        try:
+            pending = reader.feed(early) if early else []
+            backlog, self.frames.pending = self.frames.pending, []
+            for kind, body in backlog:
+                if kind == DATA:
+                    ws.sendall(ws_frame(body))
+                elif body.get("t") == "end":
+                    why = body.get("why", "ended")
+                    raise ConnectionError(why)
+            while True:
+                for op, body in pending:
+                    if op == 8:
+                        raise ConnectionError("viewer closed")
+                    if op == 9:
+                        ws.sendall(ws_frame(body, 10))
+                    elif op in (0, 2):
+                        self.tls.sendall(pack(DATA, body))
+                pending = []
+                while not self.cmds.empty():
+                    self.tls.sendall(pack(CTRL, self.cmds.get()))
+                for s in _readable([self.tls, ws, self.wake_r], 5):
+                    if s is self.wake_r:
+                        self.wake_r.recv(64)
+                    elif s is ws:
+                        data = ws.recv(65536)
+                        if not data:
+                            raise ConnectionError("viewer closed")
+                        pending += reader.feed(data)
+                    else:
+                        data = self.tls.recv(65536)
+                        if not data:
+                            why = "lost"
+                            raise ConnectionError("friend closed")
+                        for kind, body in self.frames.feed(data):
+                            if kind == DATA:
+                                ws.sendall(ws_frame(body))
+                            elif body.get("t") == "end":
+                                why = body.get("why", "ended")
+                                raise ConnectionError(why)
+        except (OSError, ValueError, ConnectionError, ssl.SSLError):
+            pass
+        try:
+            ws.sendall(ws_frame(b"", 8))
+            ws.close()
+        except OSError:
+            pass
+        self._finish(why)
+
+
+# ------------------------------------------------------------------ the app (both sides)
+class RemoteHelpBackend:
+    def __init__(self):
+        self.fake = bool(os.environ.get("DV_FAKE"))
+        self.emit = lambda *a: None
+        self.bridge = None
+        self.connecting = None
+        self.pending_tls = None
+        self.cancelled = threading.Event()
+        self.lock = threading.Lock()
+        self._fake_cfg = {"accept": True, "known": {"a1": {"name": "dante-surface", "always": True},
+                                                    "b2": {"name": "dante-main", "always": False}}}
+
+    # --- state
+    def rpc_state(self):
+        if self.fake:
+            c = self._fake_cfg
+            ts = "on"
+        else:
+            c = load_cfg()
+            ts = tailscale_state()
+        helpers = [{"id": k, "name": v.get("name", "?"), "always": bool(v.get("always")), "last": v.get("last")}
+                   for k, v in c["known"].items()]
+        return {"tailscale": ts, "ip": "100.101.7.12" if self.fake else tailscale_ip(),
+                "accept": c["accept"], "helpers": sorted(helpers, key=lambda h: h["name"].lower()),
+                "daemon": self.fake or _daemon_running(), "novnc": self.fake or any(Path(d).is_dir() for d in NOVNC_DIRS),
+                "session": self._session_info(), "me": my_name()}
+
+    def _session_info(self):
+        b = self.bridge
+        if b and not b.ended.is_set():
+            return {"url": b.url, "friend": getattr(b, "friend", "")}
+        return None
+
+    def rpc_peers(self):
+        if self.fake:
+            return [{"name": "liam-pc", "host": "100.88.1.4", "online": True, "os": "linux", "ready": True},
+                    {"name": "dante-surface", "host": "100.88.1.9", "online": True, "os": "linux", "ready": True},
+                    {"name": "dante-windows", "host": "100.88.1.5", "online": True, "os": "windows", "ready": False},
+                    {"name": "old-laptop", "host": "100.88.1.7", "online": False, "os": "linux", "ready": False}]
+        peers = tailscale_peers()
+        threads = []
+
+        def check(p):
+            p["ready"] = bool(p["online"] and probe(p["host"]))
+        for p in peers:
+            t = threading.Thread(target=check, args=(p,))
+            t.start()
+            threads.append(t)
+        for t in threads:
+            t.join(6)
+        for p in peers:
+            p.setdefault("ready", False)
+        return peers
+
+    # --- helping someone
+    def rpc_connect(self, host):
+        host = str(host).strip()
+        if not host:
+            return {"ok": False}
+        with self.lock:
+            if self.connecting or self._session_info():
+                return {"ok": False, "error": "Already connecting or connected."}
+            self.connecting = host
+            self.cancelled.clear()
+        threading.Thread(target=self._connect, args=(host,), daemon=True).start()
+        return {"ok": True}
+
+    def _connect(self, host):
+        try:
+            if self.fake:
+                self.emit("status", {"state": "waiting", "friend": host, "code": "482 913"})
+                if self.cancelled.wait(1.2):
+                    return
+                self.emit("status", {"state": "asking", "friend": host, "code": "482 913"})
+                if self.cancelled.wait(2.5):
+                    return
+                self.emit("status", {"state": "connected", "friend": host, "url": "viewer.html?fake=1"})
+                return
+            tls, frames, info = connect(host, lambda st, i: self.emit("status", dict(i, state=st)),
+                                        hold=lambda t: setattr(self, "pending_tls", t))
+            if self.cancelled.is_set():   # Cancel was clicked just as they allowed
+                tls.close()
+                return
+            b = Bridge(tls, frames, on_end=lambda why: self.emit("status", {"state": "ended", "why": why}))
+            b.friend = info["friend"]
+            self.bridge = b
+            self.emit("status", {"state": "connected", "friend": info["friend"], "url": b.url})
+        except Refused as e:
+            self.emit("status", {"state": "refused", "why": e.why, "text": str(e)})
+        except (OSError, TimeoutError, ConnectionError, ssl.SSLError, ValueError):
+            if not self.cancelled.is_set():
+                self.emit("status", {"state": "refused", "why": "unreachable", "text": WHY["unreachable"]})
+        finally:
+            self.connecting = None
+            self.pending_tls = None
+
+    def rpc_next_screen(self):
+        if self.bridge:
+            self.bridge.send({"t": "next"})
+        return {"ok": True}
+
+    def rpc_end(self):
+        """End the session, or stop asking (Cancel) while the friend hasn't answered yet."""
+        if self.connecting:
+            self.cancelled.set()
+            t = self.pending_tls
+            if t:
+                try:
+                    t.shutdown(socket.SHUT_RDWR)   # wakes the waiting thread and tells their PC
+                    t.close()
+                except OSError:
+                    pass
+            return {"ok": True}
+        if self.fake:
+            self.emit("status", {"state": "ended", "why": "left"})
+        elif self.bridge and not self.bridge.ended.is_set():
+            self.bridge.end()
+        return {"ok": True}
+
+    def rpc_open_browser(self):
+        info = self._session_info()
+        if info and not self.fake:
+            subprocess.Popen(["xdg-open", info["url"]], start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"ok": bool(info)}
+
+    def rpc_forget_server(self, host):
+        if not self.fake:
+            update_cfg(lambda c: c["servers"].pop(str(host), None))
+        return {"ok": True}
+
+    # --- getting help
+    def _change(self, fn):
+        if self.fake:
+            fn(self._fake_cfg)
+        else:
+            update_cfg(fn)
+        self.emit("changed", {})
+        return {"ok": True}
+
+    def rpc_set_accept(self, on):
+        return self._change(lambda c: c.__setitem__("accept", bool(on)))
+
+    def rpc_set_always(self, id, on):
+        def f(c):
+            if id in c["known"]:
+                c["known"][id]["always"] = bool(on)
+        return self._change(f)
+
+    def rpc_forget_helper(self, id):
+        return self._change(lambda c: c["known"].pop(id, None))
+
+    def rpc_setup_tailscale(self):
+        from .setup import SetupBackend
+        b = SetupBackend()
+        b.emit = self.emit
+        return b.rpc_action("tailscale")
+
+
+def _daemon_running():
+    code, _ = _run(["pgrep", "-u", str(os.getuid()), "-f", "dantevera-remote-help --daemon"])
+    return code == 0
+
+
+# ------------------------------------------------------------------ the daemon
+def daemon():
+    """Runs at sign-in on every DanteVera PC. Listens only on the Tailscale address; follows it when
+    Tailscale goes on, off or changes address."""
+    import fcntl
+    lock = open(runtime_dir() / "dantevera-remote-help.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0
+    server = None
+    current = None
+    while True:
+        ip = tailscale_ip()
+        if ip != current:
+            if server:
+                server.close()
+                server = None
+            current = ip
+            if ip:
+                try:
+                    server = Server()
+                    threading.Thread(target=server.serve, args=(ip,), daemon=True).start()
+                except (OSError, subprocess.CalledProcessError, ssl.SSLError) as e:
+                    print(f"remote help: can't listen on {ip}: {e}", flush=True)
+                    server, current = None, None
+        time.sleep(15)

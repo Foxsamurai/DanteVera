@@ -252,6 +252,7 @@ ratbagd
 gnome-software
 gnome-software-plugin-flatpak
 wayvnc
+novnc
 remmina
 remmina-plugin-vnc
 remmina-plugin-rdp

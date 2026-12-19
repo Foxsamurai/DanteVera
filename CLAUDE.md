@@ -68,6 +68,15 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   /dev/input and injects via uinput; Windows uses low-level hooks + SendInput; TLS with pinned certs;
   ports 24860/tcp, 24861/udp, UI 127.0.0.1:24862). `go test -race ./...` runs a full crossing.
 - `taskbar/`: the Waybar taskbar module (C, GTK3, json-glib).
+- Remote Help (`dantevera-remote-help`, `dvapps/remotehelp.py` + `remotehelp_banner.py`, UI `apps/remote-help/`,
+  tests `tests/test_remotehelp.py`): see and use a friend's PC over Tailscale. `--daemon` (exec-once in
+  desktop.conf) listens on the Tailscale IP only, port 24870/tcp (postinst + firewall-setup allow it on
+  tailscale0). TLS 1.3 with the friend's key pinned on first use; the helper proves itself with an HMAC of a
+  secret the friend's PC handed out after the first Allow. zenity asks Allow / Deny / Always allow; a red
+  layer-shell bar with Stop shows the whole session (if it can't show, the session ends). Screen + input =
+  wayvnc on a private unix socket during the session only; the helper's app bridges it to noVNC (Debian
+  `novnc`) on 127.0.0.1 with a token. Settings ~/.config/dantevera/remote-help.json (600), key in
+  ~/.local/share/dantevera/remote-help (700). Not yet: a Windows helper app (needs a build like MouseVera's).
 - `dantevera-bar` (`dvapps/barkeeper.py`, tested by `tests/test_barkeeper.py`): the taskbar keeper. One per
   sign-in (flock in XDG_RUNTIME_DIR), closes other Waybars and old keepers, restarts Waybar if it
   closes or if Hyprland's `j/layers` shows two `waybar` layers on one screen; ends with its Hyprland.
@@ -82,6 +91,7 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   so `install.py` turns vfr off in the live session.
 - Hyprland has no InputCapture/RemoteDesktop portal: Deskflow and most remote-control tools can't
   control it (viewing works). That's why MouseVera exists.
+  wayvnc works around it with the wlr virtual pointer/keyboard protocols (Hyprland has them); RustDesk doesn't.
 - GTK3 popovers can't leave their window; on the thin bar use GtkMenu popups.
 - Workspaces: every screen has its own 1–5 (screen i gets ids i*5+1…i*5+5, labelled 1–5); Super+1–5
   goes through `dantevera-ws`. Screen order = left to right by saved position (`dantevera-arrange`

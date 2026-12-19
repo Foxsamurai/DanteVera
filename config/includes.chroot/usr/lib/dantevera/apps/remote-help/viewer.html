@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Remote Help · your friend's screen</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #E8E8E3; font: 14px "IBM Plex Sans", system-ui, sans-serif; overflow: hidden; }
+  #screen { width: 100%; height: 100%; }
+  #msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 30px; color: #9AA0A8; }
+  .fake { width: 100%; height: 100%; display: grid; place-items: center; background: repeating-linear-gradient(45deg, #181A1D 0 22px, #111315 22px 44px); }
+  .fake div { padding: 22px 28px; background: #202327; border: 1px solid #34393F; }
+</style>
+</head>
+<body>
+<div id="screen"></div>
+<div id="msg">Connecting to your friend's screen…</div>
+<script type="module">
+// Served by Remote Help's own little server on 127.0.0.1 (address with a secret token): this page,
+// noVNC from Debian's novnc package under ./novnc/, and the session's WebSocket at ./ws.
+const msg = document.getElementById('msg');
+if (new URLSearchParams(location.search).has('fake')) {
+  msg.remove();
+  document.getElementById('screen').innerHTML = '<div class="fake"><div>Pretend screen of your friend\u2019s PC (DV_FAKE=1).<br>On a real PC their desktop shows here.</div></div>';
+} else {
+  try {
+    const { default: RFB } = await import('./novnc/core/rfb.js');
+    const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + location.pathname.replace(/viewer\.html$/, 'ws');
+    const rfb = new RFB(document.getElementById('screen'), url, { wsProtocols: ['binary'] });
+    rfb.scaleViewport = true;     // their whole screen fits this window
+    rfb.resizeSession = false;    // never change their screen's resolution
+    rfb.showDotCursor = true;
+    rfb.focusOnClick = true;
+    rfb.addEventListener('connect', () => { msg.remove(); rfb.focus(); });
+    rfb.addEventListener('disconnect', () => {
+      document.getElementById('screen').replaceChildren();
+      document.body.append(msg);
+      msg.textContent = 'The session has ended.';
+    });
+  } catch (e) {
+    msg.textContent = 'The screen viewer (noVNC) is missing. Install the package "novnc" (DanteVera updates bring it).';
+  }
+}
+</script>
+</body>
+</html>

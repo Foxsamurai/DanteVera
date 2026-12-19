@@ -1,0 +1,36 @@
+body { font-size: 14px; }
+.tabs { display: flex; gap: 2px; margin-left: 18px; }
+.tabs button { min-height: 32px; padding: 0 14px; background: transparent; border: none; box-shadow: none; color: var(--muted); font-size: 11px; border-radius: 0; }
+.tabs button.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+.ts { font: 600 11px var(--cond); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.ts.on { color: var(--ok); }
+.main { flex: 1; min-height: 0; display: flex; }
+.tab { flex: 1; min-height: 0; }
+.pad { padding: 22px 28px; max-width: 900px; margin: 0 auto; }
+.intro { color: var(--soft); line-height: 1.5; margin: 0 0 18px; }
+.muted { color: var(--muted); line-height: 1.45; margin: 4px 0 12px; }
+.small { font-size: 12px; }
+.grow { flex: 1; }
+.head { margin: 8px 0; }
+.notice { border: 1px solid var(--amber); background: #1E1A10; padding: 14px 16px; margin-bottom: 20px; }
+.notice p { color: var(--soft); line-height: 1.5; }
+.peers, .helpers { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+.peer, .helper { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--g1); border: 1px solid var(--line); }
+.peer .nm, .helper .nm { font-weight: 600; }
+.peer .sub, .helper .sub { color: var(--muted); font-size: 12px; }
+.peer.off { opacity: .55; }
+.led { width: 8px; height: 8px; border-radius: 50%; background: var(--g3); flex: none; }
+.led.on { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+.manual { margin-top: 8px; }
+.manual input { flex: 1; height: 34px; padding: 0 10px; background: #0B0C0D; color: var(--ink); border: 1px solid var(--line); font: 13px var(--sans); }
+.wait { text-align: center; padding: 50px 20px; }
+.wait .big { font: 600 22px var(--sans); margin-bottom: 10px; }
+.wait p { color: var(--soft); }
+.code { font: 600 40px var(--mono); letter-spacing: .12em; margin: 22px 0 6px; color: var(--amber); }
+.setting { align-items: flex-start; padding: 14px 16px; background: var(--g1); border: 1px solid var(--line); margin-bottom: 18px; }
+.setting p { margin: 6px 0 0; }
+.session { display: flex; flex-direction: column; }
+.sbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--g1); border-bottom: 1px solid var(--line); }
+.sbar .live { color: var(--accent-hi); }
+.sbar button { min-height: 28px; }
+#view { flex: 1; width: 100%; border: none; background: #000; }
