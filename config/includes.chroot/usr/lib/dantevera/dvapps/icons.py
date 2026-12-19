@@ -300,6 +300,10 @@ class Desktop:
             m = Gio.File.new_for_path(str(f)).monitor_file(Gio.FileMonitorFlags.NONE, None)
             m.connect("changed", lambda *_: self.later("look", 300, self.look_changed))
             self._watch.append(m)
+        # A picture chosen in Settings must always show, even if a file watch is missed, so the
+        # wallpaper setting is also checked every 2 seconds (one tiny stat).
+        self._wp_seen = self.wallpaper_stamp()
+        GLib.timeout_add_seconds(2, self.check_wallpaper)
         try:
             m = Gio.File.new_for_uri("trash:///").monitor_directory(Gio.FileMonitorFlags.NONE, None)
             m.connect("changed", lambda *_: self.later("trash", 300, self.trash_changed))
@@ -473,8 +477,25 @@ class Desktop:
 
     def look_changed(self):
         self.reload_look()
+        self._wp_seen = self.wallpaper_stamp()
         for v in self.views.values():
             v.look_changed()
+
+    @staticmethod
+    def wallpaper_stamp():
+        stamp = []
+        for f in (ig.CFG / "dantevera" / "wallpaper", ig.PCMANFM / "settings.conf"):
+            try:
+                st = f.stat()
+                stamp.append((st.st_mtime_ns, st.st_size, st.st_ino))
+            except OSError:
+                stamp.append(None)
+        return stamp
+
+    def check_wallpaper(self):
+        if self.wallpaper_stamp() != self._wp_seen:
+            self.later("look", 300, self.look_changed)
+        return True
 
     def trash_changed(self):
         v = self.view_for_screen(1)

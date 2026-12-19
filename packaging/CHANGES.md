@@ -1,5 +1,9 @@
 # DanteVera changes
 
+## Update 20 · wallpaper
+- Fixed: picking a wallpaper in Settings could leave the desktop showing the old one. The desktop now
+  always notices the change (within 2 seconds), and Settings marks your choice straight away
+
 ## Update 19 · Remote Help for Windows
 - New: help a friend's DanteVera PC from a Windows PC. Download RemoteHelp.exe from
   https://foxsamurai.github.io/DanteVera/remote-help/RemoteHelp.exe, install Tailscale for Windows with the same

@@ -268,3 +268,26 @@ class FocusTest(unittest.TestCase):
 if __name__ == "__main__":
     os.environ.setdefault("HOME", tempfile.gettempdir())
     unittest.main()
+
+
+class WallpaperChangeTest(unittest.TestCase):
+    """Picking a wallpaper in Settings must reach the desktop (Dec 2026: "picking one does nothing")."""
+
+    def test_settings_saves_choice_and_desktop_sees_it(self):
+        from dvapps import dvsys, icons
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp)
+            pic = cfg / "pic.png"
+            pic.write_bytes(b"x")
+            old = (dvsys.CFG, dvsys.spawn, ig.CFG, ig.PCMANFM)
+            ran = []
+            try:
+                dvsys.CFG, ig.CFG, ig.PCMANFM = cfg, cfg, cfg / "pcmanfm-qt" / "dantevera"
+                dvsys.spawn = lambda *cmd: ran.append(cmd)
+                before = icons.Desktop.wallpaper_stamp()
+                dvsys.Sys().set_wallpaper(str(pic))
+                self.assertEqual((cfg / "dantevera" / "wallpaper").read_text().strip(), str(pic))
+                self.assertEqual(ran, [("dantevera-wallpaper", str(pic))])
+                self.assertNotEqual(icons.Desktop.wallpaper_stamp(), before)
+            finally:
+                dvsys.CFG, dvsys.spawn, ig.CFG, ig.PCMANFM = old

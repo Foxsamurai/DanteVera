@@ -387,6 +387,14 @@ class Sys:
     def set_wallpaper(self, path):
         if not os.path.isfile(path):
             raise RuntimeError("That picture isn't there any more")
+        # Saved straight away, so Settings shows the new choice and the desktop sees it at once;
+        # dantevera-wallpaper then sets it everywhere else.
+        saved = CFG / "dantevera" / "wallpaper"
+        try:
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            saved.write_text(path + "\n")
+        except OSError:
+            pass
         spawn("dantevera-wallpaper", path)
 
     def pick_picture(self):
