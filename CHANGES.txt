@@ -111,3 +111,4 @@
 2026-12-19 1.1.26 Remote Help: see and use a friend's DanteVera PC over Tailscale (Allow/Deny, red bar with Stop, pinned keys)
 2026-12-19 1.1.27 Remote desktop: remove the open wayvnc on Tailscale :5900 (no password, no Allow); open Remote Help instead
 2026-12-19 1.1.28 Sign out: show the login screen instead of a black screen with a blinking cursor
+2026-12-19 1.1.29 Tailscale setup: install from Tailscale's Debian apt source (their install.sh rejects ID=dantevera)
