@@ -1,5 +1,9 @@
 # DanteVera changes
 
+## Update 22 · Vera and a busy Gemini
+- Fixed: Vera with Gemini kept saying the service had high traffic. When Google's servers are busy she now
+  waits a moment and tries again, then tries another Gemini Flash model. In Auto mode this computer takes over
+
 ## Update 21 · typing in apps
 - Fixed: in some apps (Lunar Client and its Microsoft sign-in window, other Electron apps) you could click
   but not type until you switched to another window and back. They now run as native Wayland windows.

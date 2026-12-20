@@ -142,4 +142,5 @@ class _Labelled:
 
 def is_limit(err):
     s = str(err)
-    return s.startswith("429") or "free limit" in s or "Couldn't reach" in s or "timed out" in s
+    return s.startswith("429") or "free limit" in s or "Couldn't reach" in s or "timed out" in s \
+        or vera_models.is_busy(s) or "servers are busy" in s

@@ -26,6 +26,19 @@ class ModelError(RuntimeError):
     pass
 
 
+def is_busy(err):
+    """The service is overloaded right now ("high demand", 503): worth another try in a moment."""
+    s = str(err)
+    if s.startswith("429"):
+        return False
+    return bool(re.search(r"(^|\D)(500|502|503|504)(\D|$)", s[:40]) or re.search(r"'code': (500|502|503|504)", s)) \
+        or any(w in s.lower() for w in ("overloaded", "high demand", "unavailable", "high traffic"))
+
+
+BUSY_TEXT = ("The cloud model's servers are busy right now (high traffic on Google's side, not a problem on this "
+             "computer). Try again in a minute, or switch Vera to this computer in Settings.")
+
+
 def _post(url, payload, headers=None):
     data = json.dumps(payload).encode()
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", **(headers or {})})
@@ -205,6 +218,11 @@ class OpenAICompat:
         if tools:
             payload["tools"] = [{"type": "function", "function": t} for t in tools]
         headers = {"Authorization": "Bearer " + self.key} if self.key else {}
+        shown = []
+        if on_text:
+            def on_text(piece, _show=on_text):
+                shown.append(piece)
+                _show(piece)
         for attempt in range(3):
             try:
                 if on_text:
@@ -212,6 +230,12 @@ class OpenAICompat:
                 r = _post(self.base + "/chat/completions", payload, headers)
                 break
             except ModelError as e:
+                # Busy servers ("high demand"): try again after a short wait, if nothing was shown yet.
+                if is_busy(e) and not shown:
+                    if attempt == 2:
+                        raise ModelError(BUSY_TEXT + " [" + str(e)[:300] + "]")
+                    time.sleep(3 * (attempt + 1))
+                    continue
                 # Free tiers allow a few requests a minute: wait a little and try again
                 # (unless Auto mode would rather hand over to the local brain right away).
                 if not str(e).startswith("429") or attempt == 2 or not self.wait_on_limit:
@@ -305,8 +329,48 @@ class Gemini(OpenAICompat):
     name = "gemini"
     KEY_PAGE = "https://aistudio.google.com/apikey"
 
+    BASE = "https://generativelanguage.googleapis.com/v1beta/openai"
+
     def __init__(self, model, api_key="", **_):
-        super().__init__(model, "https://generativelanguage.googleapis.com/v1beta/openai", api_key)
+        super().__init__(model, self.BASE, api_key)
+
+    _ids = None   # the key's models, fetched once when a fallback is needed
+    is_fallback = False
+
+    def complete(self, system, messages, tools, on_text=None):
+        shown = []
+
+        def show(piece):
+            shown.append(piece)
+            on_text(piece)
+        try:
+            return super().complete(system, messages, tools, show if on_text else None)
+        except ModelError as e:
+            if not is_busy(e) or shown or self.is_fallback:
+                raise
+            first = e
+        for other in self.fallbacks():
+            stand_in = Gemini(other, api_key=self.key)
+            stand_in.is_fallback = True
+            try:
+                return stand_in.complete(system, messages, tools, on_text)
+            except ModelError as e:
+                if not is_busy(e):
+                    break
+        raise first
+
+    def fallbacks(self):
+        """Other Flash models to try when this one is overloaded: the newest stable ones, then Lite."""
+        try:
+            if Gemini._ids is None:
+                Gemini._ids = self.models()
+        except ModelError:
+            return []
+        skip = ("image", "tts", "audio", "live", "embedding", "exp", "learnlm", "computer", "robotics", "native")
+        flash = [m for m in Gemini._ids if m.startswith("gemini") and "flash" in m and m != self.model
+                 and not any(w in m for w in skip)]
+        flash.sort(key=lambda m: ("preview" in m, "lite" in m, [-x for x in _version(m)]))
+        return flash[:2]
 
     def missing_signature(self):
         # Gemini wants back the "thought signature" it gave each step. A step that has none (one taken
