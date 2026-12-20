@@ -57,7 +57,7 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
     `dantevera-desktop` runs it when `desktop_engine` is "dantevera" (default) and falls back to the
     patched pcmanfm-qt ("pcmanfm") if it fails. Test look: `dantevera-icons --window` under Xvfb.
   - `etc/skel/`: default user config. `usr/share/dantevera/migrations/NNN-*.sh`: per-user
-    migrations run at login by `dantevera-migrate` (newest: 042). They run under `set -e`;
+    migrations run at login by `dantevera-migrate` (newest: 043). They run under `set -e`;
     `dv_refresh FILE` replaces a user's copy only if it still matches a past default. Never
     `dv_refresh` files that `dantevera-desk` generates. Harmless pkill/pgrep need `|| true`.
 - `config/hooks/live/*.hook.chroot`: image build hooks (0065 autologin session in Calamares, 0070
@@ -113,6 +113,9 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
 - Snapshots (Timeshift) before apt fill small disks; `snapshot-before-apt` skips them under 5 GB/10%.
 - /etc/os-release says ID=dantevera (ID_LIKE=debian). Vendor install scripts that only check ID (Tailscale's
   install.sh: "Couldn't determine what kind of Linux is running") fail: add their Debian apt source directly.
+- XWayland windows (Electron, Java/Minecraft, Wine) sometimes take clicks but not typing until focus moves
+  away and back (Dec 2026, Lunar Client's Microsoft sign-in). desktop.conf sets ELECTRON_OZONE_PLATFORM_HINT=auto
+  so Electron apps are native Wayland; Java and Wine windows still go through XWayland.
 - Vera with Gemini: send back each tool call's `extra_content` (thought signature) or Gemini returns 400.
 - Vera Auto mode sends everything but private things to the cloud on PCs without a GPU.
 - Two taskbars on one screen at start-up (Surface, Dec 2026): the old bash keeper's "already running?"

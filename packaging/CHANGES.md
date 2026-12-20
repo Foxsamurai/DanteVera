@@ -1,5 +1,10 @@
 # DanteVera changes
 
+## Update 21 · typing in apps
+- Fixed: in some apps (Lunar Client and its Microsoft sign-in window, other Electron apps) you could click
+  but not type until you switched to another window and back. They now run as native Wayland windows.
+  Sign out and back in once after updating
+
 ## Update 20 · wallpaper
 - Fixed: picking a wallpaper in Settings could leave the desktop showing the old one. The desktop now
   always notices the change (within 2 seconds), and Settings marks your choice straight away
