@@ -115,3 +115,4 @@
 2026-12-19 1.1.30 Remote Help for Windows: RemoteHelp.exe to help a DanteVera PC from Windows
 2026-12-19 1.1.31 Wallpaper: the desktop always picks up a new picture from Settings
 2026-12-20 1.1.32 Electron apps run as Wayland windows, so typing works without refocusing
+2026-12-20 1.1.33 Vera: a busy Gemini ("high demand", 503) is retried, then another Flash model answers
