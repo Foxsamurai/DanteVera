@@ -535,6 +535,8 @@ class ScreenView:
         self._icons = {}
         self.folder_monitor = None
         self.focus = ig.FocusPolicy(self.set_keyboard, app.focus_new_window)
+        self.open_menu = None          # the right-click menu while it's showing
+        self.pointer_inside = False
 
         self.win = Gtk.Window(title=f"Desktop {screen}")
         self.win.set_app_paintable(True)
@@ -563,7 +565,7 @@ class ScreenView:
         self.area.connect("button-press-event", self.on_press)
         self.area.connect("button-release-event", self.on_release)
         self.area.connect("motion-notify-event", self.on_motion)
-        self.area.connect("enter-notify-event", lambda *_: self.focus.pointer_moved())
+        self.area.connect("enter-notify-event", self.on_enter)
         self.area.connect("leave-notify-event", self.on_leave)
         self.area.connect("key-press-event", self.on_key)
         # drag and drop: our icons, and files from Files
@@ -942,8 +944,25 @@ class ScreenView:
             self.area.queue_draw()
         return False
 
-    def on_leave(self, *_):
-        self.focus.pointer_left()
+    def on_enter(self, *_):
+        self.pointer_inside = True
+        self.focus.pointer_moved()
+
+    def menu_closed(self):
+        self.open_menu = None
+        if not self.pointer_inside:      # the pointer went elsewhere while the menu was open
+            self.focus.pointer_left()
+
+    def on_leave(self, _area=None, ev=None):
+        Gdk = self.d.Gdk
+        # Only a real move away lets go of the keyboard: not a right-click menu opening (letting go
+        # would close it), not a drag, not the rename box.
+        if ev is not None and (ev.mode != Gdk.CrossingMode.NORMAL or ev.detail == Gdk.NotifyType.INFERIOR):
+            pass
+        else:
+            self.pointer_inside = False
+            if self.open_menu is None or not self.open_menu.get_visible():
+                self.focus.pointer_left()     # else menu_closed() does it
         if self.hover:
             self.hover = None
             self.area.queue_draw()
@@ -1317,6 +1336,8 @@ class ScreenView:
         new = e.get_text().strip()
         e.destroy()
         self.focus.rename_finished()
+        if not self.pointer_inside:      # renamed with the pointer elsewhere: let go now
+            self.focus.pointer_left()
         self.area.grab_focus()
         it = self.items.get(name)
         if not commit or not it or not new or new == it.label:
@@ -1377,6 +1398,8 @@ class ScreenView:
         if not sub:
             m.attach_to_widget(self.area, None)
             m.connect("deactivate", lambda w: self.d.GLib.idle_add(w.destroy))
+            m.connect("deactivate", lambda _w: self.d.GLib.idle_add(lambda: self.menu_closed() and False))
+            self.open_menu = m
         return m
 
     def item_menu(self):

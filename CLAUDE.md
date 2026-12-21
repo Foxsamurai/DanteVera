@@ -94,8 +94,12 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
 ## Things learned the hard way
 - Hyprland: if a focused layer surface has keyboard interactivity other than NONE, new windows don't
   get keyboard focus. Layers (desktop, bars) must stay NONE unless actively used. dantevera-icons
-  goes ON_DEMAND only while the pointer is on it / it's in use, and back to NONE on Hyprland's
-  activewindow/openwindow events (focusing the new window), Escape, or launching something.
+  goes ON_DEMAND only while the pointer is on it (or a rename is being typed), and back to NONE when the
+  pointer leaves, on Hyprland's activewindow/openwindow events (focusing the new window), Escape, or
+  launching something. Hyprland 0.55 facts (read from its source): hovering an ON_DEMAND layer gives it
+  the keyboard (follow_mouse 1 and 2 alike); clicking a window only moves the keyboard if it is not
+  already the focused window, so a layer that kept the keyboard after you clicked it trapped typing
+  (Dec 2026); a focused layer going ON_DEMAND -> NONE makes Hyprland refocus the last window.
 - Signing out of Hyprland left a black screen with a blinking cursor: SDDM starts its login screen on
   another VT but doesn't switch to it. `/usr/lib/dantevera/after-signout` (pam_exec close_session in
   /etc/pam.d/sddm and sddm-autologin, added by postinst) activates the greeter's logind session, or

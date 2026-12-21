@@ -1,5 +1,10 @@
 # DanteVera changes
 
+## Update 23 · typing after clicking the desktop
+- Fixed: after clicking the desktop (an icon or an empty spot) and then clicking back into the window you
+  were using, that window took clicks but not typing until you switched to another window and back. The
+  desktop now lets go of the keyboard as soon as the pointer leaves it. Takes effect after signing in again
+
 ## Update 22 · Vera and a busy Gemini
 - Fixed: Vera with Gemini kept saying the service had high traffic. When Google's servers are busy she now
   waits a moment and tries again, then tries another Gemini Flash model. In Auto mode this computer takes over

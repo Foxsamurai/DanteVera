@@ -203,13 +203,28 @@ class FocusTest(unittest.TestCase):
         self.f.pointer_left()
         self.assertEqual(self.f.mode, ig.NONE)
 
-    def test_clicked_stays_after_leaving_until_window_focused(self):
+    def test_clicked_keeps_keyboard_while_pointer_on_desktop(self):
         self.f.clicked()
-        self.f.pointer_left()
-        self.assertEqual(self.f.mode, ig.ON_DEMAND)   # still using the desktop (e.g. typing)
         self.f.window_focused("")                    # focus came to us: not a window
         self.assertEqual(self.f.mode, ig.ON_DEMAND)
         self.f.window_focused("firefox-esr")
+        self.assertEqual(self.f.mode, ig.NONE)
+
+    def test_clicked_then_leaving_lets_go(self):
+        # Clicking the desktop and then the window that was already active fires no Hyprland
+        # event, so leaving is the only sign: the window must get its keyboard back (Dec 2026:
+        # apps took clicks but not typing until you switched windows).
+        self.f.clicked()
+        self.f.pointer_left()
+        self.assertEqual(self.f.mode, ig.NONE)
+        self.assertFalse(self.f.active)
+
+    def test_renaming_keeps_keyboard_after_leaving(self):
+        self.f.rename_started()
+        self.f.pointer_left()
+        self.assertEqual(self.f.mode, ig.ON_DEMAND)
+        self.f.rename_finished()
+        self.f.pointer_left()
         self.assertEqual(self.f.mode, ig.NONE)
 
     def test_new_window_gets_keyboard(self):
