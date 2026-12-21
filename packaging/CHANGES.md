@@ -1,12 +1,12 @@
 # DanteVera changes
 
-## Update 24 · Vera keeps your secrets
+## Update 25 · Vera keeps your secrets
 - Safer Vera: she can no longer read your SSH keys, her own AI key, Remote Help's keys or browser logins with a
   terminal command without asking you first (with the red warning), however the command is written
 - "rm", "sudo" and disk commands always ask, also when tucked inside another command (like "timeout … rm",
   "script -c 'rm …'" or "find … -delete")
 
-## Update 23 · safer updates
+## Update 24 · safer updates
 - Hyprland stays on 0.55: version 0.57 can't read DanteVera's desktop settings. Newer ones wait until DanteVera
   is tested with them
 - Every update must pass all of DanteVera's checks before it's published
