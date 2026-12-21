@@ -4,6 +4,9 @@
 - Fixed: after clicking the desktop (an icon or an empty spot) and then clicking back into the window you
   were using, that window took clicks but not typing until you switched to another window and back. The
   desktop now lets go of the keyboard as soon as the pointer leaves it. Takes effect after signing in again
+- Safer Vera: "rm", "sudo" and disk commands always ask, even when hidden behind another command
+  (like "env rm" or "nohup sudo"). Her memory refuses more kinds of passwords and keys, and her chats,
+  memory and settings are private to you from the moment they're written
 
 ## Update 22 · Vera and a busy Gemini
 - Fixed: Vera with Gemini kept saying the service had high traffic. When Google's servers are busy she now

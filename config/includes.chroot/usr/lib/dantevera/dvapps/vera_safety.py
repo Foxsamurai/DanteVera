@@ -18,7 +18,10 @@ SAFE_COMMANDS = {
 }
 # Sub-commands that make an otherwise-safe tool change something.
 UNSAFE_SUBCOMMANDS = {
-    "git": {"push", "commit", "reset", "checkout", "clean", "rebase", "merge", "pull", "rm", "mv", "stash", "restore", "switch", "init", "clone", "add", "tag", "branch"},
+    # config/-c can set an alias or pager that runs any command
+    "git": {"push", "commit", "reset", "checkout", "clean", "rebase", "merge", "pull", "rm", "mv", "stash", "restore", "switch", "init", "clone", "add", "tag", "branch",
+            "config", "-c", "apply", "am", "cherry-pick", "revert", "worktree", "submodule", "update-ref", "filter-branch", "gc", "prune"},
+    "journalctl": {"--rotate", "--flush", "--sync", "--relinquish-var"},
     "ip": {"add", "del", "set", "flush", "change", "replace"},
     "timedatectl": {"set-time", "set-timezone", "set-ntp", "set-local-rtc"},
     "pio": {"run", "upgrade", "update", "pkg", "project", "remote"},
@@ -47,6 +50,25 @@ SENSITIVE_PATHS = [r"/\.ssh(/|$)", r"\.pem$", r"id_(rsa|ed25519|ecdsa)", r"/\.gn
                    r"\.mozilla/.*(key4|logins)", r"/\.password-store(/|$)", r"\.kdbx$", r"/\.netrc$"]
 
 
+# Commands that run another command given after them ("env rm -rf ~", "nohup sudo …"): the command
+# they run is judged instead, and the wrapper itself counts as a change.
+WRAPPERS = {"env", "command", "builtin", "exec", "nice", "nohup", "time", "timeout", "xargs", "stdbuf", "ionice",
+            "setsid", "busybox", "watch", "chrt", "taskset", "flock", "unbuffer", "script", "systemd-run", "firejail"}
+SHELLS = {"sh", "bash", "dash", "zsh", "fish", "ksh"}
+
+
+def _unwrap(words):
+    """Drop wrapper commands and their options/values. Returns (words left, was wrapped)."""
+    wrapped = False
+    while words and os.path.basename(words[0]) in WRAPPERS:
+        wrapped = True
+        words = words[1:]
+        while words and (words[0].startswith("-") or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0])
+                         or re.match(r"^\d+(\.\d+)?[smhd]?$", words[0])):
+            words = words[1:]
+    return words, wrapped
+
+
 def _parts(command):
     # Split on ; && || | and newlines into simple commands.
     return [p.strip() for p in re.split(r"\|\||&&|;|\||\n", command) if p.strip()]
@@ -72,15 +94,35 @@ def command_level(command, workspace=None):
         try:
             words = shlex.split(part)
         except ValueError:
-            return "ask"
+            # A quote cut in two by ; or | inside it ("a;b"): still look at the other parts and
+            # the words here, so a dangerous command after it is never missed.
+            level = "ask"
+            words = re.sub(r"[\"']", " ", part).split()
         # skip leading VAR=value assignments
         while words and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0]):
             words = words[1:]
         if not words:
             continue
+        if os.path.basename(words[0]) == "env" and all(re.match(r"^-|^[A-Za-z_][A-Za-z0-9_]*=", w) for w in words[1:]):
+            continue  # plain "env": just lists the settings
+        words, wrapped = _unwrap(words)
+        if wrapped:
+            level = "ask"
+        if not words:
+            continue
         prog = os.path.basename(words[0])
         if prog in DANGER_COMMANDS:
             return "danger"
+        if prog in SHELLS:   # sh -c "…": judge what it runs
+            level = "ask"
+            if "-c" in words[1:]:
+                i = words.index("-c", 1)
+                if i + 1 < len(words) and command_level(words[i + 1], workspace) == "danger":
+                    return "danger"
+            continue
+        if prog == "journalctl" and any(w.startswith("--vacuum") for w in words):
+            level = "ask"
+            continue
         if prog == "chmod":
             targets = [w for w in words[1:] if not w.startswith("-") and not re.match(r"^[ugoa]*[-+=][rwxXst]*$|^[0-7]{3,4}$", w)]
             if workspace:  # Vera's commands run inside her workspace
@@ -114,6 +156,33 @@ def command_level(command, workspace=None):
             continue
         level = "ask"
     return level
+
+
+SECRET_WORDS = re.compile(r"pass(word|wd|phrase|code)|api[_ -]?key|\btokens?\b|secret|private key|"
+                          r"wi-?fi key|\bpsk\b|recovery (code|key)|seed phrase|credit card|\bcvv\b|"
+                          r"\bpin (code|number|is)\b", re.I)
+SECRET_SHAPES = re.compile(r"\bPIN\b|\b(sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|"
+                           r"xox[abpr]-[A-Za-z0-9-]{10,}|(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{32,})\b")
+
+
+def looks_secret(text):
+    """True if a note Vera was asked to remember looks like (or talks about) a password or key.
+    Those are never stored, so it errs on the careful side."""
+    return bool(SECRET_WORDS.search(text) or SECRET_SHAPES.search(text))
+
+
+def write_private(path, text, append=False):
+    """Write a file only you can read (mode 600) from the first byte: chats, memory, the API key."""
+    flags = os.O_WRONLY | os.O_CREAT | (os.O_APPEND if append else os.O_TRUNC)
+    fd = os.open(path, flags, 0o600)
+    try:
+        os.fchmod(fd, 0o600)   # an older file may have been made readable by others
+        with os.fdopen(fd, "a" if append else "w") as f:
+            fd = None
+            f.write(text)
+    finally:
+        if fd is not None:
+            os.close(fd)
 
 
 def _inside(path, folder):

@@ -24,7 +24,7 @@ import uuid
 from pathlib import Path
 
 from . import vera_brains, vera_models
-from .vera_safety import command_level, path_level
+from .vera_safety import command_level, looks_secret, path_level, write_private
 
 MAX_STEPS = 16
 OUTPUT_LIMIT = 6000
@@ -315,8 +315,7 @@ class VeraBackend:
     def _save_settings(self):
         p = config_path()
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(self.settings, indent=2))
-        os.chmod(p, 0o600)  # it may hold an API key
+        write_private(p, json.dumps(self.settings, indent=2))  # it may hold an API key
 
     def _model(self):
         if self.fake:
@@ -471,16 +470,14 @@ class VeraBackend:
         data = {"id": self.chat_id, "title": " ".join(first.split())[:70], "updated": time.time(),
                 "messages": [{k: v for k, v in m.items() if k != "images"} for m in self.messages]}
         p = self._chats_dir() / (self.chat_id + ".json")
-        p.write_text(json.dumps(data))
-        os.chmod(p, 0o600)
+        write_private(p, json.dumps(data))
 
     def rpc_memory(self, text=None):
         """What Vera remembers: read it, or replace it (the user's edits in Settings)."""
         mp = memory_path()
         if text is not None:
             mp.parent.mkdir(parents=True, exist_ok=True)
-            mp.write_text(text.strip() + ("\n" if text.strip() else ""))
-            os.chmod(mp, 0o600)
+            write_private(mp, text.strip() + ("\n" if text.strip() else ""))
         try:
             return {"text": mp.read_text()}
         except OSError:
@@ -701,14 +698,12 @@ class VeraBackend:
                 note = " ".join(str(a.get("note", "")).split())[:300]
                 if not note:
                     return "Nothing to remember.", None
-                if re.search(r"(password|passwd|api[_ ]?key|token|secret)\s*[:=]", note, re.I):
+                if looks_secret(note):
                     return "Not saved: that looks like a password or key, and those are never stored.", None
                 cid = self._card(call, "Remembered", note, "safe")
                 mp = memory_path()
                 mp.parent.mkdir(parents=True, exist_ok=True)
-                with open(mp, "a") as f:
-                    f.write(f"- {note}\n")
-                os.chmod(mp, 0o600)
+                write_private(mp, f"- {note}\n", append=True)
                 self._finish(cid, "done")
                 return "Saved for future chats.", None
             if name == "read_file":
