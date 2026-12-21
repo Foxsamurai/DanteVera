@@ -19,6 +19,22 @@ from dvapps import remotehelp as rh  # noqa: E402
 
 
 class LogicTest(unittest.TestCase):
+    def test_viewer_files_stay_in_novnc(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "core").mkdir()
+            (Path(d) / "core" / "rfb.js").write_text("x")
+            old = os.environ.get("DV_NOVNC")
+            os.environ["DV_NOVNC"] = d
+            try:
+                self.assertEqual(rh.Bridge._file(None, "novnc/core/rfb.js"), Path(d) / "core" / "rfb.js")
+                for bad in ("novnc//etc/passwd", "novnc/../../etc/passwd", "novnc/core/../../x", "novnc/C:\\x"):
+                    self.assertIsNone(rh.Bridge._file(None, bad), bad)
+            finally:
+                if old is None:
+                    os.environ.pop("DV_NOVNC", None)
+                else:
+                    os.environ["DV_NOVNC"] = old
+
     def test_frames_split_and_joined(self):
         data = rh.pack(rh.CTRL, {"t": "hi"}) + rh.pack(rh.DATA, b"abc") + rh.pack(rh.DATA, b"x" * 70000)
         f, got = rh.Frames(), []

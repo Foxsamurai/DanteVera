@@ -781,9 +781,9 @@ class Bridge:
             return p if p.is_file() else None
         if path.startswith("novnc/"):
             rel = path[len("novnc/"):]
-            if ".." in rel.split("/"):
-                return None
-            for d in novnc_dirs():
+            if ".." in rel.split("/") or rel.startswith("/") or "\\" in rel or ":" in rel:
+                return None   # "novnc//etc/passwd" would have meant /etc/passwd
+            for d in novnc_dirs():   # (no resolve(): Debian's novnc links some files elsewhere)
                 p = Path(d) / rel
                 if p.is_file():
                     return p
