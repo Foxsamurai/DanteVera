@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04    # not -latest: a new Ubuntu must not block updates by surprise
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

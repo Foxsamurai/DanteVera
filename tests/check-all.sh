@@ -10,7 +10,10 @@ OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
 check() { # check NAME COMMAND...
     local name="$1" out; shift
     if out=$("$@" 2>&1); then echo "ok    $name (${SECONDS}s)"
-    else touch "$OUT/failed.$BASHPID"; echo "FAIL  $name"$'\n'"$(printf '%s\n' "$out" | tail -40 | sed 's/^/      /')"; fi
+    else touch "$OUT/failed.$BASHPID"; echo "FAIL  $name"$'\n'"$(printf '%s\n' "$out" | tail -40 | sed 's/^/      /')"
+        # shown on the run's page (and in the REST API) without signing in
+        [[ -z "${GITHUB_ACTIONS:-}" ]] || echo "::error title=$name::$(printf '%s\n' "$out" | tail -15 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+    fi
 }
 first_line() { local l; l=$(head -c 80 "$1" | tr -d '\0'); printf '%s' "${l%%$'\n'*}"; }
 is_script() { [[ "$(first_line "$1")" =~ ^'#!'\ ?(/usr)?/bin/(env\ )?(ba)?sh ]]; }

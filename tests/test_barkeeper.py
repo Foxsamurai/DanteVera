@@ -106,11 +106,11 @@ class KeeperRunTest(unittest.TestCase):
         self.run_dir.mkdir()
         fakebin = t / "bin"
         fakebin.mkdir()
-        # A fake waybar: a process named "waybar" (sleep, under that name) that just waits. Its starts
-        # are counted.
+        # A fake waybar: a process named "waybar" (Python, under that name) that just waits. Its starts
+        # are counted. (Not "sleep": Ubuntu 26.04's coreutils won't run under another name.)
         (t / "w").mkdir()
-        (t / "w" / "waybar").symlink_to("/bin/sleep")
-        (fakebin / "waybar").write_text(f"#!/bin/sh\necho start >> {t}/starts\nexec {t}/w/waybar 600\n")
+        (t / "w" / "waybar").symlink_to(os.path.realpath(sys.executable))
+        (fakebin / "waybar").write_text(f"#!/bin/sh\necho start >> {t}/starts\nexec {t}/w/waybar -S -c 'import signal; signal.pause()'\n")
         for name in ("notify-send", "systemctl"):
             (fakebin / name).write_text("#!/bin/sh\nexit 1\n")
         for f in fakebin.iterdir():
