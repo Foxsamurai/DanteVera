@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Two quiet reminders, started with the desktop:
+#   - DanteVera was updated in the background: sign out and back in to start using the new version
+#     (once for each new version, at most every 12 hours)
+#   - your files have never been backed up (every two weeks, until a backup exists or you say stop)
+# Usage: dantevera-reminders          run (Hyprland's autostart does this)
+#        dantevera-reminders --once   look one time, now
+set -u
+VERSION_FILE="${DV_VERSION_FILE:-/usr/share/dantevera/VERSION}"
+RUN="${XDG_RUNTIME_DIR:-/tmp}"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/dantevera"
+mkdir -p "$STATE"
+
+version() { cat "$VERSION_FILE" 2>/dev/null; }
+
+check_update() {
+    local now told="$RUN/dantevera-update-told"
+    now=$(version)
+    [[ -n "$now" && -n "$STARTED" && "$now" != "$STARTED" ]] || return 0
+    [[ "$(cat "$told" 2>/dev/null)" == "$now" ]] && return 0
+    [[ -n "$(find "$told" -mmin -720 2>/dev/null)" ]] && return 0
+    echo "$now" > "$told"
+    # (in the background: notify-send waits for the button)
+    ( act=$(notify-send -a DanteVera -i dantevera -A out="Sign out…" "DanteVera was updated" \
+          "Version $now is ready. Sign out and back in to finish. Save your work first." 2>/dev/null)
+      [[ "$act" == out ]] && exec dantevera-power ) >/dev/null 2>&1 9>&- &
+}
+
+check_backup() {
+    local last stamp="$STATE/backup-reminded"
+    [[ -d /run/live ]] && return 0                     # trying DanteVera from the USB stick
+    [[ -e "$STATE/backup-reminder-off" ]] && return 0
+    command -v deja-dup >/dev/null || return 0
+    last=$(gsettings get org.gnome.DejaDup last-backup 2>/dev/null) || return 0
+    [[ "$last" == "''" ]] || return 0
+    [[ -n "$(find "$stamp" -mtime -14 2>/dev/null)" ]] && return 0
+    touch "$stamp"
+    ( act=$(notify-send -a DanteVera -i dantevera -A setup="Set up" -A off="Don't remind me" "Your files aren't backed up" \
+          "If this drive breaks, your files are gone. Set up a backup to a USB drive or online." 2>/dev/null)
+      case "$act" in
+          setup) exec dantevera-settings backup ;;
+          off) touch "$STATE/backup-reminder-off" ;;
+      esac ) >/dev/null 2>&1 9>&- &
+}
+
+if [[ "${1:-}" == --once ]]; then
+    STARTED="${DV_STARTED_VERSION:-$(version)}"
+    check_update; check_backup; wait
+    exit 0
+fi
+exec 9>"$RUN/dantevera-reminders.lock"
+flock -n 9 || exit 0      # already running
+STARTED=$(version)
+sleep 600 9>&-
+while true; do
+    check_update
+    check_backup
+    sleep 900 9>&-
+done

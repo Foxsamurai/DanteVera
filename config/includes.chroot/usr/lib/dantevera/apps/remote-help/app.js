@@ -61,9 +61,11 @@ async function peers() {
   box.replaceChildren(...list.map((p) => {
     const btn = el('button', { type: 'button', class: p.ready ? 'primary' : '', disabled: !p.ready }, 'Help');
     btn.addEventListener('click', () => connect(p.host, p.name));
-    const sub = !p.online ? 'Offline' : p.ready ? 'Remote Help ready' : p.os === 'windows' ? 'Windows PC (Remote Help needs DanteVera there)' : 'No Remote Help there (needs the latest DanteVera update)';
+    const soon = p.days != null && p.days <= 21 && !p.expired;
+    const sub = p.expired ? 'Their Tailscale sign-in ran out: they need to sign in to Tailscale again' : !p.online ? 'Offline' : p.ready ? 'Remote Help ready' : p.os === 'windows' ? 'Windows PC (Remote Help needs DanteVera there)' : 'No Remote Help there (needs the latest DanteVera update)';
     return el('div', { class: 'peer' + (p.online ? '' : ' off') }, el('span', { class: 'led' + (p.online ? ' on' : '') }),
-      el('div', {}, el('div', { class: 'nm' }, p.name), el('div', { class: 'sub' }, `${sub} · ${p.host}`)), el('span', { class: 'grow' }), btn);
+      el('div', {}, el('div', { class: 'nm' }, p.name), el('div', { class: 'sub' }, `${sub} · ${p.host}`),
+        soon ? el('div', { class: 'sub' }, `Their Tailscale sign-in runs out ${p.days < 1 ? 'today' : `in ${p.days} day${p.days === 1 ? '' : 's'}`}. On tailscale.com, open Machines, find this PC and choose Disable key expiry.`) : ''), el('span', { class: 'grow' }), btn);
   }));
 }
 $('refresh').addEventListener('click', peers);
@@ -79,6 +81,7 @@ async function connect(host, name) {
 }
 
 function waiting(title, text, code) {
+  $('new-key').hidden = true;
   $('pick').hidden = true; $('wait').hidden = false;
   $('wait-title').textContent = title; $('wait-text').textContent = text;
   $('code').textContent = code || ''; $('code-hint').hidden = !code;
@@ -99,11 +102,36 @@ on('status', (s) => {
   } else if (s.state === 'refused' || s.state === 'ended') {
     busy = false;
     $('view').src = 'about:blank';
+    if (s.why === 'key' && s.host) {   // reinstalled? Only you can know: ask your friend first
+      waiting('This PC looks different', s.text, '');
+      $('new-key').hidden = false;
+      $('new-key').onclick = async () => { await call('forget_server', { host: s.host }); connect(s.host, s.host); };
+      return;
+    }
     back();
     load();
     const ended = { stopped: 'Your friend clicked Stop.', left: 'You ended the session.', lost: 'The connection was lost.', unused: 'The viewer didn\u2019t open in time.', screen: 'Their screen sharing stopped.' };
     toast(s.state === 'refused' ? s.text : (ended[s.why] || 'The session ended.'));
   }
+});
+
+// ------------------------------------------------------------------ copy and paste (only on a click)
+$('s-paste').addEventListener('click', async () => {
+  let text = '';
+  try { text = state.windows ? await navigator.clipboard.readText() : (await call('clipboard_get')).text || ''; } catch { /* not allowed */ }
+  if (!text) { toast('No copied text found. Copy some text first.'); return; }
+  $('view').contentWindow.postMessage({ dv: 'paste', text }, new URL($('view').src).origin);
+  toast('Sent. Click on their screen and press Ctrl+V.');
+});
+$('s-copy').addEventListener('click', () => $('view').contentWindow.postMessage({ dv: 'copy' }, new URL($('view').src).origin));
+window.addEventListener('message', async (e) => {
+  if (e.source !== $('view').contentWindow || !e.data || e.data.dv !== 'text') return;
+  if (!e.data.text) { toast('Nothing was copied on their PC since you connected.'); return; }
+  let ok = false;
+  try {
+    if (state.windows) { await navigator.clipboard.writeText(e.data.text); ok = true; } else ok = (await call('clipboard_set', { text: e.data.text })).ok;
+  } catch { /* not allowed */ }
+  toast(ok ? 'Copied. Paste it on your PC with Ctrl+V.' : 'Your PC didn\u2019t allow copying.');
 });
 
 $('s-end').addEventListener('click', () => call('end'));

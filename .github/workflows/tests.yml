@@ -1,0 +1,21 @@
+# Every check in tests/check-all.sh. publish.yml runs this first and stops if anything fails, so a
+# broken update never reaches the PCs. Also runs on pull requests, and by hand from the Actions tab.
+name: Tests
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          (sudo apt-get update -qq || true) && sudo apt-get install -y -qq shellcheck openssl python3-cryptography >/dev/null
+          pipx install ruff==0.12.0 >/dev/null
+      - name: Checks
+        run: bash tests/check-all.sh

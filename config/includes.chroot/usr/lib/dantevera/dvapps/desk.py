@@ -243,6 +243,8 @@ def desktop_conf(s, monitors):
             "env = ELECTRON_OZONE_PLATFORM_HINT,auto", "",
             "# Password boxes for installs and updates", "exec-once = dantevera-polkit", "",
             "# Warns when the disk is nearly full", "exec-once = dantevera-disk-check", "",
+            "# Says when an update needs you to sign out and back in, and when your files have no backup",
+            "exec-once = dantevera-reminders", "",
             "# MouseVera (one mouse and keyboard for two computers), if it's installed and set to start",
             "exec-once = sh -c 'command -v mousevera >/dev/null && exec mousevera --background --if-enabled'", "",
             "# Remote Help: answers when someone on your Tailscale asks to help you (you choose Allow or Deny)",

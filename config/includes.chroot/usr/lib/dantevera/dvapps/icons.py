@@ -36,6 +36,17 @@ def log(*a):
         print("dantevera-icons:", *a, file=sys.stderr, flush=True)
 
 
+def trail(msg):
+    """Always on: who had the keyboard and when, for dantevera-report ("clicks work but typing doesn't")."""
+    path = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "dantevera-icons.log"
+    try:
+        fresh = path.exists() and path.stat().st_size > 64_000
+        with open(path, "w" if fresh else "a") as f:
+            f.write(time.strftime("%H:%M:%S ") + msg + "\n")
+    except OSError:
+        pass
+
+
 def _gi():
     import gi
     gi.require_version("Gtk", "3.0")
@@ -608,6 +619,7 @@ class ScreenView:
 
     def set_keyboard(self, mode):
         log(f"screen {self.screen} keyboard:", mode)
+        trail(f"screen {self.screen}: the desktop " + ("can take the keyboard" if mode == ig.ON_DEMAND else "let go of the keyboard"))
         LS = self.d.LS
         if self.monitor is not None and LS is not None:
             LS.set_keyboard_mode(self.win, LS.KeyboardMode.ON_DEMAND if mode == ig.ON_DEMAND else LS.KeyboardMode.NONE)

@@ -1,5 +1,15 @@
 # DanteVera changes
 
+## Update 23 · safer updates
+- Hyprland stays on 0.55: version 0.57 can't read DanteVera's desktop settings. Newer ones wait until DanteVera
+  is tested with them
+- Every update must pass all of DanteVera's checks before it's published
+- New: a message when an update needs you to sign out and back in
+- New: a reminder when your files have never been backed up (choose "Don't remind me" to stop it)
+- Remote Help: send copied text to the other PC and get theirs, with two buttons. A friend who reinstalled can
+  connect again. It warns when a PC's Tailscale sign-in is about to run out
+- dantevera-report now shows whether the desktop had the keyboard, for "clicks work but typing doesn't"
+
 ## Update 23 · typing after clicking the desktop
 - Fixed: after clicking the desktop (an icon or an empty spot) and then clicking back into the window you
   were using, that window took clicks but not typing until you switched to another window and back. The

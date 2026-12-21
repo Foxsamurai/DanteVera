@@ -8,7 +8,7 @@ echo "DanteVera $(dpkg-query -W -f='${Version}' dantevera 2>/dev/null) · Hyprla
 echo "Mode: $(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.config/dantevera/desktop.json"))).get("mode","floating"))' 2>/dev/null || echo "floating (default)")"
 echo "follow_mouse: $(hyprctl getoption input:follow_mouse -j 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("int"))' 2>/dev/null)"
 errs=$(hyprctl configerrors 2>/dev/null | grep -v '^$'); echo "Config errors: ${errs:-none}"
-for p in "dantevera-wm daemon" "dantevera-bar" waybar "dantevera-panel" "dantevera-start" hypridle swaync; do
+for p in "dantevera-icons" "dantevera-reminders" "dantevera-remote-help --daemon" "dantevera-wm daemon" "dantevera-bar" waybar "dantevera-panel" "dantevera-start" hypridle swaync; do
     pgrep -u "$(id -u)" -f "$p" >/dev/null && echo "running: $p" || echo "NOT running: $p"
 done
 echo "Windows (class · floating · maximized/fullscreen · workspace):"
@@ -17,7 +17,11 @@ import json, sys
 for c in json.load(sys.stdin):
     fs = {0: "-", 1: "MAXIMIZED", 2: "FULLSCREEN"}.get(c.get("fullscreen", 0), str(c.get("fullscreen")))
     kind = "floating" if c.get("floating") else "TILED"
-    print("  %-28s %-9s %-11s %s" % (c.get("class") or "?", kind, fs, c["workspace"]["name"]))'
+    old = "X11" if c.get("xwayland") else ""
+    print("  %-28s %-9s %-11s %-4s %s" % (c.get("class") or "?", kind, fs, old, c["workspace"]["name"]))'
+echo "Window Hyprland calls active: $(hyprctl activewindow -j 2>/dev/null | python3 -c 'import json,sys; c=json.load(sys.stdin); print(c.get("class") or "none", "(X11)" if c.get("xwayland") else "")' 2>/dev/null || echo none)"
+echo "Desktop and the keyboard, last changes (now: $(date +%H:%M:%S)):"
+tail -n 12 "${XDG_RUNTIME_DIR:-/tmp}/dantevera-icons.log" 2>/dev/null | sed 's/^/  /'
 echo "Window helper log (last lines):"
 tail -n 12 "${XDG_RUNTIME_DIR:-/tmp}/dantevera-wm.log" 2>/dev/null | sed 's/^/  /'
 echo "Taskbar keeper log (last lines):"

@@ -25,6 +25,14 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
 - Push to `main` → `.github/workflows/publish.yml` builds the `dantevera` package (version
   `packaging/VERSION` + run number, now 1.1.x), signs the apt repo and publishes it to GitHub Pages
   (branch `gh-pages`, https://foxsamurai.github.io/DanteVera). PCs update from there.
+- `publish.yml` first runs `tests.yml` = `tests/check-all.sh` (lint, shellcheck, JS, all migrations, the Hyprland
+  block, every test file, side by side); if anything fails nothing is published. Keep tests free of fixed ports
+  and shared state: a flaky test blocks updates.
+- **Hyprland is held at 0.55.x** by `etc/apt/preferences.d/10dantevera-hyprland` (copy for the ISO build:
+  `config/archives/hyprland.pref.chroot`; keep them the same). 0.57 removed hyprland.conf (Lua only,
+  hyprwm/Hyprland#15539). To move on: port skel `hypr/hyprland.conf`, desk.py's display.conf/desktop.conf, themes and every
+  `hyprctl dispatch/keyword` caller to Lua, check hyprbars and the socket events, test on one real PC, then change
+  the pin. If Debian drops 0.55 from backports, new ISO builds fail on purpose instead of shipping a broken desktop.
 - Check a run with the REST API (gh GraphQL is unreliable):
   `gh api "repos/Foxsamurai/DanteVera/actions/workflows/publish.yml/runs?per_page=1"`, then grep the
   run's logs for `dantevera_1.x.y` to get the version.
@@ -33,7 +41,7 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   keyboard interactivity NONE), `taskbar.yml` (`dantevera-taskbar`, Waybar CFFI module with a "+N"
   overflow menu, ABI 1 for Waybar 0.12), `mousevera.yml` (MouseVera: package + Windows .exe),
   `remotehelp-windows.yml` (RemoteHelp.exe for Windows),
-  `dxvk.yml`, `iso.yml` (manual: builds the USB image, then boots it in QEMU and runs a self-test
+  `dxvk.yml`, `iso.yml` (monthly, when it changes, or by hand: builds the USB image, then boots it in QEMU and runs a self-test
   that must print `DV-SELFTEST: DONE PASS`). Shared concurrency group `publish` for site writers.
 - `packaging/publish-site.sh` keeps the 3 newest versions of each package on the site.
 - `packaging/build-debs.sh` builds the package: anything under `usr/bin` is made executable, files
@@ -57,7 +65,7 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
     `dantevera-desktop` runs it when `desktop_engine` is "dantevera" (default) and falls back to the
     patched pcmanfm-qt ("pcmanfm") if it fails. Test look: `dantevera-icons --window` under Xvfb.
   - `etc/skel/`: default user config. `usr/share/dantevera/migrations/NNN-*.sh`: per-user
-    migrations run at login by `dantevera-migrate` (newest: 043). They run under `set -e`;
+    migrations run at login by `dantevera-migrate` (newest: 044). They run under `set -e`;
     `dv_refresh FILE` replaces a user's copy only if it still matches a past default. Never
     `dv_refresh` files that `dantevera-desk` generates. Harmless pkill/pgrep need `|| true`.
 - `config/hooks/live/*.hook.chroot`: image build hooks (0065 autologin session in Calamares, 0070
@@ -90,6 +98,9 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   sign-in (flock in XDG_RUNTIME_DIR), closes other Waybars and old keepers, restarts Waybar if it
   closes or if Hyprland's `j/layers` shows two `waybar` layers on one screen; ends with its Hyprland.
   `dantevera-bar --status` shows bars per screen; its log is in dantevera-report.
+- `dantevera-reminders` (exec-once in desktop.conf, tested by `tests/test_reminders.py`): "sign out to finish" when the
+  installed VERSION differs from the one at sign-in, and a two-weekly reminder while Déjà Dup has no backup.
+- dantevera-icons writes who had the keyboard to $XDG_RUNTIME_DIR/dantevera-icons.log (always on; in dantevera-report).
 
 ## Things learned the hard way
 - Hyprland: if a focused layer surface has keyboard interactivity other than NONE, new windows don't
@@ -133,8 +144,8 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   user "liamm"; plus a Windows laptop (MouseVera's other side).
 
 ## Checks before pushing
-`python3 -m unittest discover -s tests`, pyflakes on changed Python, `node --check` on changed JS, shellcheck on shell scripts, `bash -n` on
-hooks, apps in demo mode (`DV_FAKE=1`) where possible, migrations simulated in order on a temp HOME.
+`tests/check-all.sh` (everything the publish gate runs; about 25 s; needs ruff, shellcheck, node, apt), and apps in demo
+mode (`DV_FAKE=1`) where possible.
 Things that need real hardware (Hyprland, NVIDIA, Wi-Fi) can't be tested here: say so to Dante.
 On Dante's Windows PC: WSL Ubuntu runs the Linux-only tests (copy the repo to /tmp and strip CRLF first:
 git has core.autocrlf=true there); `pip install --user pyflakes shellcheck-py` gives pyflakes and shellcheck.

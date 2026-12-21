@@ -1,0 +1,10 @@
+Explanation: DanteVera's desktop is made for Hyprland 0.55. Hyprland 0.57 no longer reads
+Explanation: hyprland.conf, so a newer one would start without DanteVera's desktop. Newer versions
+Explanation: wait here until DanteVera has been tested with them; a DanteVera update then lifts this.
+Package: hyprland
+Pin: version 0.55.*
+Pin-Priority: 990
+
+Package: hyprland
+Pin: release *
+Pin-Priority: -1

@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "config/includes.chroot/usr/lib/dantevera"))
@@ -322,6 +323,28 @@ class FakeAppTest(unittest.TestCase):
 
 
 
+class SmallPartsTest(unittest.TestCase):
+    def test_tailscale_sign_in_days_left(self):
+        now = 1_800_000_000      # 2027-01-15 08:00 UTC
+        self.assertEqual(rh.days_left("2027-01-25T09:00:00Z", now), 10)
+        self.assertEqual(rh.days_left("2027-01-15T09:00:00.123Z", now), 0)
+        self.assertLess(rh.days_left("2027-01-01T00:00:00Z", now), 0)
+        for never in (None, "", "0001-01-01T00:00:00Z", "soon"):
+            self.assertIsNone(rh.days_left(never, now))
+
+    def test_clipboard_only_during_a_session(self):
+        b = rh.RemoteHelpBackend()
+        with mock.patch.object(rh, "_run", side_effect=AssertionError("must not look")):
+            self.assertEqual(b.rpc_clipboard_get(), {"ok": False})
+            self.assertEqual(b.rpc_clipboard_set("x"), {"ok": False})
+
+    def test_reinstalled_friend_can_be_accepted(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": d, "APPDATA": d}):
+            rh.update_cfg(lambda c: c["servers"].update({"100.1.1.1": "old", "100.1.1.2": "other"}))
+            rh.RemoteHelpBackend().rpc_forget_server("100.1.1.1")
+            self.assertEqual(rh.load_cfg()["servers"], {"100.1.1.2": "other"})
+
+
 class WindowsPartsTest(unittest.TestCase):
     """Bits RemoteHelp.exe (Windows) relies on, checked here too."""
 
@@ -341,7 +364,8 @@ class WindowsPartsTest(unittest.TestCase):
 
         b = webapp.Bridge.__new__(webapp.Bridge)
         b.listeners = []
-        port = 24898
+        with socket.create_server(("127.0.0.1", 0)) as free:   # any free port
+            port = free.getsockname()[1]
         threading.Thread(target=webapp.run_serve, args=("x", b, port), daemon=True).start()
         for _ in range(50):
             if b.listeners:

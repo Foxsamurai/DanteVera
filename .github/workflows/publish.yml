@@ -6,7 +6,7 @@ name: Publish DanteVera updates
 on:
   push:
     branches: [main]
-    paths: ["config/**", "packaging/**", ".github/workflows/publish.yml"]
+    paths: ["config/**", "packaging/**", "tests/**", ".github/workflows/publish.yml", ".github/workflows/tests.yml"]
   workflow_dispatch:
     inputs:
       note:
@@ -22,7 +22,13 @@ concurrency:   # each publisher queues on its own; pushes to the site retry if a
   cancel-in-progress: false
 
 jobs:
+  tests:   # nothing is published unless every check passes
+    uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
+
   publish:
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

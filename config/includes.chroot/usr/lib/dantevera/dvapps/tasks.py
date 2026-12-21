@@ -12,7 +12,7 @@ import time
 HELPER = "/usr/lib/dantevera/pkhelper"
 
 TITLES = {
-    "update": ("Updating DanteVera", "Everything is up to date.", "Updates didn't finish."),
+    "update": ("Updating DanteVera", "Everything is up to date. If DanteVera itself was updated, sign out and back in to finish.", "Updates didn't finish."),
     "install": ("Installing", "Installed. Find it in Start.", "It didn't install."),
     "remove": ("Removing", "Removed.", "It wasn't removed."),
     "deb": ("Installing an app", "Installed. Find it in Start.", "It didn't install."),

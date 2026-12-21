@@ -89,6 +89,16 @@ class FakeHyprland:
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "needs Linux (/proc, flock, unix sockets)")
 class KeeperRunTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):   # the keeper looks at every "waybar" of this user: one test run at a time
+        import fcntl
+        cls.lock = open(f"/tmp/dv-barkeeper-test-{os.getuid()}.lock", "w")
+        fcntl.flock(cls.lock, fcntl.LOCK_EX)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.lock.close()
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         t = Path(self.tmp.name)
@@ -174,7 +184,7 @@ class KeeperRunTest(unittest.TestCase):
 
     def test_closed_bar_comes_back(self):
         self.keeper()
-        self.assertTrue(self.wait_for(lambda: len(self.waybar_pids()) == 1))
+        self.assertTrue(self.wait_for(lambda: self.nstarts() == 1 and len(self.waybar_pids()) == 1))
         os.kill(self.waybar_pids()[0], 15)
         self.assertTrue(self.wait_for(lambda: self.nstarts() == 2 and len(self.waybar_pids()) == 1))
 

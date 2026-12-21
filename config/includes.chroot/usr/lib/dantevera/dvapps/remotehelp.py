@@ -22,12 +22,14 @@ How it fits together (both PCs are on the same Tailscale network):
 Wire format, both ways: frames of [type 1 byte][length 4 bytes][data]; type 0 = screen data
 (VNC), type 1 = a JSON control message.
 """
+import calendar
 import hashlib
 import hmac
 import json
 import os
 import platform
 import queue
+import re
 import secrets
 import select
 import shutil
@@ -45,6 +47,7 @@ VERSION = 1
 DATA, CTRL = 0, 1
 MAX_FRAME = 1 << 20
 ASK_TIMEOUT = 60
+MAX_CLIP = 200_000    # copied text between the PCs
 DENY_PAUSE = 30            # after a Deny, the same address can't ask again for this long
 WINDOWS = os.name == "nt"     # the helper's side also runs on Windows (RemoteHelp.exe, see remotehelp-windows/)
 NOVNC_DIRS = ("/usr/share/novnc",)
@@ -324,6 +327,15 @@ def tailscale_state():
     return "on" if st == "Running" else "off"
 
 
+def days_left(when, now=None):
+    """Days until a Tailscale sign-in runs out ("2027-06-10T12:00:00Z"); None if it never does."""
+    m = re.match(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)", when or "")
+    if not m or m.group(1) == "0001":      # 0001-01-01 is Tailscale's "no date"
+        return None
+    end = calendar.timegm((*map(int, m.groups()), 0))
+    return int((end - (time.time() if now is None else now)) // 86400)
+
+
 def tailscale_peers():
     """The other computers on your Tailscale: name, address, online, system."""
     code, out = _run(["tailscale", "status", "--json"])
@@ -337,7 +349,8 @@ def tailscale_peers():
         if not ips:
             continue
         name = (p.get("DNSName") or "").split(".")[0] or p.get("HostName") or ips[0]
-        res.append({"name": name, "host": ips[0], "online": bool(p.get("Online")), "os": p.get("OS", "")})
+        res.append({"name": name, "host": ips[0], "online": bool(p.get("Online")), "os": p.get("OS", ""),
+                    "days": days_left(p.get("KeyExpiry")), "expired": bool(p.get("Expired"))})
     return sorted(res, key=lambda x: (not x["online"], x["name"].lower()))
 
 
@@ -597,8 +610,8 @@ WHY = {"off": "That PC isn't taking help requests (Remote Help → Get help is o
        "busy": "Someone else is helping on that PC right now.",
        "denied": "Your friend clicked Deny (or didn't answer in time). Wait half a minute before asking again.",
        "screen": "That PC couldn't share its screen (is wayvnc installed? Is the desktop running?).",
-       "key": "That PC's key changed since last time. If your friend reinstalled, remove it under "
-              "“Computers you helped” and try again. Otherwise don't connect.",
+       "key": "That PC's key is different from last time. That's normal if your friend reinstalled their PC. "
+              "Ask them first. If they didn't reinstall, don't connect.",
        "lost": "The connection to your friend's PC was lost.",
        "unreachable": "Couldn't reach that PC. Is it on, on Tailscale, and has DanteVera's latest update?"}
 
@@ -715,6 +728,12 @@ class WSReader:
         return out
 
 
+def _later(secs, fn):
+    t = threading.Timer(secs, fn)
+    t.daemon = True      # a waiting timer must not keep the closed app running
+    t.start()
+
+
 class Bridge:
     """Shows the friend's screen: a tiny web server on 127.0.0.1 with the viewer page, noVNC and one
     WebSocket that carries the session. Only someone with the token can open it."""
@@ -730,7 +749,7 @@ class Bridge:
         self._fin = threading.Lock()
         self._done = False
         threading.Thread(target=self._accept, daemon=True).start()
-        threading.Timer(90, self._unused).start()
+        _later(90, self._unused)
 
     @property
     def url(self):
@@ -745,7 +764,7 @@ class Bridge:
 
     def end(self):
         self.send({"t": "bye"})
-        threading.Timer(2, lambda: self._finish("left")).start()
+        _later(2, lambda: self._finish("left"))
 
     def _unused(self):
         if not self.used:
@@ -970,7 +989,7 @@ class RemoteHelpBackend:
             self.bridge = b
             self.emit("status", {"state": "connected", "friend": info["friend"], "url": b.url})
         except Refused as e:
-            self.emit("status", {"state": "refused", "why": e.why, "text": str(e)})
+            self.emit("status", {"state": "refused", "why": e.why, "text": str(e), "host": host})
         except (OSError, TimeoutError, ConnectionError, ssl.SSLError, ValueError):
             if not self.cancelled.is_set():
                 self.emit("status", {"state": "refused", "why": "unreachable", "text": WHY["unreachable"]})
@@ -1012,7 +1031,26 @@ class RemoteHelpBackend:
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return {"ok": bool(info)}
 
+    # Copy and paste between the PCs, only when you press the button (their clipboard may hold private
+    # things). On Windows the page uses the browser's own clipboard instead.
+    def rpc_clipboard_get(self):
+        if WINDOWS or not self._session_info():
+            return {"ok": False}
+        code, out = _run(["wl-paste", "--no-newline", "--type", "text"])
+        return {"ok": code == 0 and bool(out), "text": out[:MAX_CLIP]}
+
+    def rpc_clipboard_set(self, text):
+        if WINDOWS or not self._session_info():
+            return {"ok": False}
+        try:    # (not through _run: wl-copy stays behind to serve the text and would hold its pipes open)
+            r = subprocess.run(["wl-copy"], input=str(text)[:MAX_CLIP], text=True, timeout=5,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return {"ok": r.returncode == 0}
+        except (OSError, subprocess.TimeoutExpired):
+            return {"ok": False}
+
     def rpc_forget_server(self, host):
+        """Your friend reinstalled (you asked them): forget the old key, so the next connect learns the new one."""
         if not self.fake:
             update_cfg(lambda c: c["servers"].pop(str(host), None))
         return {"ok": True}

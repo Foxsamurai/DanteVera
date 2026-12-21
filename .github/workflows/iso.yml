@@ -1,6 +1,7 @@
 # Builds the DanteVera USB stick image (ISO) on GitHub, from this repository and the newest
-# published DanteVera packages. Start it from the Actions tab ("Build USB stick image" → Run
-# workflow); the finished ISO is attached to the run as "DanteVera-ISO" (kept 30 days).
+# published DanteVera packages. Runs by itself on the 1st of every month, so there's always a recent
+# one, or start it from the Actions tab ("Build USB stick image" → Run workflow). The finished ISO is
+# attached to the run as "DanteVera-ISO" (kept 45 days).
 # Then the stick is tested: it's started in a virtual PC with no network, and checks what the
 # installer needs offline (see config/hooks/live/0080-dantevera-selftest.hook.chroot). A failed
 # test fails the run (the ISO is still attached, so you can look at it).
@@ -8,6 +9,11 @@ name: Build USB stick image
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "23 7 1 * *"
+  push:
+    branches: [main]
+    paths: [".github/workflows/iso.yml"]
 
 permissions:
   contents: read
@@ -46,7 +52,7 @@ jobs:
             /mnt/dv/output/*.iso
             /mnt/dv/output/*.sha256
           compression-level: 0
-          retention-days: 30
+          retention-days: 45
 
       - name: Self-test the stick (offline, in a virtual PC)
         run: |

@@ -43,12 +43,15 @@
         <p id="wait-text"></p>
         <div class="code" id="code"></div>
         <p class="muted" id="code-hint">Tell your friend this code. Their screen shows the same one.</p>
+        <button type="button" class="primary" id="new-key" hidden>They reinstalled: connect</button>
         <button type="button" id="cancel">Cancel</button>
       </div>
     </section>
     <section id="session" class="tab session" hidden>
       <div class="sbar">
         <span class="live">●</span><span id="s-name"></span><span class="grow"></span>
+        <button type="button" id="s-paste" title="Send the text you copied to their clipboard. Then press Ctrl+V on their screen">Send my copied text</button>
+        <button type="button" id="s-copy" title="Get the last text copied on their PC">Get their copied text</button>
         <button type="button" id="s-next" title="Show their next screen (if they have more than one)">Next screen</button>
         <button type="button" id="s-full">Full screen</button>
         <button type="button" id="s-browser" title="Open the same view in your web browser">Open in browser</button>

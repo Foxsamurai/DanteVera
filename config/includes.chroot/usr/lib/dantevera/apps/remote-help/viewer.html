@@ -31,6 +31,14 @@ if (new URLSearchParams(location.search).has('fake')) {
     rfb.showDotCursor = true;
     rfb.focusOnClick = true;
     rfb.addEventListener('connect', () => { msg.remove(); rfb.focus(); });
+    // Copy and paste, only through the two buttons in the app around this page.
+    let theirs = '';
+    rfb.addEventListener('clipboard', (e) => { theirs = e.detail.text; });
+    window.addEventListener('message', (e) => {
+      if (e.source !== window.parent || window.parent === window || !e.data) return;
+      if (e.data.dv === 'paste') { rfb.clipboardPasteFrom(String(e.data.text)); rfb.focus(); }
+      if (e.data.dv === 'copy') e.source.postMessage({ dv: 'text', text: theirs }, e.origin.startsWith('http') ? e.origin : '*');
+    });
     rfb.addEventListener('disconnect', () => {
       document.getElementById('screen').replaceChildren();
       document.body.append(msg);
