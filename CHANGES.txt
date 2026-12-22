@@ -119,3 +119,4 @@
 2026-12-21 1.1.34 dantevera-arrange: drop an unused import (pyflakes)
 2026-12-21 1.1.36 Test gate: run on Ubuntu 24.04 and don't rename "sleep" in the taskbar test
 2026-12-22 1.1.37 Remote Help on Windows: only its own page can use it
+2026-12-22 1.1.38 Surface key only for its own source; private details out of the repo
