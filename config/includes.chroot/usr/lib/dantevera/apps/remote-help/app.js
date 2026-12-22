@@ -13,12 +13,18 @@ document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('cli
 }));
 
 // ------------------------------------------------------------------ state
+const SOON = 21;   // days: warn this long before a Tailscale sign-in runs out
+const inDays = (n) => (n < 1 ? 'today' : `in ${n} day${n === 1 ? '' : 's'}`);
 async function load() {
   state = await call('state');
   const ts = $('ts');
   ts.textContent = state.tailscale === 'on' ? 'Tailscale on' : state.tailscale === 'off' ? 'Tailscale off' : 'No Tailscale';
   ts.classList.toggle('on', state.tailscale === 'on');
   $('no-ts').hidden = state.tailscale === 'on';
+  document.querySelectorAll('.ts-soon').forEach((n) => {
+    n.hidden = state.days == null || state.days > SOON;
+    if (!n.hidden) n.textContent = `This PC\u2019s Tailscale sign-in runs out ${inDays(state.days)}. After that, Remote Help stops working here until you sign in again. To stop that: on tailscale.com, open Machines, find this PC (${state.me}) and choose Disable key expiry.`;
+  });
   $('ts-setup').textContent = state.tailscale === 'missing' ? 'Set up Tailscale' : 'Turn on Tailscale';
   if (state.windows) {   // RemoteHelp.exe on Windows: you can help others; getting help needs DanteVera
     document.querySelector('.tabs [data-tab="get"]').hidden = true;
@@ -61,11 +67,11 @@ async function peers() {
   box.replaceChildren(...list.map((p) => {
     const btn = el('button', { type: 'button', class: p.ready ? 'primary' : '', disabled: !p.ready }, 'Help');
     btn.addEventListener('click', () => connect(p.host, p.name));
-    const soon = p.days != null && p.days <= 21 && !p.expired;
+    const soon = p.days != null && p.days <= SOON && !p.expired;
     const sub = p.expired ? 'Their Tailscale sign-in ran out: they need to sign in to Tailscale again' : !p.online ? 'Offline' : p.ready ? 'Remote Help ready' : p.os === 'windows' ? 'Windows PC (Remote Help needs DanteVera there)' : 'No Remote Help there (needs the latest DanteVera update)';
     return el('div', { class: 'peer' + (p.online ? '' : ' off') }, el('span', { class: 'led' + (p.online ? ' on' : '') }),
       el('div', {}, el('div', { class: 'nm' }, p.name), el('div', { class: 'sub' }, `${sub} · ${p.host}`),
-        soon ? el('div', { class: 'sub' }, `Their Tailscale sign-in runs out ${p.days < 1 ? 'today' : `in ${p.days} day${p.days === 1 ? '' : 's'}`}. On tailscale.com, open Machines, find this PC and choose Disable key expiry.`) : ''), el('span', { class: 'grow' }), btn);
+        soon ? el('div', { class: 'sub' }, `Their Tailscale sign-in runs out ${inDays(p.days)}. On tailscale.com, open Machines, find this PC and choose Disable key expiry.`) : ''), el('span', { class: 'grow' }), btn);
   }));
 }
 $('refresh').addEventListener('click', peers);

@@ -366,13 +366,14 @@ class WindowsPartsTest(unittest.TestCase):
         b.listeners = []
         with socket.create_server(("127.0.0.1", 0)) as free:   # any free port
             port = free.getsockname()[1]
-        threading.Thread(target=webapp.run_serve, args=("x", b, port), daemon=True).start()
+        threading.Thread(target=webapp.run_serve, args=("x", b, port, "k1"), daemon=True).start()
         for _ in range(50):
             if b.listeners:
                 break
             time.sleep(0.05)
         b.listeners[0]("status", {"state": "connected", "url": "old"})
-        get = lambda since: _json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/events?since={since}", timeout=5))  # noqa: E731
+        get = lambda since: _json.load(urllib.request.urlopen(urllib.request.Request(  # noqa: E731
+            f"http://127.0.0.1:{port}/events?since={since}", headers={"X-DV-Key": "k1"}), timeout=5))
         for _ in range(50):
             try:
                 fresh = get(-1)

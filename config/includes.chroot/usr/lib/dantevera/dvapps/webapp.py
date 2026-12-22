@@ -7,13 +7,17 @@ The page talks to the backend through `DV.call(method, params)` and receives liv
 through `DV.on(event, handler)`. Two transports, same API:
 
   * native:  WebKit script-message handler "dv"  (normal use)
-  * serve:   plain HTTP on localhost (`--serve`), for testing in any browser
+  * serve:   plain HTTP on localhost (`--serve`), for testing in any browser, and for RemoteHelp.exe on
+             Windows. Every website open in that browser can send requests to localhost too, so the
+             page needs the key from its link (#k=…), and requests from other sites are refused.
 
 Backends are plain classes: every `rpc_<name>` method can be called from the page, and
 `self.emit(name, data)` pushes an event to it.
 """
+import hmac
 import json
 import os
+import secrets
 import sys
 import threading
 import traceback
@@ -251,10 +255,17 @@ def serve_control(app, handler):
 
 
 # --------------------------------------------------------------------------- browser mode
-def run_serve(app, bridge, port):
+def serve_url(port, key):
+    """The page's link. The key is after the #: browsers never send that part anywhere."""
+    return f"http://127.0.0.1:{port}/#k={key}"
+
+
+def run_serve(app, bridge, port, key=None):
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
     from urllib.parse import parse_qs, urlparse
 
+    key = key or secrets.token_urlsafe(24)
+    hosts = (f"127.0.0.1:{port}", f"localhost:{port}")
     events = []
     cond = threading.Condition()
 
@@ -284,8 +295,33 @@ def run_serve(app, bridge, port):
             self.end_headers()
             self.wfile.write(body)
 
+        def _refused(self, need_key):
+            """Only our own page may talk to us. Host: a website can point its own name at 127.0.0.1.
+            Origin: a website can send us forms. Key: neither knows it."""
+            origin = self.headers.get("Origin")
+            ok = self.headers.get("Host") in hosts and (origin is None or origin in [f"http://{h}" for h in hosts])
+            if ok and need_key:
+                ok = hmac.compare_digest((self.headers.get("X-DV-Key") or "").encode(), key.encode())
+            if not ok:
+                if self.command == "POST":    # Windows drops our answer if what they sent is left unread
+                    self.connection.settimeout(5)
+                    self.rfile.read(min(65536, max(0, int(self.headers.get("Content-Length") or 0))))
+                self._json({"error": "refused"}, 403)
+            return not ok
+
+        def end_headers(self):
+            self.send_header("X-Frame-Options", "SAMEORIGIN")
+            self.send_header("Referrer-Policy", "no-referrer")
+            super().end_headers()
+
+        def do_HEAD(self):
+            if not self._refused(False):
+                super().do_HEAD()
+
         def do_GET(self):
             u = urlparse(self.path)
+            if self._refused(need_key=u.path == "/events"):
+                return
             if u.path == "/":
                 self.send_response(302)
                 self.send_header("Location", f"/{app}/index.html")
@@ -310,6 +346,8 @@ def run_serve(app, bridge, port):
             if urlparse(self.path).path != "/rpc":
                 self.send_error(404)
                 return
+            if self._refused(need_key=True):
+                return
             length = int(self.headers.get("Content-Length", 0))
             msg = json.loads(self.rfile.read(length) or b"{}")
             try:
@@ -319,7 +357,7 @@ def run_serve(app, bridge, port):
                 self._json({"error": str(e)})
 
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    print(f"{app}: open http://127.0.0.1:{port}/", flush=True)
+    print(f"{app}: open {serve_url(port, key)}", flush=True)
     server.serve_forever()
 
 

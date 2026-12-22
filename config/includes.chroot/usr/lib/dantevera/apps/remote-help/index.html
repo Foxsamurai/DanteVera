@@ -28,6 +28,7 @@
         <p id="ts-win" hidden>On Windows: install Tailscale, sign in with the same account, and turn it on: click the Tailscale icon by the clock and choose Connect. Then press Refresh.</p>
         <button type="button" class="primary" id="ts-setup">Set up Tailscale</button>
       </div>
+      <p class="notice ts-soon" hidden></p>
       <div id="pick">
         <p class="intro">Your friend's PC asks them first: nothing is shared until they click <b>Allow</b>. They see a red bar the whole time and can stop it with one click.</p>
         <div class="row head"><span class="lbl">Computers on your Tailscale</span><span class="grow"></span>
@@ -61,6 +62,7 @@
     </section>
     <!-- Get help: may others ask, and which PCs come in without asking -->
     <section id="get" class="tab scroll pad" hidden>
+      <p class="notice ts-soon" hidden></p>
       <div class="row setting">
         <div><b>Let people on my Tailscale ask to help me</b>
           <p class="muted">When someone asks, you choose <b>Allow</b> or <b>Deny</b>. Only computers on your own Tailscale network can ask.</p></div>

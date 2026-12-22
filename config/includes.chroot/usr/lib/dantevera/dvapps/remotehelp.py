@@ -336,6 +336,17 @@ def days_left(when, now=None):
     return int((end - (time.time() if now is None else now)) // 86400)
 
 
+def tailscale_days():
+    """Days until this PC's own Tailscale sign-in runs out; None if it never does (or isn't known)."""
+    if not tailscale_bin():
+        return None
+    code, out = _run(["tailscale", "status", "--json"])
+    try:
+        return days_left((json.loads(out).get("Self") or {}).get("KeyExpiry")) if code == 0 else None
+    except ValueError:
+        return None
+
+
 def tailscale_peers():
     """The other computers on your Tailscale: name, address, online, system."""
     code, out = _run(["tailscale", "status", "--json"])
@@ -922,7 +933,7 @@ class RemoteHelpBackend:
             ts = tailscale_state()
         helpers = [{"id": k, "name": v.get("name", "?"), "always": bool(v.get("always")), "last": v.get("last")}
                    for k, v in c["known"].items()]
-        return {"tailscale": ts, "ip": "100.101.7.12" if self.fake else tailscale_ip(),
+        return {"tailscale": ts, "days": None if self.fake or ts != "on" else tailscale_days(), "ip": "100.101.7.12" if self.fake else tailscale_ip(),
                 "accept": c["accept"], "helpers": sorted(helpers, key=lambda h: h["name"].lower()),
                 "daemon": self.fake or WINDOWS or _daemon_running(),
                 "novnc": self.fake or any(Path(d).is_dir() for d in novnc_dirs()),

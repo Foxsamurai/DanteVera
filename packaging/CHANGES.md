@@ -1,5 +1,10 @@
 # DanteVera changes
 
+## Update 26 · Remote Help on Windows
+- Safer: another website open in your browser can no longer press Remote Help's buttons on Windows. The page only
+  works through the link RemoteHelp.exe opens. Download RemoteHelp.exe again to get this
+- Remote Help now also warns when this PC's own Tailscale sign-in is about to run out
+
 ## Update 25 · Vera keeps your secrets
 - Safer Vera: she can no longer read your SSH keys, her own AI key, Remote Help's keys or browser logins with a
   terminal command without asking you first (with the red warning), however the command is written

@@ -91,6 +91,8 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   backend in browser mode on 127.0.0.1:24873 (only "Help a friend"; getting help needs DanteVera), finds
   tailscale.exe in Program Files, keeps settings in %APPDATA%\DanteVera, makes its key with `cryptography`
   when there's no openssl, and bundles noVNC (pinned tarball + sha256 in the workflow). `--selftest` checks a build.
+  Browser mode (`webapp.run_serve`) needs the key from its link (`#k=…`, sent as X-DV-Key) and refuses other Hosts and
+  Origins, because any website can send requests to localhost (tests/test_webapp.py). Open the exact link it prints.
   Browser-mode pages poll /events?since=-1 first so a reloaded page never replays an old "connected".
   The old open "Remote desktop" (wayvnc on Tailscale :5900, no password, no Allow) was removed in 042;
   `dantevera-quick remote` and Settings/Setup's Remote button now open Remote Help.

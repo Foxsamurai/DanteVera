@@ -6,6 +6,35 @@ const DV = (() => {
   const handlers = {};
   let next = 0;
 
+  // In a browser: the key from the link proves to the program that this is its own page.
+  let key = '';
+  function locked() {
+    key = null;
+    const box = el('div', { style: 'max-width:520px;margin:18vh auto;padding:0 20px;text-align:center;line-height:1.6' },
+      el('h2', {}, 'Open this from its program'),
+      el('p', {}, 'This page only works through the link the program opens. Close this tab, then start the program again.'));
+    const put = () => document.body.replaceChildren(box);
+    if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
+  }
+  if (!native) {
+    const takeKey = () => {
+      const m = location.hash.match(/^#k=([\w-]+)$/);
+      if (!m) return false;
+      sessionStorage.setItem('dv-key', m[1]);        // this tab only; survives a reload
+      history.replaceState(null, '', location.pathname + location.search);
+      return true;
+    };
+    takeKey();
+    window.addEventListener('hashchange', () => { if (takeKey()) location.reload(); });
+    key = sessionStorage.getItem('dv-key');
+  }
+  async function ask(url, opts = {}) {
+    if (!key) throw new Error('This page has no key');
+    const r = await fetch(url, { ...opts, headers: { 'X-DV-Key': key } });
+    if (r.status === 403) { locked(); throw new Error('The program refused this page'); }
+    return r.json();
+  }
+
   window.dvResolve = (id, ok, payload) => {
     const p = pending[id];
     if (!p) return;
@@ -22,8 +51,7 @@ const DV = (() => {
         native.postMessage(JSON.stringify({ id, method, params }));
       });
     }
-    const r = await fetch('/rpc', { method: 'POST', body: JSON.stringify({ method, params }) });
-    const j = await r.json();
+    const j = await ask('/rpc', { method: 'POST', body: JSON.stringify({ method, params }) });
     if (j.error) throw new Error(j.error);
     return j.result;
   }
@@ -34,11 +62,11 @@ const DV = (() => {
     document.documentElement.classList.add('browser');
     document.addEventListener('DOMContentLoaded', () => document.body.classList.add('browser'));
     let since = -1;   // only events from now on (a reloaded page must not replay old ones)
+    if (!key) locked();
     (async function poll() {
-      for (;;) {
+      while (key) {
         try {
-          const r = await fetch('/events?since=' + since);
-          const j = await r.json();
+          const j = await ask('/events?since=' + since);
           since = j.next;
           j.events.forEach((e) => window.dvEvent(e.name, e.data));
         } catch (e) {
