@@ -130,9 +130,12 @@ echo "It adds their kernel with touch screen, pen, cameras, battery and buttons 
 echo "and their package source, so it keeps updating with the rest of DanteVera."
 echo "Your current kernel stays as a backup in the boot menu under 'Advanced options'."
 echo
-wget -qO - https://raw.githubusercontent.com/linux-surface/linux-surface/master/pkg/keys/surface.asc \
-    | gpg --dearmor | sudo dd of=/etc/apt/trusted.gpg.d/linux-surface.gpg status=none
-echo "deb [arch=amd64] https://pkg.surfacelinux.com/debian release main" | sudo tee /etc/apt/sources.list.d/linux-surface.list >/dev/null
+key=$(mktemp)
+wget -qO "$key" https://raw.githubusercontent.com/linux-surface/linux-surface/master/pkg/keys/surface.asc
+gpg --dearmor < "$key" > "$key.gpg"
+sudo install -D -m 0644 "$key.gpg" /usr/share/keyrings/linux-surface.gpg      # only for their own source
+rm -f "$key" "$key.gpg"
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/linux-surface.gpg] https://pkg.surfacelinux.com/debian release main" | sudo tee /etc/apt/sources.list.d/linux-surface.list >/dev/null
 sudo apt-get update
 sudo apt-get install -y linux-image-surface linux-headers-surface iptsd
 case "$(cat /sys/class/dmi/id/product_name)" in

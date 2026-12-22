@@ -22,6 +22,8 @@ if [ "$1" = configure ]; then
             echo "session optional pam_exec.so quiet type=close_session /usr/lib/dantevera/after-signout" >> "$f"
         fi
     done
+    # The Surface kernel's key only for its own package source (older DanteVera versions trusted it for all).
+    sh /usr/lib/dantevera/surface-key-fix || true
     # Remote Help (port 24870) answers only on the Tailscale network; let it through the firewall there.
     if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "^Status: active"; then
         ufw allow in on tailscale0 to any port 24870 proto tcp comment 'DanteVera Remote Help (Tailscale only)' >/dev/null 2>&1 || true

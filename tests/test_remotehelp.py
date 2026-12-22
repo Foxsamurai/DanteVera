@@ -311,7 +311,7 @@ class FakeAppTest(unittest.TestCase):
             st = b.rpc_state()
             self.assertEqual(st["tailscale"], "on")
             self.assertTrue(any(p["ready"] for p in b.rpc_peers()))
-            b.rpc_connect("liam-pc")
+            b.rpc_connect("friend-pc")
             end = time.time() + 6
             while time.time() < end and not any(d and d.get("state") == "connected" for _n, d in events):
                 time.sleep(0.1)

@@ -140,10 +140,9 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   Never start Waybar directly; go through `dantevera-bar`. Reloading with `pkill -SIGUSR2 -x waybar` is fine.
 
 ## Dante's machines
-- Surface Book 2 (i5-7300U, 8 GB, HD 620, 3000x2000 at scale 2, dual boot with BitLocker Windows).
-- Main PC: RTX 3060, several monitors.
-- His friend's PC (playtester, games, Chrome): MSI MS-7693, GTX 1660, Clover boot loader, USB Wi-Fi,
-  user "liamm"; plus a Windows laptop (MouseVera's other side).
+This repo is public: never write names, usernames, hardware or addresses of real people or PCs here, in tests or in
+demo data. What's known about the PCs DanteVera runs on is in `CLAUDE.local.md` (only on Dante's PC, not in git).
+Third-party package keys go in /usr/share/keyrings with signed-by, never in /etc/apt/trusted.gpg.d (trusted for all).
 
 ## Checks before pushing
 `tests/check-all.sh` (everything the publish gate runs; about 25 s; needs ruff, shellcheck, node, apt), and apps in demo

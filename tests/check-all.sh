@@ -60,6 +60,7 @@ check "Shell scripts" shell &
 check "JSON files" json &
 check "Settings migrations" migrations &
 check "Hyprland update block" bash tests/check-hyprland-pin.sh &
+check "Surface key" bash tests/check-surface-key.sh &
 for t in tests/test_*.py; do check "Tests: $(basename "$t" .py)" timeout 180 python3 -W ignore -m unittest "$t" & done
 wait
 if compgen -G "$OUT/failed.*" >/dev/null; then echo "Some checks failed"; exit 1; fi

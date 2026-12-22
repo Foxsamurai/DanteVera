@@ -1,5 +1,9 @@
 # DanteVera changes
 
+## Update 27 · Surface updates
+- Safer: on a Surface with the Surface kernel, that project's key is now only trusted for its own updates, not for
+  every package source. PCs that already have it are changed by this update
+
 ## Update 26 · Remote Help on Windows
 - Safer: another website open in your browser can no longer press Remote Help's buttons on Windows. The page only
   works through the link RemoteHelp.exe opens. Download RemoteHelp.exe again to get this

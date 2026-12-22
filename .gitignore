@@ -4,3 +4,4 @@ repo-site/
 packaging/out/
 *.iso
 __pycache__/
+CLAUDE.local.md

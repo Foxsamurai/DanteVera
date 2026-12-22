@@ -1,0 +1,23 @@
+#!/bin/sh
+# Until update 27, DanteVera's Surface setup put the linux-surface key where apt trusts it for every package
+# source. Move it so it only counts for linux-surface's own source. The package's postinst runs this on every
+# update; it does nothing on other PCs. Usage: surface-key-fix [ROOT]   (ROOT is for tests)
+set -e
+R="${1:-}"
+old="$R/etc/apt/trusted.gpg.d/linux-surface.gpg"
+new="$R/usr/share/keyrings/linux-surface.gpg"
+list="$R/etc/apt/sources.list.d/linux-surface.list"
+[ -s "$old" ] || exit 0
+mkdir -p "$R/usr/share/keyrings"
+[ -s "$new" ] || install -m 0644 "$old" "$new"
+if [ -f "$list" ]; then
+    sed 's|^deb \[arch=amd64\] https://pkg\.surfacelinux\.com|deb [arch=amd64 signed-by=/usr/share/keyrings/linux-surface.gpg] https://pkg.surfacelinux.com|' \
+        "$list" > "$list.dv"
+    chmod 0644 "$list.dv"
+    mv "$list.dv" "$list"
+fi
+# A source somebody wrote by hand may still need the old place: then leave the key there.
+if grep -rhs 'surfacelinux\.com' "$R/etc/apt/sources.list" "$R/etc/apt/sources.list.d" | grep -v '^[[:space:]]*#' | grep -qv 'signed-by='; then
+    exit 0
+fi
+rm -f "$old"

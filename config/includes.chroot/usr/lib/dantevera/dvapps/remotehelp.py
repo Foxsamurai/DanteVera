@@ -947,7 +947,7 @@ class RemoteHelpBackend:
 
     def rpc_peers(self):
         if self.fake:
-            return [{"name": "liam-pc", "host": "100.88.1.4", "online": True, "os": "linux", "ready": True},
+            return [{"name": "friend-pc", "host": "100.88.1.4", "online": True, "os": "linux", "ready": True},
                     {"name": "dante-surface", "host": "100.88.1.9", "online": True, "os": "linux", "ready": True},
                     {"name": "dante-windows", "host": "100.88.1.5", "online": True, "os": "windows", "ready": False},
                     {"name": "old-laptop", "host": "100.88.1.7", "online": False, "os": "linux", "ready": False}]
