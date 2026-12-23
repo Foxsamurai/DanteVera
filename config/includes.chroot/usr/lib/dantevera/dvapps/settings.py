@@ -2,7 +2,7 @@
 
 The page asks for a page by id; this returns it as data (groups of rows, each with a control),
 and the page draws it. Changing a control calls set(id, value); buttons call act(action, arg).
-DV_FAKE=1 shows a pretend Surface Book, for trying it in a browser."""
+DV_FAKE=1 shows a pretend Surface tablet, for trying it in a browser."""
 import os
 import threading
 
