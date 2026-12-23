@@ -323,15 +323,23 @@ def tailscale_ip():
     return ip
 
 
-def tailscale_state():
+def tailscale_status():
+    """What Tailscale says about itself; {} if it doesn't answer. One slow answer isn't "off": ask twice."""
+    for _ in range(2):
+        code, out = _run(["tailscale", "status", "--json"])
+        try:
+            st = json.loads(out) if out else None
+        except ValueError:
+            st = None
+        if isinstance(st, dict):
+            return st
+    return {}
+
+
+def tailscale_state(st=None):
     if not tailscale_bin():
         return "missing"
-    code, out = _run(["tailscale", "status", "--json"])
-    try:
-        st = json.loads(out).get("BackendState", "") if out else ""
-    except ValueError:
-        st = ""
-    return "on" if st == "Running" else "off"
+    return "on" if (tailscale_status() if st is None else st).get("BackendState") == "Running" else "off"
 
 
 def days_left(when, now=None):
@@ -343,24 +351,9 @@ def days_left(when, now=None):
     return int((end - (time.time() if now is None else now)) // 86400)
 
 
-def tailscale_days():
-    """Days until this PC's own Tailscale sign-in runs out; None if it never does (or isn't known)."""
-    if not tailscale_bin():
-        return None
-    code, out = _run(["tailscale", "status", "--json"])
-    try:
-        return days_left((json.loads(out).get("Self") or {}).get("KeyExpiry")) if code == 0 else None
-    except ValueError:
-        return None
-
-
 def tailscale_peers():
     """The other computers on your Tailscale: name, address, online, system."""
-    code, out = _run(["tailscale", "status", "--json"])
-    try:
-        peers = (json.loads(out).get("Peer") or {}).values() if code == 0 else []
-    except ValueError:
-        peers = []
+    peers = (tailscale_status().get("Peer") or {}).values()
     res = []
     for p in peers:
         ips = [ip for ip in p.get("TailscaleIPs") or [] if "." in ip]
@@ -1062,13 +1055,16 @@ class RemoteHelpBackend:
     def rpc_state(self):
         if self.fake:
             c = self._fake_cfg
-            ts = "on"
+            ts, ip, days = "on", "100.101.7.12", None
         else:
             c = load_cfg()
-            ts = tailscale_state()
+            st = tailscale_status() if tailscale_bin() else {}
+            ts, me = tailscale_state(st), st.get("Self") or {}
+            ip = next((a for a in me.get("TailscaleIPs") or [] if "." in a), None) if ts == "on" else None
+            days = days_left(me.get("KeyExpiry")) if ts == "on" else None      # this PC's own sign-in
         helpers = [{"id": k, "name": v.get("name", "?"), "always": bool(v.get("always")), "last": v.get("last")}
                    for k, v in c["known"].items()]
-        return {"tailscale": ts, "days": None if self.fake or ts != "on" else tailscale_days(), "ip": "100.101.7.12" if self.fake else tailscale_ip(),
+        return {"tailscale": ts, "days": days, "ip": ip,
                 "accept": c["accept"], "helpers": sorted(helpers, key=lambda h: h["name"].lower()),
                 "daemon": self.fake or WINDOWS or _daemon_running(),
                 "novnc": self.fake or any(Path(d).is_dir() for d in novnc_dirs()),
@@ -1315,8 +1311,13 @@ def daemon():
         return 0
     server = None
     current = None
+    missed = 0
     while True:
         ip = tailscale_ip()
+        missed = 0 if ip else missed + 1
+        if ip is None and missed < 3 and current:
+            time.sleep(3)       # Tailscale was slow to answer: don't end a running session for that
+            continue
         if ip != current:
             if server:
                 server.close()

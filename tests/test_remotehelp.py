@@ -332,6 +332,41 @@ class SmallPartsTest(unittest.TestCase):
         for never in (None, "", "0001-01-01T00:00:00Z", "soon"):
             self.assertIsNone(rh.days_left(never, now))
 
+    def test_one_slow_answer_is_not_off(self):
+        good = '{"BackendState": "Running", "Self": {"TailscaleIPs": ["100.1.1.9", "fd7a::1"], "KeyExpiry": "2099-01-01T00:00:00Z"}}'
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": d, "APPDATA": d}), \
+                mock.patch.object(rh, "tailscale_bin", return_value="tailscale"), \
+                mock.patch.object(rh, "_run", side_effect=[(1, ""), (0, good), (1, ""), (1, ""), (1, ""), (1, "")]):
+            st = rh.RemoteHelpBackend().rpc_state()
+            self.assertEqual((st["tailscale"], st["ip"]), ("on", "100.1.1.9"))
+            self.assertGreater(st["days"], 1000)
+        with mock.patch.object(rh, "tailscale_bin", return_value="tailscale"), mock.patch.object(rh, "_run", return_value=(1, "")):
+            self.assertEqual((rh.tailscale_state(), rh.tailscale_peers()), ("off", []))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the daemon is for Linux")
+    def test_daemon_keeps_going_through_a_slow_answer(self):
+        class Done(Exception):
+            pass
+        made = []
+
+        class FakeServer:
+            def __init__(self):
+                made.append(self)
+                self.closed = False
+
+            def serve(self, ip):
+                pass
+
+            def close(self):
+                self.closed = True
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": d}), \
+                mock.patch.object(rh, "Server", FakeServer), mock.patch.object(rh.time, "sleep"):
+            for answers, closed in ((["100.1.1.1", None, None, "100.1.1.1", Done], False), (["100.1.1.1", None, None, None, Done], True)):
+                made.clear()
+                with mock.patch.object(rh, "tailscale_ip", side_effect=answers), self.assertRaises(Done):
+                    rh.daemon()
+                self.assertEqual([s.closed for s in made], [closed], answers)
+
     def test_clipboard_only_during_a_session(self):
         b = rh.RemoteHelpBackend()
         with mock.patch.object(rh, "_run", side_effect=AssertionError("must not look")):

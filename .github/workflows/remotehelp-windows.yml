@@ -9,6 +9,7 @@ on:
     paths:
       - "remotehelp-windows/**"
       - "config/includes.chroot/usr/lib/dantevera/dvapps/remotehelp.py"
+      - "config/includes.chroot/usr/lib/dantevera/dvapps/remoteshare.py"
       - "config/includes.chroot/usr/lib/dantevera/dvapps/webapp.py"
       - "config/includes.chroot/usr/lib/dantevera/apps/remote-help/**"
       - "config/includes.chroot/usr/lib/dantevera/apps/shared/**"

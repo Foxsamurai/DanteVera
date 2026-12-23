@@ -193,6 +193,17 @@ The PIN only unlocks the lock screen (Super + L). Signing in after a restart, su
 still need your password. After 5 wrong PINs in a row, only the password works for 15 minutes. PINs are
 stored hashed in `/etc/dantevera/pin/` and checked by the `dantevera-lock` PAM service.
 
+## Remote Help
+
+Help a friend on their DanteVera PC, or let them help you, over your own Tailscale network (Start → Remote Help).
+On Windows, use [RemoteHelp.exe](https://foxsamurai.github.io/DanteVera/remote-help/RemoteHelp.exe) to help others.
+
+- Nothing is shared until the person clicks **Allow**. They can also choose **Only let them watch**. A red bar
+  with **Stop** stays on their screen the whole time.
+- **Messages and files** opens a side panel: write to each other, send files (or drop them there). Received files go
+  to Downloads → Remote Help. The other person answers and sends files from the red bar.
+- **Get help → Ask for help** shows a message on the other PC with a button that connects to yours.
+
 ## Settings
 
 **Settings** (Super + I, or Start → Settings) works like Windows Settings: categories on the left

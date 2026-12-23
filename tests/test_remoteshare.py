@@ -69,6 +69,7 @@ class ShareTest(unittest.TestCase):
 
     def test_never_far_ahead(self):
         p = Pair(self.t)
+        self.addCleanup(p.a.close)
         p.a.send_path(self.file)                      # nobody reads yet
         self.assertLessEqual(sum(len(d) for k, d in p.wire["b"] if k == rs.FILE), rs.WINDOW)
 
@@ -141,6 +142,7 @@ class ShareTest(unittest.TestCase):
 
     def test_other_side_sends_nonsense(self):
         p = Pair(self.t)
+        self.addCleanup(p.a.close)
         for m in ({"t": "got", "id": 1, "n": 5}, {"t": "saved", "id": 1}, {"t": "filestop", "id": 1}, {"t": "filedone"}, {"t": "msg"}):
             self.assertTrue(p.a.handle(1, m))
         p.a.handle(rs.FILE, b"stray")

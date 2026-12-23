@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=What's New
+GenericName=Update notes
+Comment=What changed in DanteVera's updates
+Exec=dantevera-whatsnew
+Icon=dantevera
+Terminal=false
+Categories=System;
+Keywords=whats new;changes;update;news;version;release notes;

@@ -68,6 +68,7 @@ def main(name, watch=False):
         .rhbar .dot { color: #FFD6CE; }
         .rhbar button { background: #FFFFFF; color: #B8200F; border: none; border-radius: 3px;
                         font: 700 12px "IBM Plex Sans", sans-serif; padding: 3px 16px; min-height: 0; }
+        .rhbar button label { color: inherit; }        /* or Stop is white on white */
         .rhbar button:hover { background: #FFD6CE; }
         .rhbar button.quiet { background: transparent; color: #FFFFFF; box-shadow: inset 0 0 0 1px #FFFFFF; }
         .rhbar button.quiet:hover { background: #8E1609; }

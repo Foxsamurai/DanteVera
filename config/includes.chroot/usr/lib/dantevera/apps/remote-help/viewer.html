@@ -29,6 +29,7 @@ if (new URLSearchParams(location.search).has('fake')) {
     rfb.scaleViewport = true;     // their whole screen fits this window
     rfb.resizeSession = false;    // never change their screen's resolution
     rfb.showDotCursor = true;
+    rfb.viewOnly = new URLSearchParams(location.search).has('watch');   // (their PC enforces it anyway)
     rfb.focusOnClick = true;
     rfb.addEventListener('connect', () => { msg.remove(); rfb.focus(); });
     // Copy and paste, only through the two buttons in the app around this page.

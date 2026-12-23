@@ -65,7 +65,7 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
     `dantevera-desktop` runs it when `desktop_engine` is "dantevera" (default) and falls back to the
     patched pcmanfm-qt ("pcmanfm") if it fails. Test look: `dantevera-icons --window` under Xvfb.
   - `etc/skel/`: default user config. `usr/share/dantevera/migrations/NNN-*.sh`: per-user
-    migrations run at login by `dantevera-migrate` (newest: 044). They run under `set -e`;
+    migrations run at login by `dantevera-migrate` (newest: 045). They run under `set -e`;
     `dv_refresh FILE` replaces a user's copy only if it still matches a past default. Never
     `dv_refresh` files that `dantevera-desk` generates. Harmless pkill/pgrep need `|| true`.
 - `config/hooks/live/*.hook.chroot`: image build hooks (0065 autologin session in Calamares, 0070
@@ -91,6 +91,11 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   backend in browser mode on 127.0.0.1:24873 (only "Help a friend"; getting help needs DanteVera), finds
   tailscale.exe in Program Files, keeps settings in %APPDATA%\DanteVera, makes its key with `cryptography`
   when there's no openssl, and bundles noVNC (pinned tarball + sha256 in the workflow). `--selftest` checks a build.
+  During a session (`dvapps/remoteshare.py`, tests/test_remoteshare.py): messages and files over the same connection
+  (frame type 2, at most 64 KB unconfirmed: more could deadlock both sides' sendall), and "Only let them watch"
+  (WatchFilter drops input from the viewer's VNC stream). New abilities go in "can" so old versions keep working. The
+  red bar talks to the daemon in JSON lines on stdin/stdout. "please" = ask for help: it only shows a message.
+  Tailscale's CLI sometimes answers slowly: never treat one failed call as "off".
   Browser mode (`webapp.run_serve`) needs the key from its link (`#k=…`, sent as X-DV-Key) and refuses other Hosts and
   Origins, because any website can send requests to localhost (tests/test_webapp.py). Open the exact link it prints.
   Browser-mode pages poll /events?since=-1 first so a reloaded page never replays an old "connected".
@@ -102,6 +107,8 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   `dantevera-bar --status` shows bars per screen; its log is in dantevera-report.
 - `dantevera-reminders` (exec-once in desktop.conf, tested by `tests/test_reminders.py`): "sign out to finish" when the
   installed VERSION differs from the one at sign-in, and a two-weekly reminder while Déjà Dup has no backup.
+- `dantevera-whatsnew` (`dvapps/whatsnew.py`): shows packaging/CHANGES.md; `--check` (from dantevera-reminders) offers it
+  once per new "## Update N". Number updates once each, newest first: tests/test_whatsnew.py checks the file.
 - dantevera-icons writes who had the keyboard to $XDG_RUNTIME_DIR/dantevera-icons.log (always on; in dantevera-report).
 
 ## Things learned the hard way

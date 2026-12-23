@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Two quiet reminders, started with the desktop:
+# Quiet messages, started with the desktop:
+#   - what's new, once after an update brought new notes (dantevera-whatsnew)
 #   - DanteVera was updated in the background: sign out and back in to start using the new version
 #     (once for each new version, at most every 12 hours)
 #   - your files have never been backed up (every two weeks, until a backup exists or you say stop)
@@ -51,6 +52,7 @@ fi
 exec 9>"$RUN/dantevera-reminders.lock"
 flock -n 9 || exit 0      # already running
 STARTED=$(version)
+( sleep 45; exec dantevera-whatsnew --check ) >/dev/null 2>&1 9>&- &
 sleep 600 9>&-
 while true; do
     check_update

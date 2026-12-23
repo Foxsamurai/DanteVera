@@ -1,5 +1,16 @@
 # DanteVera changes
 
+## Update 28 · Remote Help: messages, files and "only watch"
+- New: write to each other during a session. Your friend sees your message on the red bar and answers from there
+- New: send files both ways while connected. They land in Downloads, in the Remote Help folder, never replace a file
+  and are never opened by themselves
+- New: when someone asks to help you, you can choose "Only let them watch": they see your screen but can't use it
+- New: ask for help. Remote Help → Get help → Ask for help shows a message on the other PC with a button that
+  connects to yours. You still click Allow
+- New: this window. After an update it offers to show what changed, and it's in Start as What's New
+- Fixed: the Stop button on the red bar looked blank (white on white)
+- Fixed: one slow answer from Tailscale could end a running session, or show "Tailscale off"
+
 ## Update 27 · Surface updates
 - Safer: on a Surface with the Surface kernel, that project's key is now only trusted for its own updates, not for
   every package source. PCs that already have it are changed by this update

@@ -142,13 +142,15 @@ on('status', (s) => {
 // ------------------------------------------------------------------ the session: what your friend allowed
 function openSession(s, fresh) {
   const can = s.can || [];
-  $('s-name').textContent = s.watch ? `Watching ${s.friend} · they only let you watch` : `Connected to ${s.friend} · your mouse and keyboard work on their screen`;
+  $('s-name').textContent = s.watch ? `Only watching ${s.friend}` : `Connected to ${s.friend}`;
+  $('s-name').title = s.watch ? 'They let you see their screen, not use it' : 'Your mouse and keyboard work on their screen';
   $('s-paste').hidden = !!s.watch;
   $('s-chat').hidden = !can.includes('msg');
   $('c-file').hidden = $('c-hint').hidden = !can.includes('file');
   $('chat').hidden = true; $('s-chat').classList.remove('new'); $('s-chat').setAttribute('aria-pressed', 'false');
+  if (fresh) toast(s.watch ? 'They only let you watch: your mouse and keyboard do nothing there.' : 'Your mouse and keyboard now work on their screen.');
   if (fresh) { $('log').replaceChildren(); $('c-folder').hidden = true; rows.clear(); }
-  $('view').src = s.url;
+  $('view').src = s.watch ? `${s.url}?watch` : s.url;
   show('session');
 }
 

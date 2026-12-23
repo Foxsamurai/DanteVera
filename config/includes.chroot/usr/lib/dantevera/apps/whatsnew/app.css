@@ -1,0 +1,16 @@
+.grow { flex: 1; }
+.ver { font: 12px var(--mono); color: var(--muted); }
+.notes { flex: 1; min-height: 0; overflow-y: auto; padding: 26px 32px 40px; outline: none; }
+.notes > * { max-width: 640px; margin-left: auto; margin-right: auto; }
+.up { margin-bottom: 30px; }
+.up h2 { font: 600 20px/1.3 var(--sans); margin: 0 0 12px; color: var(--ink); }
+.up ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.up li { display: grid; grid-template-columns: 58px 1fr; gap: 12px; font: 14px/1.55 var(--sans); color: var(--soft); overflow-wrap: anywhere; user-select: text; }
+.k { font: 600 12px/1.8 var(--sans); color: var(--muted); }
+.k.New { color: var(--accent-hi); }
+.k.Safer, .k.Faster { color: var(--ok); }
+.k.Fixed { color: var(--amber); }
+summary { cursor: pointer; padding: 12px 0; font: 600 14px var(--sans); color: var(--soft); border-top: 1px solid var(--line); }
+summary:hover, summary:focus-visible { color: var(--ink); }
+details[open] summary { margin-bottom: 18px; }
+details .up h2 { font-size: 16px; }
