@@ -1,5 +1,13 @@
 # DanteVera changes
 
+## Update 28 · Steadier windows
+- Maximizing a window no longer undoes itself straight away on update days
+- A window that opens on another workspace no longer pulls you over to it
+- Task Manager's End task can only close the app you picked, never a different one that just started
+- The window and screen-rotation helpers stop when you sign out instead of staying behind
+- Behind the scenes: a new check stops an update if a key, taskbar button or menu entry would start a
+  DanteVera command that doesn't exist
+
 ## Update 27 · Surface updates
 - Safer: on a Surface with the Surface kernel, that project's key is now only trusted for its own updates, not for
   every package source. PCs that already have it are changed by this update
