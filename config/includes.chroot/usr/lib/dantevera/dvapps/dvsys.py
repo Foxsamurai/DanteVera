@@ -523,14 +523,14 @@ class Sys:
 
 
 class FakeSys(Sys):
-    """A pretend Surface Book for testing the Settings app in a browser."""
+    """A pretend laptop for testing the Settings app in a browser."""
 
     def __init__(self):
         self.s = {"bright": 70, "night": False, "vol": 45, "muted": False, "ivol": 80, "sink": "48", "source": "49",
                   "dnd": False, "profile": "balanced", "idle": {"lock": 10, "screen": 15, "sleep": 0},
                   "bt": True, "bt_conn": {"AA:BB:CC:11:22:33": True, "AA:BB:CC:44:55:66": False}, "wifi": True,
                   "active": "Home-5G", "air": False, "theme": "signal-red", "wall": "/usr/share/wallpapers/DanteVera/contents/images/3840x2160.png",
-                  "zone": "America/Los_Angeles", "ntp": True, "hostname": "dante-surface", "mon": {}, "desk": dict(desk.DEFAULTS, titlebars=False),
+                  "zone": "America/Los_Angeles", "ntp": True, "hostname": "lab-laptop", "mon": {}, "desk": dict(desk.DEFAULTS, titlebars=False),
                   "defaults": {"browser": "firefox-esr.desktop", "files": "thunar.desktop", "images": "ristretto.desktop",
                                "video": "vlc.desktop", "music": "vlc.desktop", "pdf": "org.gnome.Papers.desktop", "text": "org.gnome.TextEditor.desktop"}}
 
@@ -538,7 +538,7 @@ class FakeSys(Sys):
         o = self.s["mon"].get("eDP-1", {})
         mode = o.get("mode", "3000x2000@60")
         w, h = (int(v) for v in mode.split("@")[0].split("x"))
-        return [{"name": "eDP-1", "desc": "Surface Book built-in display", "width": w, "height": h, "refresh": 60, "scale": 2,
+        return [{"name": "eDP-1", "desc": "Built-in display", "width": w, "height": h, "refresh": 60, "scale": 2,
                  "transform": o.get("transform", 0), "modes": ["3000x2000@60", "2560x1600@60", "1920x1280@60", "1500x1000@60"], "disabled": False}]
 
     def set_monitor(self, name, **changes):
@@ -550,7 +550,7 @@ class FakeSys(Sys):
     def set_night(self, on): self.s["night"] = on
 
     def audio(self):
-        sinks = [{"id": "48", "name": "Speakers (Surface Book)", "default": self.s["sink"] == "48"},
+        sinks = [{"id": "48", "name": "Speakers (built-in)", "default": self.s["sink"] == "48"},
                  {"id": "50", "name": "Headphones (Bluetooth)", "default": self.s["sink"] == "50"}]
         sources = [{"id": "49", "name": "Microphone array", "default": True}]
         return {"sinks": sinks, "sources": sources, "volume": self.s["vol"], "muted": self.s["muted"], "in_volume": self.s["ivol"], "in_muted": False}
@@ -572,7 +572,7 @@ class FakeSys(Sys):
                 {"label": "Shared with Windows", "path": "/mnt/Shared", "total": 30e9, "used": 4.2e9}]
 
     def about(self):
-        return {"hostname": self.s["hostname"], "device": "Microsoft Corporation Surface Book 2", "cpu": "Intel(R) Core(TM) i7-8650U CPU @ 1.90GHz",
+        return {"hostname": self.s["hostname"], "device": "Example Laptop 13", "cpu": "Intel(R) Core(TM) i7 CPU",
                 "ram_gb": 16, "gpus": ["Intel Corporation UHD Graphics 620", "NVIDIA Corporation GP107M [GeForce GTX 1050 Mobile]"],
                 "kernel": "6.12.48+deb13-amd64", "version": "1.0.9", "windows": "/dev/nvme0n1p1@/EFI/Microsoft/Boot/bootmgfw.efi"}
 

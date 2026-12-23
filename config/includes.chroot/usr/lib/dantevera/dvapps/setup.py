@@ -229,7 +229,7 @@ class SetupBackend:
                 "tailscale": {"installed": False, "on": False}, "remote": False,
                 "dictation": False, "fingerprint": False, "vera": True, "gaming_tweaks": True, "busy": None,
                 "windows": "/dev/nvme0n1p1@/EFI/Microsoft/Boot/bootmgfw.efi:Windows Boot Manager:Windows:efi", "shared": True,
-                "surface": "Surface Book 2", "surface_kernel": False,
+                "surface": "Surface Pro 7", "surface_kernel": False,
             }
         return dict(st, busy=self.busy, desk=self._desk_state())
 

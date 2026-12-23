@@ -10,6 +10,7 @@
                                minimize, like Windows' Super + arrows; tiled: move focus that way
   dantevera-wm zone ADDRESS L T R B
                                put a window into part of the screen (fractions; Super + Z picker)"""
+import fcntl
 import json
 import os
 import re
@@ -313,7 +314,32 @@ def keep_on_screen(addr):
         place(c, min(max(cx, x), x + w - cw), min(max(cy, y), y + h - ch), cw, ch)
 
 
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+GIVE_UP = float(os.environ.get("DV_WM_GIVE_UP", "30"))   # seconds without Hyprland before the daemon ends
+
+
+def single_instance(wait=3.0):
+    """One daemon per Hyprland session. Two at once (an update restarting it while the session also
+    starts it) would both answer every event: a maximize would be undone straight away. A restart
+    waits a moment for the old one to finish before giving up."""
+    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "none")
+    fd = os.open(os.path.join(RUNTIME, f"dantevera-wm-{sig}.lock"), os.O_RDWR | os.O_CREAT, 0o600)
+    end = time.monotonic() + wait
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except BlockingIOError:
+            if time.monotonic() >= end:
+                os.close(fd)
+                return None
+            time.sleep(0.1)
+
+
 def daemon():
+    lock = single_instance()
+    if lock is None:
+        return   # another one is already running for this session
     if floating_mode():  # windows opened before the helper started (e.g. Firefox at login) float too
         try:
             desk.float_existing()
@@ -323,11 +349,17 @@ def daemon():
         except Exception:
             pass
     write_running()
+    missing_since = None
     while True:
         path = desk._sock(".socket2.sock")
         if not path:
-            time.sleep(2)
+            # Its Hyprland has ended (signed out): end too, instead of staying behind forever.
+            missing_since = missing_since or time.monotonic()
+            if time.monotonic() - missing_since >= GIVE_UP:
+                return
+            time.sleep(min(2, GIVE_UP))
             continue
+        missing_since = None
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
                 s.connect(path)
@@ -380,6 +412,8 @@ def focus_new(addr):
     c = next((c for c in desk.hypr_json("clients") or [] if c["address"] == addr), None)
     if not c or c["workspace"]["id"] < 0 or c.get("class") in NO_FOCUS:
         return
+    if c["workspace"]["id"] not in visible_workspaces():
+        return   # opened on a workspace you're not looking at: don't pull you over there
     # Always ask, even when Hyprland already calls it the active window: if the desktop icons (or
     # another panel) held the keyboard, the new window is shown as active but typing still goes to
     # the desktop. Focusing it again moves the keyboard over. Checked twice, in case the app was slow.
@@ -393,6 +427,10 @@ def focus_new(addr):
         if a and a["address"] == addr:
             break
     log(f"new window {c.get('class')}: active before {before}, after {(active() or {}).get('class')}")
+
+
+def visible_workspaces():
+    return {m["activeWorkspace"]["id"] for m in desk.hypr_json("monitors") or [] if m.get("activeWorkspace")}
 
 
 RUNNING = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dantevera-windows")

@@ -3,6 +3,7 @@ live performance, and the apps that start when you sign in. Reads /proc directly
 packages). DV_FAKE=1 shows a pretend computer."""
 import os
 import random
+import re
 import signal
 import threading
 import time
@@ -97,7 +98,44 @@ def disk_bytes():
     return rd, wr
 
 
+class _Handle:
+    """One process, by a pidfd when the system has them (signals then can't reach a newer process
+    that got the same number), else by its number plus start time."""
+
+    def __init__(self, pid):
+        self.pid, self.fd = pid, None
+        try:
+            self.fd = os.pidfd_open(pid)
+        except (AttributeError, OSError):
+            pass
+        self.start = _start_time(pid)
+
+    def send(self, sig):
+        try:
+            if self.fd is not None:
+                signal.pidfd_send_signal(self.fd, sig)
+            elif self.start is not None and _start_time(self.pid) == self.start:
+                os.kill(self.pid, sig)
+        except (OSError, AttributeError):
+            pass
+
+    def close(self):
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd = None
+
+
+def _start_time(pid):
+    stat = _read(f"/proc/{pid}/stat")
+    try:
+        return int(stat[stat.rindex(")") + 2:].split()[19])
+    except (ValueError, IndexError):
+        return None
+
+
 class TaskManBackend:
+    KILL_AFTER = 3   # seconds before a process that didn't close is forced
+
     def __init__(self):
         self.fake = bool(os.environ.get("DV_FAKE"))
         self.emit = lambda *a: None
@@ -204,7 +242,7 @@ class TaskManBackend:
         r = random.random
         apps = [{"pid": 101, "name": "Firefox ESR", "title": "ESP32-S3 · Get started", "icon": None, "cpu": round(4 + r() * 8, 1), "mem": 1.4e9, "count": 9, "windows": 1, "address": "0x1"},
                 {"pid": 102, "name": "Files", "title": "Home", "icon": None, "cpu": 0.2, "mem": 9.8e7, "count": 1, "windows": 1, "address": "0x2"},
-                {"pid": 103, "name": "Terminal", "title": "dante@surface: ~", "icon": None, "cpu": 0.0, "mem": 4.1e7, "count": 2, "windows": 1, "address": "0x3"},
+                {"pid": 103, "name": "Terminal", "title": "user@laptop: ~", "icon": None, "cpu": 0.0, "mem": 4.1e7, "count": 2, "windows": 1, "address": "0x3"},
                 {"pid": 104, "name": "Vera", "title": "Vera", "icon": None, "cpu": round(r() * 30, 1), "mem": 3.9e9, "count": 4, "windows": 1, "address": "0x4"}]
         bg = [{"pid": 201, "name": "waybar", "cmd": "waybar", "cpu": 0.4, "mem": 6.0e7}, {"pid": 202, "name": "ollama", "cmd": "ollama serve", "cpu": round(r() * 25, 1), "mem": 2.2e9},
               {"pid": 203, "name": "pipewire", "cmd": "/usr/bin/pipewire", "cpu": 0.3, "mem": 2.0e7}]
@@ -232,25 +270,27 @@ class TaskManBackend:
                 targets += kids.get(targets[i], [])
                 i += 1
         targets = [t for t in targets if procs.get(t, {}).get("uid") == self.uid]
-        for t in targets:
-            try:
-                os.kill(t, signal.SIGTERM)
-            except OSError:
-                pass
+        # Hold on to each process itself, not just its number: if one closes in the next 3 seconds,
+        # its number can be given to a new program, which must not be force-closed by mistake.
+        handles = [_Handle(t) for t in targets]
+        for h in handles:
+            h.send(signal.SIGTERM)
 
         def finish():  # like Windows: whatever doesn't close within 3 seconds is forced
-            time.sleep(3)
-            for t in targets:
-                try:
-                    os.kill(t, signal.SIGKILL)
-                except OSError:
-                    pass
+            time.sleep(self.KILL_AFTER)
+            for h in handles:
+                h.send(signal.SIGKILL)
+                h.close()
             self.emit("changed", {})
         threading.Thread(target=finish, daemon=True).start()
         return {"ok": True, "count": len(targets)}
 
     def rpc_switch(self, address):
-        if not self.fake and address:
+        if not address:
+            return {"ok": True}
+        if not re.fullmatch(r"(0x)?[0-9a-fA-F]{1,16}", str(address)):
+            raise RuntimeError("Bad window")
+        if not self.fake:
             desk.hypr(f"dispatch focuswindow address:{address}")
         return {"ok": True}
 

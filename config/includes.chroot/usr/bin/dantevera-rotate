@@ -6,6 +6,8 @@ import os
 import re
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
@@ -59,6 +61,23 @@ def icons_running():
                           capture_output=True).returncode == 0
 
 
+GIVE_UP = float(os.environ.get("DV_ROTATE_GIVE_UP", "30"))   # seconds without Hyprland before ending
+
+
+def end_with_session(p):
+    """After signing out, stop (and stop the sensor reader) instead of staying behind for good."""
+    missing = None
+    while p.poll() is None:
+        if desk._sock(".socket.sock"):
+            missing = None
+        else:
+            missing = missing or time.monotonic()
+            if time.monotonic() - missing >= GIVE_UP:
+                p.terminate()
+                return
+        time.sleep(min(5, GIVE_UP))
+
+
 def main():
     if not internal():
         return
@@ -66,6 +85,7 @@ def main():
         p = subprocess.Popen(["monitor-sensor", "--accel"], stdout=subprocess.PIPE, text=True, bufsize=1)
     except FileNotFoundError:
         return
+    threading.Thread(target=end_with_session, args=(p,), daemon=True).start()
     for line in p.stdout:
         if "No accelerometer" in line:
             break

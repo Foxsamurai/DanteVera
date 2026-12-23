@@ -1,6 +1,6 @@
 # DanteVera changes
 
-## Update 28 · Remote Help: messages, files and "only watch"
+## Update 29 · Remote Help: messages, files and "only watch"
 - New: write to each other during a session. Your friend sees your message on the red bar and answers from there
 - New: send files both ways while connected. They land in Downloads, in the Remote Help folder, never replace a file
   and are never opened by themselves
@@ -10,6 +10,14 @@
 - New: this window. After an update it offers to show what changed, and it's in Start as What's New
 - Fixed: the Stop button on the red bar looked blank (white on white)
 - Fixed: one slow answer from Tailscale could end a running session, or show "Tailscale off"
+
+## Update 28 · Steadier windows
+- Maximizing a window no longer undoes itself straight away on update days
+- A window that opens on another workspace no longer pulls you over to it
+- Task Manager's End task can only close the app you picked, never a different one that just started
+- The window and screen-rotation helpers stop when you sign out instead of staying behind
+- Behind the scenes: a new check stops an update if a key, taskbar button or menu entry would start a
+  DanteVera command that doesn't exist
 
 ## Update 27 · Surface updates
 - Safer: on a Surface with the Surface kernel, that project's key is now only trusted for its own updates, not for

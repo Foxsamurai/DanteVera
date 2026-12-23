@@ -123,7 +123,7 @@ TOOLS = [
      "parameters": {"type": "object", "properties": {}}},
     {"name": "remember",
      "description": "Save a lasting fact for future chats: about the user, their computers, setup, preferences, people or "
-                    "projects (e.g. 'Main PC: RTX 3060, dual boots Windows'). One short sentence. Never passwords or keys.",
+                    "projects (e.g. 'Main PC: NVIDIA graphics, dual boots Windows'). One short sentence. Never passwords or keys.",
      "parameters": {"type": "object", "properties": {"note": {"type": "string"}}, "required": ["note"]}},
     {"name": "lab_action",
      "description": "Run one of the user's lab actions (lights, printer, Home Assistant…) by its label from ~/.config/dantevera/actions.conf.",
