@@ -1048,8 +1048,8 @@ class RemoteHelpBackend:
         self.feeds = {}            # files the page is handing over: ref -> Feed
         self.cancelled = threading.Event()
         self.lock = threading.Lock()
-        self._fake_cfg = {"accept": True, "known": {"a1": {"name": "dante-surface", "always": True},
-                                                    "b2": {"name": "dante-main", "always": False}}}
+        self._fake_cfg = {"accept": True, "known": {"a1": {"name": "laptop", "always": True},
+                                                    "b2": {"name": "desktop-pc", "always": False}}}
 
     # --- state
     def rpc_state(self):
@@ -1079,8 +1079,8 @@ class RemoteHelpBackend:
     def rpc_peers(self):
         if self.fake:
             return [{"name": "friend-pc", "host": "100.88.1.4", "online": True, "os": "linux", "ready": True, "please": True},
-                    {"name": "dante-surface", "host": "100.88.1.9", "online": True, "os": "linux", "ready": True},
-                    {"name": "dante-windows", "host": "100.88.1.5", "online": True, "os": "windows", "ready": False},
+                    {"name": "laptop", "host": "100.88.1.9", "online": True, "os": "linux", "ready": True},
+                    {"name": "windows-pc", "host": "100.88.1.5", "online": True, "os": "windows", "ready": False},
                     {"name": "old-laptop", "host": "100.88.1.7", "online": False, "os": "linux", "ready": False}]
         peers = tailscale_peers()
         threads = []
