@@ -12,7 +12,8 @@ if [[ "$name" == "--list" ]]; then
     ls "$THEMES"
     exit 0
 fi
-[[ -f "$THEMES/$name" ]] || { echo "No theme '$name'. Choose from: $(ls "$THEMES" | tr '\n' ' ')" >&2; exit 1; }
+# Only a plain theme name: the file is run as a script, so "../somewhere" must never reach it.
+[[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ && -f "$THEMES/$name" ]] || { echo "No theme '$name'. Choose from: $(ls "$THEMES" | tr '\n' ' ')" >&2; exit 1; }
 
 # shellcheck disable=SC1090
 . "$THEMES/$name"
@@ -40,5 +41,5 @@ if [[ "${2:-}" != "--no-reload" ]]; then
     pkill -SIGUSR2 -x waybar 2>/dev/null || true
     makoctl reload 2>/dev/null || true
     swaync-client -rs >/dev/null 2>&1 || true
-    notify-send -i dantevera "DanteVera" "Theme: $NAME" 2>/dev/null || true
+    notify-send -i dantevera "DanteVera" "Theme: ${NAME:-$name}" 2>/dev/null || true
 fi
