@@ -162,7 +162,7 @@ class StatsBackend:
                         "top": [{"name": "firefox-esr", "pct": 12.4}, {"name": "Hyprland", "pct": 3.1}, {"name": "waybar", "pct": 0.9}]},
                 "mem": {"used": 5.1 * g, "total": 7.6 * g, "swap_used": 0.3 * g, "swap_total": 4 * g},
                 "temps": {"cpu": random.randint(48, 61)},
-                "gpu": {"name": "NVIDIA GeForce RTX 3060", "pct": random.randint(2, 40), "temp": 46, "vram_used": 1800, "vram_total": 12288},
+                "gpu": {"name": "NVIDIA GeForce GPU", "pct": random.randint(2, 40), "temp": 46, "vram_used": 1800, "vram_total": 12288},
                 "disk": {"used": 21.4 * g, "total": 27.2 * g},
                 "net": {"type": "wifi", "name": "Home WiFi", "signal": 72, "ip": "192.168.1.42", "device": "wlp1s0"},
                 "bt": {"on": True, "connected": ["DanteVera Glove"]},

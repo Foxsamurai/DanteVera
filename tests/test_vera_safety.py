@@ -49,8 +49,8 @@ class MemoryTest(unittest.TestCase):
             self.assertTrue(looks_secret(note), note)
 
     def test_ordinary_notes_kept(self):
-        for note in ["Dante likes to pin Firefox to the taskbar", "Dante wants to pass his exam",
-                     "The lab is in /home/dante/Lab/robotnik-maker-cell/firmware", "Main PC has an RTX 3060"]:
+        for note in ["The user likes to pin Firefox to the taskbar", "They want to pass their exam",
+                     "The lab is in /home/user/Lab/maker-cell/firmware", "Main PC has an NVIDIA card"]:
             self.assertFalse(looks_secret(note), note)
 
     def test_write_private_mode(self):
