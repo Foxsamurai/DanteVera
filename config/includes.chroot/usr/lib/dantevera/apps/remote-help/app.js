@@ -10,6 +10,7 @@ function show(t) {
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
   if (state && state.session && b.dataset.tab === 'help') show('session'); else show(b.dataset.tab);
   if (b.dataset.tab === 'help' && !(state && state.session)) peers();
+  if (b.dataset.tab === 'get') askers();
 }));
 
 // ------------------------------------------------------------------ state
@@ -75,6 +76,25 @@ async function peers() {
   }));
 }
 $('refresh').addEventListener('click', peers);
+
+// "Get help": the PCs whose owner you can call
+async function askers() {
+  const box = $('askers');
+  if (!state || state.tailscale !== 'on') { box.replaceChildren(el('p', { class: 'muted' }, 'Turn on Tailscale first.')); return; }
+  box.replaceChildren(el('p', { class: 'muted' }, 'Looking…'));
+  const list = (await call('peers')).filter((p) => p.please);
+  if (!list.length) { box.replaceChildren(el('p', { class: 'muted' }, 'Nobody you can ask is online. Their PC needs DanteVera with the latest update.')); return; }
+  box.replaceChildren(...list.map((p) => {
+    const btn = el('button', { type: 'button', class: 'primary' }, 'Ask for help');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const { result } = await call('ask_for_help', { host: p.host });
+      toast({ told: `${p.name} got your message. When they connect, click Allow.`, again: 'You just asked them. Wait a minute before asking again.', old: 'Their DanteVera is too old for this. Ask them to update.' }[result] || `Couldn\u2019t reach ${p.name}.`);
+      setTimeout(() => { btn.disabled = false; }, 5000);
+    });
+    return el('div', { class: 'peer' }, el('span', { class: 'led on' }), el('div', { class: 'nm' }, p.name), el('span', { class: 'grow' }), btn);
+  }));
+}
 $('go').addEventListener('click', () => { const h = $('host').value.trim(); if (h) connect(h, h); });
 $('host').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('go').click(); });
 
@@ -101,9 +121,7 @@ on('status', (s) => {
       'Their PC shows a question. If they always allow this PC, it connects by itself.', s.code);
   } else if (s.state === 'connected') {
     busy = false;
-    $('s-name').textContent = `Connected to ${s.friend} · your mouse and keyboard work on their screen`;
-    $('view').src = s.url;
-    show('session');
+    openSession(s, true);
     load();
   } else if (s.state === 'refused' || s.state === 'ended') {
     busy = false;
@@ -120,6 +138,93 @@ on('status', (s) => {
     toast(s.state === 'refused' ? s.text : (ended[s.why] || 'The session ended.'));
   }
 });
+
+// ------------------------------------------------------------------ the session: what your friend allowed
+function openSession(s, fresh) {
+  const can = s.can || [];
+  $('s-name').textContent = s.watch ? `Watching ${s.friend} · they only let you watch` : `Connected to ${s.friend} · your mouse and keyboard work on their screen`;
+  $('s-paste').hidden = !!s.watch;
+  $('s-chat').hidden = !can.includes('msg');
+  $('c-file').hidden = $('c-hint').hidden = !can.includes('file');
+  $('chat').hidden = true; $('s-chat').classList.remove('new'); $('s-chat').setAttribute('aria-pressed', 'false');
+  if (fresh) { $('log').replaceChildren(); $('c-folder').hidden = true; rows.clear(); }
+  $('view').src = s.url;
+  show('session');
+}
+
+// ------------------------------------------------------------------ messages and files
+const rows = new Map();   // a file being sent or received -> its line in the log
+const failed = { cancelled: 'stopped', read: 'couldn\u2019t be read', off: 'they don\u2019t take files now', big: 'is too big (4 GB at most)', space: 'not enough free space there', disk: 'couldn\u2019t be saved', many: 'too many files at once' };
+function openChat(on) {
+  $('chat').hidden = !on;
+  $('s-chat').setAttribute('aria-pressed', String(on));
+  if (on) { $('s-chat').classList.remove('new'); $('c-text').focus(); }
+}
+function logLine(node) {
+  $('log').append(node);
+  $('log').scrollTop = $('log').scrollHeight;
+  return node;
+}
+function fileRow(key, name, out) {
+  if (!rows.has(key)) {
+    const text = el('span', {}, `${out ? 'Sending' : 'Getting'} ${name}`), bar = el('progress', { max: 100, value: 0 });
+    rows.set(key, { name, text, bar, row: logLine(el('div', { class: 'f' }, text, bar)) });
+  }
+  return rows.get(key);
+}
+on('share', (e) => {
+  if (e.kind === 'msg') {
+    logLine(el('div', { class: 'm' }, e.text));
+  } else {
+    const out = e.way === 'out', key = out ? e.ref : 'in';
+    const r = fileRow(key, e.name, out);
+    if (e.kind === 'progress') { r.bar.value = e.size ? (100 * e.n) / e.size : 100; return; }
+    r.bar.remove();
+    r.text.textContent = e.kind === 'saved' ? (out ? `Sent ${r.name}` : `Got ${e.name}. It\u2019s in Downloads → Remote Help.`) : `${r.name}: ${failed[e.why] || 'didn\u2019t work'}`;
+    r.row.classList.toggle('bad', e.kind !== 'saved');
+    if (e.kind === 'saved' && !out) $('c-folder').hidden = false;
+    rows.delete(key);
+    if (out) return;
+  }
+  if ($('chat').hidden) { $('s-chat').classList.add('new'); toast(e.kind === 'msg' ? `Message: ${e.text.slice(0, 80)}` : 'Your friend sent you a file.'); }
+});
+$('s-chat').addEventListener('click', () => openChat($('chat').hidden));
+$('c-folder').addEventListener('click', () => call('open_downloads'));
+$('c-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('c-text').value.trim();
+  if (!text) return;
+  if ((await call('say', { text })).ok) { logLine(el('div', { class: 'm me' }, text)); $('c-text').value = ''; } else toast('Not sent: the session has ended.');
+});
+
+function base64(buf) {
+  const b = new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768));
+  return btoa(s);
+}
+async function sendFile(f) {
+  const r = await call('file_begin', { name: f.name, size: f.size });
+  if (!r.ok) { toast('Not sent: the session has ended.'); return; }
+  fileRow(r.ref, f.name, true);
+  try {
+    for (let at = 0; at < f.size; at += 262144) {
+      const piece = base64(await f.slice(at, at + 262144).arrayBuffer());
+      if (!(await call('file_piece', { ref: r.ref, data: piece })).ok) return;   // the log says why
+    }
+  } finally { call('file_stop', { ref: r.ref }); }
+}
+async function sendFiles(list) { for (const f of [...list]) await sendFile(f); }
+$('c-file').addEventListener('click', () => $('c-pick').click());
+$('c-pick').addEventListener('change', async () => { const l = [...$('c-pick').files]; $('c-pick').value = ''; await sendFiles(l); });
+for (const t of ['dragenter', 'dragover', 'dragleave', 'drop']) {
+  $('chat').addEventListener(t, (e) => {
+    e.preventDefault();
+    $('chat').classList.toggle('drop', t === 'dragenter' || t === 'dragover');
+    if (t === 'drop' && !$('c-file').hidden) sendFiles(e.dataTransfer.files);
+  });
+  window.addEventListener(t, (e) => e.preventDefault());   // a missed drop must not open the file here
+}
 
 // ------------------------------------------------------------------ copy and paste (only on a click)
 $('s-paste').addEventListener('click', async () => {
@@ -145,5 +250,10 @@ $('s-next').addEventListener('click', () => call('next_screen'));
 $('s-browser').addEventListener('click', () => call('open_browser'));
 $('s-full').addEventListener('click', () => { const v = $('view'); (v.requestFullscreen || v.webkitRequestFullscreen).call(v); });
 
-if (new URLSearchParams(location.search).get('tab') === 'get') show('get');
-load().then(() => { if (state.session) { $('view').src = state.session.url; $('s-name').textContent = `Connected to ${state.session.friend}`; show('session'); } else peers(); });
+const openGet = new URLSearchParams(location.search).get('tab') === 'get';
+if (openGet) show('get');
+load().then(() => { if (state.session) { openSession(state.session, false); return; }
+  if (openGet) askers(); else peers();
+  const q = new URLSearchParams(location.search);      // "Help them" on a friend's call for help
+  if (q.get('help') && state.tailscale === 'on') connect(q.get('help'), q.get('name') || q.get('help'));
+});

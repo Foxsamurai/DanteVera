@@ -51,6 +51,7 @@
     <section id="session" class="tab session" hidden>
       <div class="sbar">
         <span class="live">●</span><span id="s-name"></span><span class="grow"></span>
+        <button type="button" id="s-chat" aria-pressed="false" title="Write to your friend and send files">Messages and files</button>
         <button type="button" id="s-paste" title="Send the text you copied to their clipboard. Then press Ctrl+V on their screen">Send my copied text</button>
         <button type="button" id="s-copy" title="Get the last text copied on their PC">Get their copied text</button>
         <button type="button" id="s-next" title="Show their next screen (if they have more than one)">Next screen</button>
@@ -58,7 +59,20 @@
         <button type="button" id="s-browser" title="Open the same view in your web browser">Open in browser</button>
         <button type="button" class="primary" id="s-end">End</button>
       </div>
-      <iframe id="view" title="Your friend's screen" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
+      <div class="both">
+        <iframe id="view" title="Your friend's screen" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
+        <aside id="chat" class="chat" aria-label="Messages and files" hidden>
+          <div id="log" class="log" role="log" aria-live="polite"></div>
+          <button type="button" id="c-folder" hidden>Show received files</button>
+          <form id="c-form" class="row">
+            <input id="c-text" type="text" maxlength="2000" autocomplete="off" placeholder="Write a message" aria-label="Message to your friend">
+            <button type="submit" class="primary">Send</button>
+          </form>
+          <button type="button" id="c-file">Send a file…</button>
+          <input id="c-pick" type="file" multiple hidden>
+          <p class="muted small" id="c-hint">Or drop files here. They land in Downloads → Remote Help on your friend's PC.</p>
+        </aside>
+      </div>
     </section>
     <!-- Get help: may others ask, and which PCs come in without asking -->
     <section id="get" class="tab scroll pad" hidden>
@@ -69,6 +83,9 @@
         <span class="grow"></span><button type="button" class="switch" id="accept" role="switch" aria-label="Let people ask to help me"><span></span></button>
       </div>
       <p class="intro">This PC is <b id="me"></b><span id="myip"></span>.</p>
+      <div class="lbl">Ask someone to help you</div>
+      <p class="muted">They get a message on their PC with a button that connects to yours. You still click Allow here first.</p>
+      <div id="askers" class="peers"><p class="muted">Looking…</p></div>
       <div class="lbl">Computers that helped you</div>
       <p class="muted">“Always allow” lets that PC connect without asking (its key is pinned, so no other PC can pretend to be it). You still see the red bar with Stop.</p>
       <div id="helpers" class="helpers"></div>

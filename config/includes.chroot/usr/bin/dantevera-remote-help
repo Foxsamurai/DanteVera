@@ -2,7 +2,7 @@
 """Remote Help: see and use a friend's DanteVera PC to help them (both on Tailscale).
   dantevera-remote-help            the app (Help a friend / Get help)
   dantevera-remote-help --daemon   the part that answers help requests (starts at sign-in)
-  dantevera-remote-help --banner NAME   the red "connected" bar with Stop (the daemon shows it)
+  dantevera-remote-help --banner NAME [--watch]   the red "connected" bar with Stop (the daemon shows it)
 Add --serve to open the app in a browser instead (DV_FAKE=1 pretends)."""
 import os
 import sys
@@ -14,7 +14,7 @@ if sys.argv[1:2] == ["--daemon"]:
     sys.exit(remotehelp.daemon())
 if sys.argv[1:2] == ["--banner"]:
     from dvapps import remotehelp_banner  # noqa: E402
-    sys.exit(remotehelp_banner.main(sys.argv[2] if len(sys.argv) > 2 else "Someone"))
+    sys.exit(remotehelp_banner.main(sys.argv[2] if len(sys.argv) > 2 else "Someone", "--watch" in sys.argv[3:]))
 
 from dvapps.webapp import run  # noqa: E402
 from dvapps.remotehelp import RemoteHelpBackend  # noqa: E402
