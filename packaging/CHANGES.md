@@ -1,5 +1,13 @@
 # DanteVera changes
 
+## Update 30 · Vera can talk
+- New: Vera can read her answers aloud (Settings → Voice in Vera). It's off until you turn it on. After a one-time
+  download it works without internet. Mute her with the Voice button, stop her with Stop talking or Esc
+- New: `dantevera-dictate --stop --vera` sends what you said straight to Vera, for the smart coat's talk button
+- Fixed: a question from an "Ask Vera" button could be missed when Vera's window was already in front or she was busy
+- Fixed: those questions no longer erase what you were typing to Vera
+- Voice typing starts listening sooner, so your first words aren't lost
+
 ## Update 29 · Remote Help: messages, files and "only watch"
 - New: write to each other during a session. Your friend sees your message on the red bar and answers from there
 - New: send files both ways while connected. They land in Downloads, in the Remote Help folder, never replace a file

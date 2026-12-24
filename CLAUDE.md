@@ -101,6 +101,11 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   Browser-mode pages poll /events?since=-1 first so a reloaded page never replays an old "connected".
   The old open "Remote desktop" (wayvnc on Tailscale :5900, no password, no Allow) was removed in 042;
   `dantevera-quick remote` and Settings/Setup's Remote button now open Remote Help.
+- Vera's voice (`dantevera-say`, `dvapps/speech.py`, `speak.py`, tests `tests/test_speech.py`): Piper in its own venv
+  (~/.local/share/dantevera/piper, voice in piper-voices), off by default, settings ~/.config/dantevera/vera-speech.json
+  (read fresh each time, so the command and Vera's window agree). `speak.py` runs in the venv, plays with pw-play on the
+  default output, waits while dictation records. Text goes through pipes, never command lines. Approvals are never by voice.
+  Questions for Vera go through `askvera.put` (Vera watches the file); `dantevera-dictate --stop --vera` is the coat's button.
 - `dantevera-bar` (`dvapps/barkeeper.py`, tested by `tests/test_barkeeper.py`): the taskbar keeper. One per
   sign-in (flock in XDG_RUNTIME_DIR), closes other Waybars and old keepers, restarts Waybar if it
   closes or if Hyprland's `j/layers` shows two `waybar` layers on one screen; ends with its Hyprland.

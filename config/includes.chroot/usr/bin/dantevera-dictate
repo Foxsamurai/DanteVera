@@ -2,14 +2,16 @@
 # Voice typing, on this computer (Whisper; nothing leaves the PC).
 # Super+Ctrl+D: press to start talking, press again to type what you said.
 # Usage: dantevera-dictate             toggle: start, or stop and type the text
-#        dantevera-dictate --start | --stop [--print] | --status | --ready | --setup
+#        dantevera-dictate --start | --stop [--print | --vera] | --status | --ready | --setup
+# --stop --print: print the text. --stop --vera: send it to Vera as a question (the smart coat's talk button).
+# Starting to talk also makes Vera stop speaking.
 set -u
 RUN="${XDG_RUNTIME_DIR:-/tmp}/dantevera-dictate"
 VENV="${XDG_DATA_HOME:-$HOME/.local/share}/dantevera/whisper"
 PIDF="$RUN.pid"
 WAV="$RUN.wav"
 
-ready() { [[ -x "$VENV/bin/python" ]] && "$VENV/bin/python" -c "import faster_whisper" 2>/dev/null; }
+ready() { [[ -x "$VENV/bin/python" ]] && "$VENV/bin/python" -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('faster_whisper') is None)" 2>/dev/null; }   # without loading it: that takes seconds, and you're already talking
 recording() { [[ -f "$PIDF" ]] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
 note() { notify-send -i dantevera -h string:x-canonical-private-synchronous:dictate "Dictation" "$1" 2>/dev/null; }
 
@@ -28,13 +30,14 @@ start() {
         setup
     fi
     recording && return 0
+    dantevera-say --stop >/dev/null 2>&1 &
     rm -f "$WAV"
     pw-record --rate 16000 --channels 1 --format s16 "$WAV" >/dev/null 2>&1 &
     echo $! > "$PIDF"
     note "Listening… press Super+Ctrl+D again when you're done."
 }
 
-stop() { # stop [--print]
+stop() { # stop [--print | --vera]
     recording || { [[ "${1:-}" == --print ]] && echo ""; return 1; }
     kill -INT "$(cat "$PIDF")" 2>/dev/null
     rm -f "$PIDF"
@@ -46,7 +49,16 @@ stop() { # stop [--print]
     text=$("$VENV/bin/python" /usr/lib/dantevera/transcribe.py "$WAV" "$model" 2>/dev/null)
     rm -f "$WAV"
     if [[ "${1:-}" == --print ]]; then printf '%s\n' "$text"; return 0; fi
-    if [[ -z "$text" ]]; then note "I didn't catch anything."; return 1; fi
+    if [[ -z "$text" ]]; then
+        note "I didn't catch anything."
+        [[ "${1:-}" != --vera ]] || dantevera-say --if-on "I didn't catch that."
+        return 1
+    fi
+    if [[ "${1:-}" == --vera ]]; then   # through a pipe: command lines can be read by other programs
+        printf '%s' "$text" | setsid -f dantevera-vera --ask - >/dev/null 2>&1
+        note "Asked Vera: $text"
+        return 0
+    fi
     printf '%s' "$text" | wl-copy
     if command -v wtype >/dev/null; then wtype -- "$text"; note "Typed. (Also copied.)"; else note "Copied. Paste with Ctrl+V."; fi
 }
@@ -58,5 +70,5 @@ case "${1:-}" in
     --ready) ready ;;
     --setup) setup ;;
     "") if recording; then stop; else start; fi ;;
-    *) sed -n '2,6p' "$0"; exit 1 ;;
+    *) sed -n '2,8p' "$0"; exit 1 ;;
 esac

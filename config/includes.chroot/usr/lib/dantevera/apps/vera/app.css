@@ -121,6 +121,7 @@ body .hello h2 { margin: 0; font-family: var(--sans); font-size: 28px; font-weig
 .look[aria-pressed=true] { color: #1A1300; background: var(--amber); }
 .look[aria-pressed=true]:hover { background: #FFC23A; color: #1A1300; }
 .talk[aria-pressed=true], #talk[aria-pressed=true] { color: #fff; background: var(--accent); }
+#mute[aria-pressed=true] { color: var(--muted); text-decoration: line-through; }
 .send { width: 34px; min-height: 34px; height: 34px; padding: 0; margin-left: 6px; border-radius: 10px; border: none; color: #fff; background: var(--accent); box-shadow: none; }
 .send:hover { background: #F0513C; filter: none; }
 .send:active { transform: scale(.94); }

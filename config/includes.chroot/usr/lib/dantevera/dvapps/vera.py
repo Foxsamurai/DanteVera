@@ -10,6 +10,7 @@ Safety rules (see vera_safety.py):
 
 DV_FAKE=1 uses a scripted demo model, so the interface can be tested without a real model.
 """
+import atexit
 import base64
 import datetime
 import json
@@ -23,7 +24,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import vera_brains, vera_models
+from . import askvera, speech, vera_brains, vera_models
 from .vera_safety import command_level, looks_secret, path_level, write_private
 
 MAX_STEPS = 16
@@ -156,6 +157,12 @@ Your other brain ({other}) is available through the delegate tool.
   command (with && or ;) instead of many separate ones.
 - Hand off self-contained side work with delegate (summarizing long output → local; a hard sub-problem → cloud).
 - Keep private things (passwords, personal files) on this computer."""
+
+
+SPOKEN_NOTE = """
+
+Your answers are also read aloud. Start with the answer itself in one or two short plain sentences; put code, lists and details after that."""
+VOICE_BROKEN = "Vera's voice didn't work. In Settings → Voice, press Set up again."
 
 
 def _guide():
@@ -301,6 +308,9 @@ class VeraBackend:
         self.pending = {}
         self.session_allow = set()
         self.emit = lambda *a: None
+        self.talker = None  # the answer being read aloud
+        atexit.register(self.rpc_hush)  # closing Vera's window makes her stop talking
+        threading.Thread(target=self._watch_asks, daemon=True).start()
 
     # ---- settings -----------------------------------------------------------------
     def _load_settings(self):
@@ -361,7 +371,8 @@ class VeraBackend:
                               "cloud_ready": b.cloud_ready()}
         return {"settings": public, "engine": engine, "ram_gb": ram, "recommended": rec, "recommended_note": rec_note,
                 "choices": MODEL_CHOICES, "workspace": str(self.workspace), "vision": vision, "busy": self.busy,
-                "transcript": self._transcript(), "fake": self.fake, "user": _first_name()}
+                "transcript": self._transcript(), "fake": self.fake, "user": _first_name(),
+                "speech": self.rpc_speech()}
 
     def rpc_save_settings(self, settings):
         for k in ("provider", "model", "endpoint", "mode", "cloud"):
@@ -426,6 +437,8 @@ class VeraBackend:
 
     # ---- voice (uses DanteVera's local voice typing) -------------------------------------
     def rpc_talk(self, start):
+        if start:
+            self.rpc_hush()  # don't talk into the microphone
         if self.fake:
             if start:
                 return {"ready": True, "listening": True}
@@ -441,6 +454,58 @@ class VeraBackend:
         r = subprocess.run(["dantevera-dictate", "--stop", "--print"], capture_output=True, text=True, timeout=300)
         return {"ready": True, "text": r.stdout.strip()}
 
+    # ---- voice out: reading answers aloud (speech.py, off until you turn it on) ----------------
+    def rpc_speech(self, on=None, muted=None):
+        """Is Vera's voice on, muted, set up? Turning it on the first time opens its setup."""
+        s = speech.settings() if on is None and muted is None else speech.change(on, muted)
+        s["ready"] = self.fake or speech.ready()
+        if on and not s["ready"]:
+            speech.setup()
+        if s["muted"] or not s["on"]:
+            self.rpc_hush()
+        return s
+
+    def rpc_hush(self):
+        """Stop reading this answer aloud."""
+        if self.talker:
+            self.talker = None
+            speech.stop()
+            self.emit("speaking", {"on": False})
+        return {"ok": True}
+
+    def rpc_setup_voice(self):
+        if not self.fake:
+            speech.setup()
+        return {"opened": True}
+
+    def rpc_test_voice(self):
+        self._speak("Hi, this is Vera. This is how I sound.")
+        return {"ok": True}
+
+    def _speak(self, text):
+        s = self.rpc_speech()
+        if not (s["on"] and not s["muted"] and s["ready"]):
+            return
+        try:
+            p = threading.Timer(2, lambda: None) if self.fake else speech.say(text)
+        except OSError:
+            return self.emit("notice", {"text": VOICE_BROKEN})
+        if not p:
+            return
+        if self.fake:
+            p.start()
+        self.talker = p
+        self.emit("speaking", {"on": True})
+
+        def wait():
+            code = p.join() if self.fake else p.wait()
+            if self.talker is p:
+                self.talker = None
+                self.emit("speaking", {"on": False})
+                if code and speech.failed(code):
+                    self.emit("notice", {"text": VOICE_BROKEN})
+        threading.Thread(target=wait, daemon=True).start()
+
     def rpc_open_workspace(self):
         subprocess.Popen(["thunar", str(self.workspace)], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -450,6 +515,7 @@ class VeraBackend:
     def rpc_new_chat(self):
         if self.busy:
             self.rpc_stop()
+        self.rpc_hush()
         self.messages = []
         self.chat_id = None
         self.session_allow = set()
@@ -498,6 +564,7 @@ class VeraBackend:
             raise RuntimeError("Vera is still working; stop her first")
         if not re.fullmatch(r"[0-9a-f-]+", id):
             raise ValueError("Unknown chat")
+        self.rpc_hush()
         d = json.loads((self._chats_dir() / (id + ".json")).read_text())
         self.messages, self.chat_id, self.session_allow = d["messages"], d["id"], set()
         return {"transcript": self._transcript()}
@@ -511,12 +578,23 @@ class VeraBackend:
         return {"ok": True}
 
     def rpc_pending_ask(self):
-        """A question handed over by an "Ask Vera" button elsewhere in DanteVera."""
-        from .askvera import take
-        return {"text": take()}
+        """A question handed over by an "Ask Vera" button elsewhere in DanteVera, or by the coat's talk button.
+        While Vera is busy it keeps waiting; the page asks again when she's done."""
+        return {"text": "" if self.busy else askvera.take()}
+
+    def _watch_asks(self):
+        """Tell the page when a question arrives, also when Vera's window is already open."""
+        seen = None
+        while True:
+            now = askvera.waiting()
+            if now and now != seen:
+                self.emit("ask", {})
+            seen = now
+            time.sleep(0.5)
 
     def rpc_stop(self):
         self.stop_flag.set()
+        self.rpc_hush()
         for p in list(self.pending.values()):
             p["answer"] = False
             p["event"].set()
@@ -535,6 +613,7 @@ class VeraBackend:
     def rpc_send(self, text, look=False):
         if self.busy:
             raise RuntimeError("Vera is still working on the last message")
+        self.rpc_hush()
         msg = {"role": "user", "content": text.strip()}
         if look:
             shot = self._screenshot(area=(look == "area"))
@@ -586,6 +665,8 @@ class VeraBackend:
                     if other_ok:
                         tools = TOOLS + [DELEGATE_TOOL]
                     self.emit("brain", {"brain": brain, "label": getattr(model, "label", ""), "reason": reason})
+                if speech.wanted():
+                    system += SPOKEN_NOTE
                 self.emit("thinking", {"on": True})
                 try:
                     streamed = []
@@ -609,6 +690,8 @@ class VeraBackend:
                 if reply["content"].strip():
                     self.emit("assistant", {"text": reply["content"], "by": getattr(model, "label", "") if auto else ""})
                 if not reply["tool_calls"]:
+                    if not self.stop_flag.is_set():
+                        self._speak(reply["content"])
                     break
                 for call in reply["tool_calls"]:
                     if self.stop_flag.is_set():
@@ -622,8 +705,10 @@ class VeraBackend:
                         self.messages.append({"role": "user", "content": "(Screenshot of the user's screen attached.)", "images": [image]})
             else:
                 self.emit("assistant", {"text": "_I stopped after many steps. Tell me how you'd like to continue._"})
+                self._speak("I stopped after many steps. Tell me how you'd like to continue.")
         except Exception as e:
             self.emit("error", {"text": str(e)})
+            self._speak("Something went wrong. It's on the screen.")
         finally:
             self.emit("thinking", {"on": False})
             try:
@@ -674,6 +759,7 @@ class VeraBackend:
         ev = threading.Event()
         self.pending[aid] = {"event": ev, "answer": False, "level": level, "key": key}
         self.emit("approval", {"id": aid, "kind": kind, "title": title, "detail": detail, "level": level})
+        self._speak("I need your OK on the screen.")  # the OK itself is only ever given there
         while not ev.wait(0.5):
             if self.stop_flag.is_set():
                 break

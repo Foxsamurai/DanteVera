@@ -34,6 +34,8 @@
         <div class="tools">
           <button type="button" id="look" class="ghost" aria-pressed="false" title="Attach your screen (click again to pick just an area)" data-icon="look" data-icon-size="15">Look</button>
           <button type="button" id="talk" class="ghost" aria-pressed="false" title="Talk instead of typing (voice typing runs on this computer)" data-icon="mic" data-icon-size="15">Talk</button>
+          <button type="button" id="mute" class="ghost" aria-pressed="false" data-icon="volume" data-icon-size="15" hidden>Voice</button>
+          <button type="button" id="hush" class="ghost" title="Stop reading this answer aloud (Esc)" hidden>Stop talking</button>
           <span class="grow"></span>
           <div class="mode-wrap">
             <button type="button" id="mode-btn" class="ghost mode" aria-haspopup="menu" aria-expanded="false" title="What Vera may do without asking">Careful</button>
@@ -117,6 +119,14 @@
       <span id="key-note" class="small-text muted"></span>
     </div>
     <div class="row"><span class="grow"></span><button type="button" id="save-settings" class="primary">Save</button></div>
+  </section>
+
+  <section>
+    <div class="sec-title">Voice</div>
+    <label class="row"><input type="checkbox" id="speech-on"> Read Vera's answers aloud</label>
+    <p class="small-text muted">The first time, this downloads a voice (about 150 MB). After that the voice works without internet. The sound comes out of whatever you're listening on now, so people near you can hear it. Long answers are cut short, and she skips code and anything that looks like a password or key.</p>
+    <span id="speech-note" class="small-text muted"></span>
+    <div class="row"><span class="grow"></span><button type="button" id="speech-setup" class="ghost" hidden>Set up again</button><button type="button" id="speech-test" class="ghost">Hear a test</button></div>
   </section>
 
   <section>

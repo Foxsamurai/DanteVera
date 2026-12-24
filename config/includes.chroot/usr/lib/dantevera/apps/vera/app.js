@@ -62,6 +62,7 @@ async function refresh() {
   $('mode-btn').title = MODE_NOTES[s.mode] || MODE_NOTES.careful;
   if (document.body.classList.contains('empty')) hello();
   renderSetup();
+  showSpeech(state.speech);
   setBusy(state.busy);
   return state;
 }
@@ -284,22 +285,23 @@ function setLook(v) {
     : v ? 'Your screen is attached when you send' : 'Attach your screen (click again to pick just an area)';
 }
 
-async function send(text) {
+// handed: a question from an "Ask Vera" button or the coat. It leaves what you're typing alone and never takes a screenshot.
+async function send(text, handed = false) {
   text = (text ?? $('input').value).trim();
+  const shot = handed ? false : look;
   if (!text || busy) return;
   if (!ready()) { toast('Finish setting Vera up first'); openSettings(); return; }
-  $('input').value = '';
-  autosize();
+  if (!handed) { $('input').value = ''; autosize(); }
   setBusy(true);
   try {
-    const r = await call('send', { text, look });
+    const r = await call('send', { text, look: shot });
     addUser(text, r.looked);
-    if (look && !r.looked) addError(look === 'area' ? 'No area was picked, so Vera didn’t see your screen.' : 'Couldn’t take a screenshot, so Vera didn’t see your screen.');
+    if (shot && !r.looked) addError(shot === 'area' ? 'No area was picked, so Vera didn’t see your screen.' : 'Couldn’t take a screenshot, so Vera didn’t see your screen.');
   } catch (e) {
     addError(e.message);
     setBusy(false);
   }
-  setLook(false);
+  if (!handed) setLook(false);
 }
 
 on('thinking', (d) => showWorking(d.on));
@@ -312,7 +314,8 @@ on('tool_update', updateRun);
 on('approval', (a) => { showWorking(false); addApproval(a); });
 on('approval_done', resolveApproval);
 on('error', (d) => addError(friendly(d.text)));
-on('done', () => { showWorking(false); if (live) { live.row.classList.remove('writing'); live = null; } setBusy(false); $('input').focus(); });
+on('done', () => { showWorking(false); if (live) { live.row.classList.remove('writing'); live = null; } setBusy(false); $('input').focus(); pendingAsk(); });
+on('ask', () => pendingAsk());
 
 function friendly(t) {
   if (/Couldn't reach/.test(t)) return t + ' Is the engine running? Check Change model.';
@@ -350,6 +353,32 @@ $('talk').addEventListener('click', async () => {
     else toast('Didn’t catch that');
   }
 });
+
+/* ---------------------------------------------------------------- voice (answers read aloud) */
+let speaking = false;
+function showSpeech(s) {
+  $('speech-on').checked = s.on;
+  $('mute').hidden = !s.on;
+  $('mute').setAttribute('aria-pressed', String(s.muted));
+  $('mute').lastChild.textContent = s.muted ? 'Muted' : 'Voice';
+  $('mute').title = s.muted ? 'Vera is muted. Click to hear her answers again' : 'Vera reads her answers aloud. Click to mute her';
+  $('speech-note').textContent = !s.on ? '' : !s.ready ? 'Not set up yet: follow the terminal, or press Set up again.' : s.muted ? 'Muted right now.' : 'Ready.';
+  $('speech-test').disabled = !s.on || !s.ready || s.muted;
+  $('speech-setup').hidden = !s.on;
+}
+async function setSpeech(change) {
+  const s = await call('speech', change);
+  showSpeech(s);
+  if (change.on && !s.ready) toast('Setting up Vera’s voice: follow the terminal');
+}
+$('speech-on').addEventListener('change', (e) => setSpeech({ on: e.target.checked }));
+$('speech-setup').addEventListener('click', () => call('setup_voice'));
+$('speech-test').addEventListener('click', () => call('test_voice'));
+$('mute').addEventListener('click', () => setSpeech({ muted: $('mute').getAttribute('aria-pressed') !== 'true' }));
+$('hush').addEventListener('click', () => call('hush'));
+on('speaking', (d) => { speaking = d.on; $('hush').hidden = !d.on; });
+window.addEventListener('focus', async () => { if (state) showSpeech(await call('speech')); });  // dantevera-say may have changed it
+
 $('stop').addEventListener('click', async () => { await call('stop'); setStatus('Stopping', 'amber'); });
 $('new-chat').addEventListener('click', async () => {
   await call('new_chat');
@@ -364,6 +393,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('mode-menu').hidden) modeMenu(false);
   else if (e.key === 'Escape' && !$('drawer').hidden) closeSettings();
   else if (e.key === 'Escape' && busy) $('stop').click();
+  else if (e.key === 'Escape' && speaking) $('hush').click();
 });
 
 /* ---------------------------------------------------------------- permission switch */
@@ -591,11 +621,16 @@ on('pull_done', async (d) => {
   input.focus();
 })();
 
-// Questions handed over by "Ask Vera" buttons elsewhere (Start search, failed installs, game reports)
+// Questions handed over from elsewhere (Start search, failed installs, game reports, the coat's talk button)
+let held = '';  // taken, but you pressed Send in the same moment
 async function pendingAsk() {
-  if (busy || !ready()) return;
+  if (!state || busy || !ready()) return;
   const r = await call('pending_ask');
-  if (r.text) send(r.text);
+  held = [held, r.text].filter(Boolean).join('\n');
+  if (!held || busy) return;
+  const text = held;
+  held = '';
+  send(text, true);
 }
 window.addEventListener('focus', pendingAsk);
 setTimeout(pendingAsk, 1200);

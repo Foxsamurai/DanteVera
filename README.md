@@ -333,6 +333,34 @@ Every change runs in a terminal you can watch.
   shown as VPN in the top bar), **remote desktop** (VNC, only on Tailscale) and Remmina to
   connect to other PCs.
 - **Voice typing:** Super+Ctrl+D anywhere, or the **Talk** key in Vera. Whisper runs on this computer.
+- **Vera's voice** (off until you turn it on): see below.
+
+### Hear Vera's answers
+
+Vera can read her answers aloud. To set it up, one time, with internet:
+
+1. Open Vera (Super+A) and click the model name at the top to open Settings.
+2. Under **Voice**, tick **Read Vera's answers aloud**.
+3. A window opens and downloads the voice (about 150 MB; it uses about 275 MB on the disk). Wait until Vera says hello.
+
+After that the voice works without internet. (Vera's answers do too, if she runs on this computer and not in the cloud.)
+
+- **Where the sound goes:** to whatever you're listening on now. To hear her in a Bluetooth headset or the smart coat, connect
+  it and pick it in the sound settings. People near you can hear her too.
+- **Stop her:** press **Stop talking** or Esc, ask something else, or start talking (Super+Ctrl+D, or the coat's button).
+- **Mute her:** press **Voice** under the message box. It changes to **Muted**. Press it again to hear her.
+- **What she says:** the answer, cut short if it's long. She skips code and tables, and anything that looks like a password
+  or key. When she needs your OK, she says so, but you can only give it on the screen.
+
+From a terminal or script: `dantevera-say "text"`, `--stop`, `--mute`, `--unmute`, `--on`, `--off`, `--status`, `--setup`.
+
+### Ask Vera from a button or script
+
+- `dantevera-vera --ask "question"` sends a question to Vera. `--ask -` reads it from a pipe.
+- `dantevera-dictate --start`, then `dantevera-dictate --stop --vera`: listens, then sends what you said straight to Vera
+  instead of typing it. This is for the smart coat's talk button. It needs voice typing set up first.
+
+If Vera is busy, the question waits until she's done. The usual rules apply: changes still ask first on the screen.
 
 Gaming extras built in: controller support (steam-devices), gamescope, gaming mouse support
 (ratbagd), and the SteamOS memory-map and split-lock tweaks. Get apps adds ProtonPlus, Piper

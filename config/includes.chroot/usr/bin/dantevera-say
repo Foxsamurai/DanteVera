@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Vera's voice, on this computer (Piper; nothing leaves the PC).
+  dantevera-say "text"           say it on the current sound output (- reads the text from a pipe)
+  dantevera-say --if-on "text"   only if "Read Vera's answers aloud" is turned on
+  dantevera-say --stop           be quiet now
+  dantevera-say --mute | --unmute
+  dantevera-say --on | --off     read Vera's answers aloud, or not
+  dantevera-say --status | --ready | --setup"""
+import os
+import sys
+
+sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
+from dvapps import speech  # noqa: E402
+
+args = sys.argv[1:]
+cmd = args[0] if args else "--help"
+if cmd == "--stop":
+    speech.stop()
+elif cmd in ("--mute", "--unmute"):
+    speech.change(muted=cmd == "--mute")
+elif cmd in ("--on", "--off"):
+    speech.change(on=cmd == "--on")
+    if cmd == "--on" and not speech.ready():
+        speech.setup()
+elif cmd == "--status":
+    s = speech.settings()
+    print("on" if s["on"] else "off", "muted" if s["muted"] else "not muted",
+          "set up" if speech.ready() else "not set up", "speaking" if speech.speaking() else "quiet", sep=", ")
+elif cmd == "--ready":
+    sys.exit(0 if speech.ready() else 1)
+elif cmd == "--setup":
+    speech.setup()
+elif cmd.startswith("--") and cmd != "--if-on":
+    print(__doc__)
+    sys.exit(0 if cmd == "--help" else 2)
+else:
+    if cmd == "--if-on":
+        args = args[1:]
+        if not speech.wanted():
+            sys.exit(0)
+    if not speech.ready():
+        sys.exit("Vera's voice isn't set up yet. Run: dantevera-say --setup")
+    p = speech.say(sys.stdin.read() if args == ["-"] else " ".join(args))
+    if p and speech.failed(p.wait()):
+        sys.exit("Vera's voice didn't work. Set it up again with: dantevera-say --setup")
