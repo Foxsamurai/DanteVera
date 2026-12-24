@@ -103,7 +103,7 @@ def doubled(layers):
 
 # ------------------------------------------------------------------ processes
 def _procs():
-    """(pid, ppid, comm, argv) of this user's processes."""
+    """(pid, ppid, comm, argv) of this user's running processes (not ones that have already ended)."""
     uid = os.getuid()
     for d in Path("/proc").iterdir():
         if not d.name.isdigit():
@@ -113,8 +113,10 @@ def _procs():
                 continue
             comm = (d / "comm").read_text().strip()
             argv = (d / "cmdline").read_bytes().split(b"\0")
-            stat = (d / "stat").read_text()
-            ppid = int(stat.rsplit(")", 1)[1].split()[1])
+            stat = (d / "stat").read_text().rsplit(")", 1)[1].split()
+            if stat[0] in ("Z", "X"):
+                continue  # already ended (a zombie): not a running bar or keeper
+            ppid = int(stat[1])
         except (OSError, ValueError, IndexError):
             continue
         yield int(d.name), ppid, comm, [a.decode(errors="replace") for a in argv if a]

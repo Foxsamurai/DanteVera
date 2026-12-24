@@ -156,6 +156,8 @@ class KeeperRunTest(unittest.TestCase):
 
     def test_one_keeper_one_bar(self):
         a = self.keeper()
+        log = self.run_dir / "dantevera-bar.log"   # A has really started its bar (not just any waybar)
+        self.assertTrue(self.wait_for(lambda: log.exists() and "started bar" in log.read_text()))
         self.assertTrue(self.wait_for(lambda: len(self.waybar_pids()) == 1))
         b = self.keeper()   # started twice by mistake: the second one leaves
         self.assertEqual(b.wait(timeout=10), 0)
