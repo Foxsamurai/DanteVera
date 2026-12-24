@@ -182,14 +182,16 @@ def display_conf(s, monitors):
             w, h = m["width"], m["height"]
             sc = valid_scale(float(s["scale"]), w, h)
         o = s["monitors"].get(m["name"], {})
-        mode = o.get("mode") or "preferred"
-        if o.get("mode"):  # scale must divide the chosen resolution
-            mw, mh = (int(v) for v in o["mode"].split("@")[0].split("x"))
+        mode = str(o.get("mode") or "")
+        if not re.fullmatch(r"[1-9]\d{2,4}x[1-9]\d{2,4}(@\d{1,3}(\.\d{1,3})?)?", mode):
+            mode = "preferred"      # nothing chosen, or a bad saved value: that must not stop the screens
+        else:                       # scale must divide the chosen resolution
+            mw, mh = (int(v) for v in mode.split("@")[0].split("x"))
             sc = valid_scale(sc, mw, mh)
         pos = o.get("position") if re.fullmatch(r"-?\d+x-?\d+", str(o.get("position", ""))) else "auto"
         line = f"monitor = {m['name']}, {mode}, {pos}, {sc:g}"
-        if o.get("transform"):
-            line += f", transform, {int(o['transform'])}"
+        if str(o.get("transform")) in tuple("1234567"):
+            line += f", transform, {o['transform']}"
         lines.append(line)
     lines.append("monitor = , preferred, auto, auto")
     return "\n".join(lines) + "\n"
