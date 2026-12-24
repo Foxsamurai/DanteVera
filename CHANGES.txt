@@ -122,3 +122,4 @@
 2026-12-22 1.1.38 Surface key only for its own source; private details out of the repo
 2026-12-24 1.1.39 Screens: a bad saved resolution or rotation falls back instead of stopping the setup
 2026-12-24 1.1.40 Vera can read her answers aloud, and takes questions from the coat's talk button
+2026-12-24 1.1.41 Taskbar keeper: ignore processes that have already ended
