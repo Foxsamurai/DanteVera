@@ -5,6 +5,7 @@
 - A window that opens on another workspace no longer pulls you over to it
 - Task Manager's End task can only close the app you picked, never a different one that just started
 - The window and screen-rotation helpers stop when you sign out instead of staying behind
+- Settings only saves real screen resolutions and rotations, so a bad value can't leave your screens unset
 - Behind the scenes: a new check stops an update if a key, taskbar button or menu entry would start a
   DanteVera command that doesn't exist
 
