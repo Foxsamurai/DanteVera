@@ -1,5 +1,12 @@
 # DanteVera changes
 
+## Update 32 · Typing works where you click
+- Fixed: windows that took clicks but not typing (the Wi-Fi password box, Gmail, Discord…) until you switched to another
+  window and back. Moving the mouse over the desktop and back was enough to cause it; so was unlocking the screen
+- Fixed: DanteVera now also notices when nothing has the keyboard and gives it back to the window you're using
+- Fixed: clicking a window while renaming something on the desktop finishes the rename, so you can type in that window
+- Takes effect after signing out and in again
+
 ## Update 31 · A new Bluetooth screen
 - New: Settings → Bluetooth has a radar. Press Add a device and what's around you shows up; closer to the middle is a
   stronger signal

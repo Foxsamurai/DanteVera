@@ -132,6 +132,46 @@ def hypr_json(what):
         return None
 
 
+# ------------------------------------------------------------------ who has the keyboard
+def visible_workspaces():
+    """The workspaces you can see now: one per screen, plus an open special one."""
+    out = set()
+    for m in hypr_json("monitors") or []:
+        for k in ("activeWorkspace", "specialWorkspace"):
+            if (m.get(k) or {}).get("id"):
+                out.add(m[k]["id"])
+    return out
+
+
+def active_on_screen():
+    """The window Hyprland calls active, if you can see it."""
+    c = hypr_json("activewindow")
+    if c and c.get("address") and c["workspace"]["id"] in visible_workspaces():
+        return c
+    return None
+
+
+def hand_keyboard_back():
+    """Give the keyboard to the active window. The desktop does this *before* it stops asking for the
+    keyboard: Hyprland 0.55 otherwise takes the keyboard away and gives it to nobody (see CLAUDE.md)."""
+    c = active_on_screen()
+    if c:
+        hypr(f"dispatch focuswindow address:{c['address']}")
+    return c
+
+
+def inside(c, x, y):
+    (cx, cy), (w, h) = c["at"], c["size"]
+    return cx <= x < cx + w and cy <= y < cy + h
+
+
+def pointer_on_window():
+    """Is the pointer on a window (not on the desktop or a bar)?"""
+    p, seen = hypr_json("cursorpos"), visible_workspaces()
+    return bool(p) and any(c.get("mapped", True) and not c.get("hidden") and c["workspace"]["id"] in seen
+                           and inside(c, p["x"], p["y"]) for c in hypr_json("clients") or [])
+
+
 # ------------------------------------------------------------------ display size
 def _edid_size_cm(connector):
     """Physical screen size from the monitor's EDID (bytes 21-22, in cm)."""

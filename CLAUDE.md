@@ -127,7 +127,13 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   launching something. Hyprland 0.55 facts (read from its source): hovering an ON_DEMAND layer gives it
   the keyboard (follow_mouse 1 and 2 alike); clicking a window only moves the keyboard if it is not
   already the focused window, so a layer that kept the keyboard after you clicked it trapped typing
-  (Dec 2026); a focused layer going ON_DEMAND -> NONE makes Hyprland refocus the last window.
+  (Dec 2026).
+- Hyprland 0.55's "clicks work, typing doesn't" bug (fixed in 0.56, `rawWindowFocus` in FocusState.cpp): when a layer that
+  has the keyboard goes to NONE (or the lock screen starts), the keyboard goes to nobody, and focusing the window that is
+  already active is a no-op, by click and by `focuswindow` alike. Only going by way of another window helps. So: hand the
+  keyboard over with `desk.hand_keyboard_back()` BEFORE a layer lets go, never after. dantevera-wm's KeyboardKeeper
+  repairs what's left (sign: an empty `activewindowv2` event while `hyprctl activewindow` still names a window).
+  tests/test_keyboard_focus.py has a pretend Hyprland with these exact rules. Keep both after moving to 0.56: harmless.
 - Signing out of Hyprland left a black screen with a blinking cursor: SDDM starts its login screen on
   another VT but doesn't switch to it. `/usr/lib/dantevera/after-signout` (pam_exec close_session in
   /etc/pam.d/sddm and sddm-autologin, added by postinst) activates the greeter's logind session, or

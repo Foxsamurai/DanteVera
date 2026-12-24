@@ -47,6 +47,18 @@ def trail(msg):
         pass
 
 
+def renaming_flag(on):
+    """While a name is being typed, popup-click (which runs on every click) tells us about clicks elsewhere."""
+    path = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "dantevera-desktop.renaming"
+    try:
+        if on:
+            path.write_text(f"{os.getpid()}\n")
+        else:
+            path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 def _gi():
     import gi
     gi.require_version("Gtk", "3.0")
@@ -304,6 +316,8 @@ class Desktop:
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, self.quit)
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, self.quit)
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self.reload_positions)
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2, self.clicked_elsewhere)
+        renaming_flag(False)
         # Live: the wallpaper, theme and taskbar settings, and the Trash.
         self._watch = []
         for f in (ig.CFG / "dantevera" / "wallpaper", ig.CFG / "dantevera" / "theme",
@@ -468,6 +482,29 @@ class Desktop:
         except Exception:
             pass
 
+    def hand_keyboard_back(self):
+        """The desktop is about to let go of the keyboard: the active window gets it first."""
+        try:
+            from . import desk
+            c = desk.hand_keyboard_back()
+            trail(f"keyboard handed to {c.get('class') or '?'}" if c else "no window to hand the keyboard to")
+        except Exception as e:
+            trail(f"couldn't hand the keyboard back: {e}")
+
+    def clicked_elsewhere(self):
+        """popup-click says you clicked while a name was being typed on the desktop. If it was on a window,
+        finish the rename (it keeps the new name) so that window can be typed in."""
+        try:
+            from . import desk
+            if desk.pointer_on_window():
+                for v in self.views.values():
+                    if v.rename_entry:
+                        v.pointer_inside = False
+                        v.finish_rename(True)
+        except Exception as e:
+            trail(f"click during a rename: {e}")
+        return True
+
     # ---------------------------------------------------------- look
     def reload_look(self):
         s = ig.desktop_settings()
@@ -545,7 +582,7 @@ class ScreenView:
         self._wall = None
         self._icons = {}
         self.folder_monitor = None
-        self.focus = ig.FocusPolicy(self.set_keyboard, app.focus_new_window)
+        self.focus = ig.FocusPolicy(self.set_keyboard, app.focus_new_window, app.hand_keyboard_back)
         self.open_menu = None          # the right-click menu while it's showing
         self.pointer_inside = False
 
@@ -964,6 +1001,18 @@ class ScreenView:
         self.open_menu = None
         if not self.pointer_inside:      # the pointer went elsewhere while the menu was open
             self.focus.pointer_left()
+        else:                            # the click that closed the menu may have been on a window
+            self.d.GLib.timeout_add(250, self.check_pointer)
+
+    def check_pointer(self):
+        try:
+            from . import desk
+            if not self.open_menu and desk.pointer_on_window():
+                self.pointer_inside = False
+                self.focus.pointer_left()
+        except Exception:
+            pass
+        return False
 
     def on_leave(self, _area=None, ev=None):
         Gdk = self.d.Gdk
@@ -1312,6 +1361,7 @@ class ScreenView:
             return
         self.finish_rename(True)
         self.focus.rename_started()
+        renaming_flag(True)
         x, y, cw, _ch = self.grid.rect(*self.placement[name])
         e = Gtk.Entry()
         e.set_text(it.label)
@@ -1348,6 +1398,7 @@ class ScreenView:
         new = e.get_text().strip()
         e.destroy()
         self.focus.rename_finished()
+        renaming_flag(False)
         if not self.pointer_inside:      # renamed with the pointer elsewhere: let go now
             self.focus.pointer_left()
         self.area.grab_focus()

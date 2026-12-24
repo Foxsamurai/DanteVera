@@ -443,10 +443,13 @@ class FocusPolicy:
     you start something from the desktop, or press Escape.
 
     apply(mode) is called whenever the mode changes. focus_window(address) is called when a window
-    opened while the desktop may have had the keyboard, so that window gets it."""
+    opened while the desktop may have had the keyboard, so that window gets it. hand_back() is called
+    just before letting go: it must give the keyboard to the active window. The order matters: when a
+    layer that has the keyboard lets go, Hyprland 0.55 takes the keyboard away and then fails to give
+    it to the window you were using, so nothing has it (Dec 2026, "clicks work but typing doesn't")."""
 
-    def __init__(self, apply, focus_window=None):
-        self.apply, self.focus_window = apply, focus_window
+    def __init__(self, apply, focus_window=None, hand_back=None):
+        self.apply, self.focus_window, self.hand_back = apply, focus_window, hand_back
         self.mode = NONE
         self.active = False      # clicked: the desktop is in use
         self.renaming = False
@@ -454,6 +457,8 @@ class FocusPolicy:
     def _set(self, mode):
         if mode != self.mode:
             self.mode = mode
+            if mode == NONE and self.hand_back:
+                self.hand_back()
             self.apply(mode)
 
     # the pointer and clicks
@@ -465,7 +470,7 @@ class FocusPolicy:
         a name is being typed. Keeping the keyboard after a click trapped it: clicking the window
         that was already active doesn't make Hyprland move the keyboard back (it only refocuses a
         *different* window), so that window took clicks but not typing until you switched windows.
-        Letting go makes Hyprland hand the keyboard back to the last window."""
+        So the window gets the keyboard first (hand_back), then the desktop lets go."""
         if not self.renaming:
             self.release()
 

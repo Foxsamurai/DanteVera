@@ -14,6 +14,7 @@ import fcntl
 import json
 import os
 import re
+import select
 import socket
 import sys
 import time
@@ -336,6 +337,82 @@ def single_instance(wait=3.0):
             time.sleep(0.1)
 
 
+class KeyboardKeeper:
+    """Notices when no window has the keyboard, and gives it back to the active one.
+
+    Hyprland 0.55 can take the keyboard away without giving it to anything: when a panel or the desktop
+    lets go of it, and after the lock screen. The window you were using stays "active", so clicking it
+    changes nothing: clicks work, typing doesn't, until you switch windows (fixed in Hyprland 0.56).
+    The sign: it reports "no active window" while hyprctl still names one."""
+
+    def __init__(self):
+        self.lost = False
+
+    def event(self, name, data):
+        if name == "activewindowv2":
+            self.lost = data.strip() in ("", ",")
+
+    def check(self):
+        """Call after each batch of events. Returns seconds until the next check, or None: only on events."""
+        if not self.lost:
+            return None
+        c = active()
+        if not c:                         # nothing is open here: nothing should have the keyboard
+            self.lost = False
+            return None
+        if (desk.hypr_json("locked") or {}).get("locked"):
+            return 1.0
+        if c["workspace"]["id"] not in visible_workspaces():
+            return None                   # minimized or on another workspace: look again when something changes
+        if not self.give_back(c):
+            return 0.5
+        self.lost = False
+        return None
+
+    def give_back(self, c):
+        a, ws = c["address"], c["workspace"]["id"]
+        here = [x for x in desk.hypr_json("clients") or [] if x["workspace"]["id"] == ws]
+        other = next((x for x in here if x["address"] != a and x.get("mapped", True) and not x.get("hidden")
+                      and not x.get("pinned") and not (x.get("class") or "").startswith("org.dantevera.")), None)
+        if other and not any(x.get("fullscreen") for x in here):
+            # Focusing the window that is already active does nothing in this state, so go by way of
+            # another one. Both steps are one request: you don't see it.
+            desk.hypr(f"[[BATCH]]dispatch focuswindow address:{other['address']};dispatch focuswindow address:{a}")
+            log(f"nothing had the keyboard: gave it back to {c.get('class')}")
+            return True
+        desk.hypr(f"dispatch focuswindow address:{a}")   # enough after the lock screen
+        p = desk.hypr_json("cursorpos")
+        if not p or not desk.inside(c, p["x"], p["y"]):
+            return False                  # it's the only window: wait until the pointer is on it
+        # With follow_mouse 1, a pointer that moves (here: to where it already is) focuses what's under it.
+        mode = (desk.hypr_json("getoption input:follow_mouse") or {}).get("int", 2)
+        desk.hypr("[[BATCH]]keyword input:follow_mouse 1;"
+                  f"dispatch movecursor {int(p['x'])} {int(p['y'])};keyword input:follow_mouse {int(mode)}")
+        log(f"nothing had the keyboard: gave it back to {c.get('class')} (the only window)")
+        return True
+
+
+def follow_events(s, keeper):
+    """Answer Hyprland's events until it goes away."""
+    buf, wait = b"", None
+    while True:
+        if select.select([s], [], [], wait)[0]:
+            chunk = s.recv(4096)
+            if not chunk:
+                return
+            buf += chunk
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                line = line.decode(errors="replace")
+                keeper.event(*line.partition(">>")[::2])
+                handle(line)
+        try:
+            wait = keeper.check()
+        except Exception as e:  # an odd answer from Hyprland must not stop the daemon
+            print("dantevera-wm:", e, file=sys.stderr)
+            wait = 1.0
+
+
 def daemon():
     lock = single_instance()
     if lock is None:
@@ -363,15 +440,7 @@ def daemon():
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
                 s.connect(path)
-                buf = b""
-                while True:
-                    chunk = s.recv(4096)
-                    if not chunk:
-                        break
-                    buf += chunk
-                    while b"\n" in buf:
-                        line, buf = buf.split(b"\n", 1)
-                        handle(line.decode(errors="replace"))
+                follow_events(s, KeyboardKeeper())
         except OSError:
             pass
         time.sleep(1)
@@ -430,7 +499,7 @@ def focus_new(addr):
 
 
 def visible_workspaces():
-    return {m["activeWorkspace"]["id"] for m in desk.hypr_json("monitors") or [] if m.get("activeWorkspace")}
+    return desk.visible_workspaces()
 
 
 RUNNING = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dantevera-windows")

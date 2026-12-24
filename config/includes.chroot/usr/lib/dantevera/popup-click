@@ -2,6 +2,10 @@
 # Runs on every left click (Hyprland bindn, the click still goes through). If the Start menu or
 # quick settings (or the STATS pop-up) is open and the click landed outside it, close it, like Windows.
 run="${XDG_RUNTIME_DIR:-/tmp}"
+# A name being typed on the desktop is done when you click elsewhere: the desktop then gives the keyboard back.
+if read -r pid 2>/dev/null < "$run/dantevera-desktop.renaming" && [ -n "$pid" ]; then
+    grep -qa dantevera-icons "/proc/$pid/cmdline" 2>/dev/null && kill -USR2 "$pid" 2>/dev/null
+fi
 for app in start panel stats; do
     [ -e "$run/dantevera-$app.open" ] || continue
     cur=$(hyprctl cursorpos 2>/dev/null) || exit 0
