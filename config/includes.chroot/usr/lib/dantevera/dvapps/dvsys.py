@@ -45,6 +45,19 @@ def run(cmd, timeout=10, check=False):
     return r.returncode, r.stdout.strip()
 
 
+MODE = re.compile(r"\d{3,5}x\d{3,5}(@\d{1,3}(\.\d{1,3})?)?")
+
+
+def check_monitor(changes):
+    """A resolution like 1920x1080@60 and a rotation 0-7, nothing else: these go straight into Hyprland's
+    display.conf, where a bad value would stop the screens from being set up at every sign-in."""
+    mode, t = changes.get("mode"), changes.get("transform")
+    if mode is not None and mode != "" and not MODE.fullmatch(str(mode)):
+        raise RuntimeError("Unknown screen resolution")
+    if t is not None and (isinstance(t, bool) or not isinstance(t, int) or not 0 <= t <= 7):
+        raise RuntimeError("Unknown screen rotation")
+
+
 def have(tool):
     return shutil.which(tool) is not None
 
@@ -86,6 +99,7 @@ class Sys:
         return out
 
     def set_monitor(self, name, **changes):
+        check_monitor(changes)
         s = desk.load()
         mons = dict(s["monitors"])
         o = dict(mons.get(name, {}))
@@ -191,8 +205,10 @@ class Sys:
         return mins
 
     def set_idle(self, key, minutes):
+        if key not in ("lock", "screen", "sleep"):
+            raise RuntimeError("Unknown power setting")
         mins = self.idle()
-        mins[key] = int(minutes)
+        mins[key] = max(0, min(24 * 60, int(minutes)))
         parts = ["# Written by DanteVera Settings → Power. 0 minutes = never.",
                  "general {", "    lock_cmd = pidof hyprlock || hyprlock", "    before_sleep_cmd = loginctl lock-session",
                  "    after_sleep_cmd = hyprctl dispatch dpms on", "}"]
@@ -536,12 +552,13 @@ class FakeSys(Sys):
 
     def monitors(self):
         o = self.s["mon"].get("eDP-1", {})
-        mode = o.get("mode", "3000x2000@60")
+        mode = o.get("mode", "2880x1920@60")
         w, h = (int(v) for v in mode.split("@")[0].split("x"))
         return [{"name": "eDP-1", "desc": "Built-in display", "width": w, "height": h, "refresh": 60, "scale": 2,
-                 "transform": o.get("transform", 0), "modes": ["3000x2000@60", "2560x1600@60", "1920x1280@60", "1500x1000@60"], "disabled": False}]
+                 "transform": o.get("transform", 0), "modes": ["2880x1920@60", "2560x1600@60", "1920x1280@60", "1440x960@60"], "disabled": False}]
 
     def set_monitor(self, name, **changes):
+        check_monitor(changes)
         self.s["mon"].setdefault(name, {}).update({k: v for k, v in changes.items() if v is not None})
 
     def brightness(self): return self.s["bright"]
