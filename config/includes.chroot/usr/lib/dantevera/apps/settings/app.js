@@ -28,6 +28,7 @@ async function go(id, fresh) {
 }
 
 function show(p, enter) {
+  if (current && current.id === 'bluetooth' && p.id !== 'bluetooth') Bluetooth.leave();
   current = p;
   const page = $('page');
   page.innerHTML = '';
@@ -44,6 +45,7 @@ function show(p, enter) {
 
 function group(g) {
   const box = el('section', { class: 'group' });
+  if (g.bt) box.append(Bluetooth.view(g.bt, ask));
   if (g.title) box.append(el('h2', {}, g.title));
   if (g.hero) {
     const h = g.hero;
@@ -197,16 +199,17 @@ async function act(b, btn) {
   }
 }
 
-function ask({ title, text, yes, no, input, countdown }) {
+function ask({ title, text, yes, no, input, countdown, value }) {
   return new Promise((resolve) => {
     const m = $('modal'), inp = $('modal-input');
     $('modal-title').textContent = title;
     const paint = () => { $('modal-text').textContent = typeof text === 'function' ? text() : text; };
     paint();
     $('modal-yes').textContent = yes; $('modal-no').textContent = no;
-    inp.hidden = !input; inp.value = '';
+    inp.hidden = !input; inp.value = value || '';
+    inp.type = input === 'text' ? 'text' : 'password';
     inp.inputMode = input === 'pin' ? 'numeric' : 'text';
-    inp.placeholder = input === 'pin' ? 'PIN' : 'Password';
+    inp.placeholder = input === 'pin' ? 'PIN' : input === 'text' ? '' : 'Password';
     m.hidden = false;
     (input ? inp : $('modal-yes')).focus();
     let timer = null;
@@ -245,7 +248,7 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey && e.key === 'f') || (e.key === '/' && document.activeElement.tagName !== 'INPUT')) { e.preventDefault(); $('find').focus(); }
 });
 $('me').addEventListener('click', () => go('accounts', true));
-on('changed', async () => { if (current && $('modal').hidden) show(await call('page', { id: current.id })); });
+on('changed', async () => { if (current && current.id !== 'bluetooth' && $('modal').hidden) show(await call('page', { id: current.id })); });
 
 (async () => {
   nav = await call('nav');
@@ -258,7 +261,7 @@ on('changed', async () => { if (current && $('modal').hidden) show(await call('p
 
 // Coming back to Settings (for example after the Installing window closes): refresh pages that
 // show live status, so "Install updates" turns into "You're up to date" without signing out.
-const LIVE_PAGES = new Set(['update', 'apps', 'hardware', 'wifi', 'bluetooth']);
+const LIVE_PAGES = new Set(['update', 'apps', 'hardware', 'wifi']);
 window.addEventListener('focus', async () => {
   if (!current || !LIVE_PAGES.has(current.id) || document.querySelector('.working')) return;
   try { const p = await call('page', { id: current.id }); if (current && p.id === current.id) show(p, false); } catch (e) { /* keep what's shown */ }

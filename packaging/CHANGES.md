@@ -1,5 +1,16 @@
 # DanteVera changes
 
+## Update 31 · A new Bluetooth screen
+- New: Settings → Bluetooth has a radar. Press Add a device and what's around you shows up; closer to the middle is a
+  stronger signal
+- New: pairing codes show right in the window, so keyboards, phones and older headsets can be added too
+- New: a card for each device, with its battery if the device reports it. Options has rename, connect by itself, forget,
+  and for headphones where the sound goes and whether their microphone is used
+- New: Let a phone find this PC, for devices that only pair from their own side
+- New: not sure how to put something in pairing mode? The screen explains it for headphones, controllers and more
+- Fixed: headphones you connect from this screen now get the sound straight away
+- Faster: devices appear as they're found instead of after an 8-second wait, and problems are explained in plain words
+
 ## Update 30 · Vera can talk
 - New: Vera can read her answers aloud (Settings → Voice in Vera). It's off until you turn it on. After a one-time
   download it works without internet. Mute her with the Voice button, stop her with Stop talking or Esc

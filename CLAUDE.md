@@ -112,6 +112,9 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   `dantevera-bar --status` shows bars per screen; its log is in dantevera-report.
 - `dantevera-reminders` (exec-once in desktop.conf, tested by `tests/test_reminders.py`): "sign out to finish" when the
   installed VERSION differs from the one at sign-in, and a two-weekly reminder while Déjà Dup has no backup.
+- Settings → Bluetooth: `dvapps/bluetooth.py` talks to BlueZ over D-Bus (Gio, its own thread and main loop) and is the pairing
+  agent, so codes show in the page; `apps/settings/bluetooth.js` draws the whole state it sends as "bt". blueman-applet stays
+  for the tray; we're the default agent only while "Let a phone find this PC" is on. tests/test_bluetooth.py has a pretend BlueZ.
 - `dantevera-whatsnew` (`dvapps/whatsnew.py`): shows packaging/CHANGES.md; `--check` (from dantevera-reminders) offers it
   once per new "## Update N". Number updates once each, newest first: tests/test_whatsnew.py checks the file.
 - dantevera-icons writes who had the keyboard to $XDG_RUNTIME_DIR/dantevera-icons.log (always on; in dantevera-report).

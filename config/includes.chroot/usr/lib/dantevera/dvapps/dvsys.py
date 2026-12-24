@@ -1,6 +1,6 @@
 """Reading and changing the computer's settings, for the Settings app.
 
-Everything here uses the normal tools (nmcli, bluetoothctl, wpctl, brightnessctl, powerprofilesctl,
+Everything here uses the normal tools (nmcli, wpctl, brightnessctl, powerprofilesctl,
 timedatectl, hyprctl...). Changes that need an administrator ask through the usual password prompt.
 FakeSys has the same methods and pretends, for testing the app in a browser (DV_FAKE=1)."""
 import os
@@ -260,47 +260,6 @@ class Sys:
             raise RuntimeError("Use letters, numbers and dashes (no spaces)")
         run(["hostnamectl", "set-hostname", name], timeout=60, check=True)
 
-    # ------------------------------------------------------------ bluetooth
-    def bt(self):
-        _, show = run(["bluetoothctl", "show"])
-        powered = "Powered: yes" in show
-        devices = []
-        _, paired = run(["bluetoothctl", "devices", "Paired"])
-        for line in paired.splitlines():
-            m = re.match(r"Device (\S+) (.+)", line)
-            if m:
-                _, info = run(["bluetoothctl", "info", m[1]], timeout=4)
-                devices.append({"mac": m[1], "name": m[2], "connected": "Connected: yes" in info,
-                                "kind": (re.search(r"Icon: (\S+)", info) or [None, ""])[1]})
-        return {"available": bool(show), "powered": powered, "devices": devices}
-
-    def bt_power(self, on):
-        if on:
-            run(["rfkill", "unblock", "bluetooth"])
-        run(["bluetoothctl", "power", "on" if on else "off"], check=True)
-
-    def bt_scan(self, seconds=8):
-        run(["bluetoothctl", "--timeout", str(seconds), "scan", "on"], timeout=seconds + 5)
-        _, all_ = run(["bluetoothctl", "devices"])
-        _, paired = run(["bluetoothctl", "devices", "Paired"])
-        known = set(re.findall(r"Device (\S+)", paired))
-        found = []
-        for line in all_.splitlines():
-            m = re.match(r"Device (\S+) (.+)", line)
-            if m and m[1] not in known and not re.fullmatch(r"([0-9A-F]{2}-){5}[0-9A-F]{2}", m[2]):
-                found.append({"mac": m[1], "name": m[2]})
-        return found
-
-    def bt_do(self, action, mac):
-        if not re.fullmatch(r"([0-9A-F]{2}:){5}[0-9A-F]{2}", mac):
-            raise RuntimeError("Bad device address")
-        if action == "pair":
-            run(["bluetoothctl", "--timeout", "20", "pair", mac], timeout=30, check=True)
-            run(["bluetoothctl", "trust", mac])
-            run(["bluetoothctl", "connect", mac], timeout=20)
-        elif action in ("connect", "disconnect", "remove"):
-            run(["bluetoothctl", action, mac], timeout=20, check=True)
-
     # ------------------------------------------------------------ network
     def wifi(self):
         _, radio = run(["nmcli", "radio", "wifi"])
@@ -544,7 +503,7 @@ class FakeSys(Sys):
     def __init__(self):
         self.s = {"bright": 70, "night": False, "vol": 45, "muted": False, "ivol": 80, "sink": "48", "source": "49",
                   "dnd": False, "profile": "balanced", "idle": {"lock": 10, "screen": 15, "sleep": 0},
-                  "bt": True, "bt_conn": {"AA:BB:CC:11:22:33": True, "AA:BB:CC:44:55:66": False}, "wifi": True,
+                  "wifi": True,
                   "active": "Home-5G", "air": False, "theme": "signal-red", "wall": "/usr/share/wallpapers/DanteVera/contents/images/3840x2160.png",
                   "zone": "America/Los_Angeles", "ntp": True, "hostname": "lab-laptop", "mon": {}, "desk": dict(desk.DEFAULTS, titlebars=False),
                   "defaults": {"browser": "firefox-esr.desktop", "files": "thunar.desktop", "images": "ristretto.desktop",
@@ -597,24 +556,6 @@ class FakeSys(Sys):
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}", name):
             raise RuntimeError("Use letters, numbers and dashes (no spaces)")
         self.s["hostname"] = name
-
-    def bt(self):
-        names = {"AA:BB:CC:11:22:33": ("Surface Pen", "input-tablet"), "AA:BB:CC:44:55:66": ("WH-1000XM4", "audio-headphones")}
-        return {"available": True, "powered": self.s["bt"],
-                "devices": [{"mac": m, "name": names[m][0], "kind": names[m][1], "connected": c} for m, c in self.s["bt_conn"].items()] if self.s["bt"] else []}
-
-    def bt_power(self, on): self.s["bt"] = on
-
-    def bt_scan(self, seconds=8):
-        time.sleep(1.5)
-        return [{"mac": "AA:BB:CC:77:88:99", "name": "Xbox Wireless Controller"}, {"mac": "AA:BB:CC:00:11:22", "name": "MX Master 3"}]
-
-    def bt_do(self, action, mac):
-        time.sleep(0.6)
-        if action == "remove":
-            self.s["bt_conn"].pop(mac, None)
-        else:
-            self.s["bt_conn"][mac] = action in ("connect", "pair")
 
     def wifi(self):
         nets = [("Home-5G", 92, True), ("Home", 80, True), ("Neighbors", 54, True), ("CoffeeShop Guest", 38, False)]

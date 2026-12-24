@@ -61,7 +61,9 @@ check "JSON files" json &
 check "Settings migrations" migrations &
 check "Hyprland update block" bash tests/check-hyprland-pin.sh &
 check "Surface key" bash tests/check-surface-key.sh &
-for t in tests/test_*.py; do check "Tests: $(basename "$t" .py)" timeout 180 python3 -W ignore -m unittest "$t" & done
+# The Bluetooth tests need python3-gi, which only the system's own python3 has.
+py() { if [[ "$1" == *bluetooth* ]] && /usr/bin/python3 -c 'import gi' 2>/dev/null; then echo /usr/bin/python3; else echo python3; fi; }
+for t in tests/test_*.py; do check "Tests: $(basename "$t" .py)" timeout 180 "$(py "$t")" -W ignore -m unittest "$t" & done
 wait
 if compgen -G "$OUT/failed.*" >/dev/null; then echo "Some checks failed"; exit 1; fi
 echo "All checks passed"

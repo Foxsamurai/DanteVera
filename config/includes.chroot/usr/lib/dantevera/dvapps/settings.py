@@ -6,7 +6,7 @@ DV_FAKE=1 shows a pretend Surface tablet, for trying it in a browser."""
 import os
 import threading
 
-from . import desktopapps
+from . import bluetooth, desktopapps
 from .dvsys import KB_LAYOUTS, FakeSys, Sys, have, spawn
 from .setup import SetupBackend
 
@@ -22,7 +22,7 @@ NAV = [
         ("about", "About", "settings", "Device name, specs, DanteVera version"),
     ]),
     ("devices", "Bluetooth & devices", "bluetooth", "Bluetooth, mouse, touchpad, printers, phone", [
-        ("bluetooth", "Bluetooth", "bluetooth", "Pair headphones, controllers, mice"),
+        ("bluetooth", "Bluetooth", "bluetooth", "Headphones, controllers, keyboards, phones"),
         ("mouse", "Mouse & touchpad", "awake", "Speed, scrolling, tapping"),
         ("printers", "Printers & scanners", "print", "Add a printer or scanner"),
         ("phone", "Phone", "phone", "Notifications and files from your phone"),
@@ -131,8 +131,7 @@ class SettingsBackend:
         self.setup = SetupBackend()
         self.setup.emit = lambda *a: self.emit("changed", {})
         self.emit = lambda *a: None
-        self.found = []        # Bluetooth devices from the last scan
-        self.busy = set()
+        self.bluetooth = None  # made when its page opens
         self._lock = threading.Lock()
 
     # ------------------------------------------------------------------ navigation
@@ -314,19 +313,13 @@ class SettingsBackend:
         return []
 
     def _p_bluetooth(self):
-        bt = self.sys.bt()
-        if not bt["available"]:
-            return [{"rows": [row("Bluetooth", None, None, info("This computer has no Bluetooth"))]}]
-        groups = [{"rows": [row("Bluetooth", "Lets headphones, controllers, mice and pens connect.", switch("bt", bt["powered"]))]}]
-        if bt["powered"]:
-            devs = [row(d["name"], None if d["connected"] else "Paired, not connected", buttons(
-                ("Disconnect" if d["connected"] else "Connect", "bt", ("disconnect" if d["connected"] else "connect") + " " + d["mac"]),
-                ("Remove", "bt", "remove " + d["mac"])), ok("Connected") if d["connected"] else None, icon="bluetooth") for d in bt["devices"]]
-            groups.append({"title": "Your devices", "rows": devs or [row("No devices yet", "Use Add device below.")]})
-            scan = buttons(("Searching…" if "scan" in self.busy else "Add device", "bt_scan", None, True))
-            new = [row(d["name"], None, buttons(("Pair", "bt", "pair " + d["mac"], True)), icon="bluetooth") for d in self.found]
-            groups.append({"title": "Add a device", "rows": [row("Pair a new device", "Put the device in pairing mode first (usually: hold its button until the light flashes).", scan)] + new})
-        return groups
+        return [{"bt": self.rpc_bt("state")}]      # drawn by apps/settings/bluetooth.js
+
+    def rpc_bt(self, do, mac="", value=None):
+        with self._lock:
+            if self.bluetooth is None:
+                self.bluetooth = bluetooth.make(lambda name, data: self.emit(name, data))
+        return self.bluetooth.do(do, mac, value)
 
     def _p_mouse(self):
         d = self.sys.desk_get()
@@ -623,8 +616,6 @@ class SettingsBackend:
             s.set_idle(sub, int(value))
         elif key == "hostname":
             s.set_hostname(str(value).strip())
-        elif key == "bt":
-            s.bt_power(bool(value))
         elif key == "wifi":
             s.wifi_power(bool(value))
         elif key == "airplane":
@@ -662,17 +653,6 @@ class SettingsBackend:
             pass
         elif action == "check_updates":  # really look online (the page then shows what it found)
             self._check_now = True
-        elif action == "bt_scan":
-            self.busy.add("scan")
-            try:
-                self.found = s.bt_scan()
-            finally:
-                self.busy.discard("scan")
-        elif action == "bt":
-            verb, mac = arg.split(" ", 1)
-            s.bt_do(verb, mac)
-            if verb == "pair":
-                self.found = [d for d in self.found if d["mac"] != mac]
         elif action == "wifi":
             verb, ssid = arg.split(" ", 1)
             if verb == "join":
