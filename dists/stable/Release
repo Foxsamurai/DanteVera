@@ -1,32 +1,32 @@
 Architectures: all amd64
 Codename: stable
 Components: main
-Date: Thu, 24 Dec 2026 00:28:00 +0000
+Date: Thu, 24 Dec 2026 06:01:43 +0000
 Description: DanteVera updates
 Label: DanteVera
 Origin: DanteVera
 Suite: stable
 MD5Sum:
- 6617b0977241bc720e9b5f44dabc1b39              177 Release
- 515b52891cbeb6e333e788acab716cdf            16447 main/binary-all/Packages
- f34b031c5139a916c877e270a998a5d7             5439 main/binary-all/Packages.gz
- 515b52891cbeb6e333e788acab716cdf            16447 main/binary-amd64/Packages
- f34b031c5139a916c877e270a998a5d7             5439 main/binary-amd64/Packages.gz
+ e942dedc2a9b62056273a4b2bfc4625a              177 Release
+ c7579dec7f2b727d3b4b217ee1367ed3            16447 main/binary-all/Packages
+ a58279ccf65035d74e99de9d201206f0             5447 main/binary-all/Packages.gz
+ c7579dec7f2b727d3b4b217ee1367ed3            16447 main/binary-amd64/Packages
+ a58279ccf65035d74e99de9d201206f0             5447 main/binary-amd64/Packages.gz
 SHA1:
- 53b6c74368d1712acf7761595d105aa2353f120c              177 Release
- 72274a92c1c330093b8b878f51dc3eb6eb6037ae            16447 main/binary-all/Packages
- 17c3fdb524c1d244d619e28cc15d67357b688c2a             5439 main/binary-all/Packages.gz
- 72274a92c1c330093b8b878f51dc3eb6eb6037ae            16447 main/binary-amd64/Packages
- 17c3fdb524c1d244d619e28cc15d67357b688c2a             5439 main/binary-amd64/Packages.gz
+ dd5f37efc620f9cd88fb63f7f19f433d23a22b4c              177 Release
+ 8ff380bd03568e0f84d78ef6cf6dd5b58f5eaae6            16447 main/binary-all/Packages
+ 3124ee20694d3617df824c2ad72beffae4733136             5447 main/binary-all/Packages.gz
+ 8ff380bd03568e0f84d78ef6cf6dd5b58f5eaae6            16447 main/binary-amd64/Packages
+ 3124ee20694d3617df824c2ad72beffae4733136             5447 main/binary-amd64/Packages.gz
 SHA256:
- 8793dcc85e9daca66a230ea4929abdb61c3c7fe746f4a7657becf9827e085509              177 Release
- 3c872a5119385b170ecd109f90f168c6f803542325cc4fbbb8637d711c3e71f2            16447 main/binary-all/Packages
- b70656b99a003701a9b5fea61509d43a4dd1b2221655df2a6ef2f8af207fbcb5             5439 main/binary-all/Packages.gz
- 3c872a5119385b170ecd109f90f168c6f803542325cc4fbbb8637d711c3e71f2            16447 main/binary-amd64/Packages
- b70656b99a003701a9b5fea61509d43a4dd1b2221655df2a6ef2f8af207fbcb5             5439 main/binary-amd64/Packages.gz
+ dfb379f2f216267c7b715348322faa5cbdb8a2a9fd49f05a793e56d7003dc1c1              177 Release
+ 7d30a84429000a624664ab5e7e0052829ced93e1fb0c343cf2cd50b09c6d51fe            16447 main/binary-all/Packages
+ ca876514c5b82e0894d044feb0f3e30089043b2e798acc53dd9022a7a1f03e76             5447 main/binary-all/Packages.gz
+ 7d30a84429000a624664ab5e7e0052829ced93e1fb0c343cf2cd50b09c6d51fe            16447 main/binary-amd64/Packages
+ ca876514c5b82e0894d044feb0f3e30089043b2e798acc53dd9022a7a1f03e76             5447 main/binary-amd64/Packages.gz
 SHA512:
- c5b597ac4b45b7cc4b034005a818490b16891419381929111d8d1541fce91575454d20b25c44588acb8c171cb9da7a932e87d7fe7997e35145fe016c7435c11c              177 Release
- 27ef5fc8a219a08371f90d0653cbc0b02c7b3da09c0afdf2057cecd01748cf07cbf8c5f93901a142b9f849795614d2e2afe02155dbe16c5cad93c2f2708207ae            16447 main/binary-all/Packages
- 8f0c269e1d101c5e32a3fa2a28ad6f5f8834f9ae4961316cf6c09b380c8840097f9e7d8c08e3eccc438277656fa2bc31bec2111ac280aad672901ef523dfa67c             5439 main/binary-all/Packages.gz
- 27ef5fc8a219a08371f90d0653cbc0b02c7b3da09c0afdf2057cecd01748cf07cbf8c5f93901a142b9f849795614d2e2afe02155dbe16c5cad93c2f2708207ae            16447 main/binary-amd64/Packages
- 8f0c269e1d101c5e32a3fa2a28ad6f5f8834f9ae4961316cf6c09b380c8840097f9e7d8c08e3eccc438277656fa2bc31bec2111ac280aad672901ef523dfa67c             5439 main/binary-amd64/Packages.gz
+ 688670ad284810c292bda927107b1f07d49eb4d0faa7658fc0e1aece7d522b44d33ecd8054a2cbe9462ef3d8e2b1db90c78e3cb2b8273b59de3d3c76da4a6a97              177 Release
+ 5b1bc90abd5443bd623ce805d1267889f665663e99870498e3c044547289db970f62aaa9d651803f00178b94503fef595793acdafcf8a0ca7c4b72bea139c354            16447 main/binary-all/Packages
+ eb60dc981f0fc072f08a11883252a2865f3e01808de6abcfe02a4562be18de3c80ac1d68cb58b7e606432aafed37d8847ebe8f89fc1e01c04848293a166d84e8             5447 main/binary-all/Packages.gz
+ 5b1bc90abd5443bd623ce805d1267889f665663e99870498e3c044547289db970f62aaa9d651803f00178b94503fef595793acdafcf8a0ca7c4b72bea139c354            16447 main/binary-amd64/Packages
+ eb60dc981f0fc072f08a11883252a2865f3e01808de6abcfe02a4562be18de3c80ac1d68cb58b7e606432aafed37d8847ebe8f89fc1e01c04848293a166d84e8             5447 main/binary-amd64/Packages.gz
