@@ -129,3 +129,4 @@
 2026-12-27 Title bars for Hyprland 0.55.2
 2026-12-27 1.1.45 Taskbar refresh requests can't block each other
 2026-12-27 1.1.46 Keep the clock right; installer fits small screens; the report says what crashed
+2026-12-27 1.1.47 The lock screen comes back if it crashes, and the PC stays locked
