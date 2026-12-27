@@ -61,6 +61,25 @@ Description: DXVK for Windows games in DanteVera
 
 Package: dantevera-hyprbars
 Architecture: amd64
+Version: 0.55.2+dv28
+Priority: optional
+Section: x11
+Maintainer: DanteVera <actions@users.noreply.github.com>
+Depends: hyprland (= 0.55.2+ds-1~bpo13+1)
+Filename: pool/main/dantevera-hyprbars_0.55.2+dv28_amd64.deb
+Size: 107640
+MD5sum: 88ba78b9d8d464f0d6b2daa5f4df8218
+SHA1: 8408a634167991912bae8adbe1c76c290b9fcf79
+SHA256: b38d5b9e3880032e6fc0161c8f7edbb7904c9fc5997827aec1f23e5a136d9eb0
+SHA512: a91a4aa0e12d5f5afd7dac12f5e71a9c2a44610f6b67de52f9447d34a2e9489cfa01e816d6dfb54e24a464c0d9bee787ff1874a989b4f041b74fececba90bc93
+Description: DanteVera title bars (hyprbars) for Hyprland 0.55.2
+ Minimize, maximize and close buttons and a draggable title bar on every window.
+ Built for exactly this Hyprland version; a new one is published when Debian updates Hyprland.
+X-Hyprland-Version: 0.55.2+ds-1~bpo13+1
+X-DanteVera-Fixes: ba0c6041c26a3cd2
+
+Package: dantevera-hyprbars
+Architecture: amd64
 Version: 0.55.2+dv4
 Priority: optional
 Section: x11
