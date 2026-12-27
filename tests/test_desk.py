@@ -19,7 +19,7 @@ class DisplayConfTest(unittest.TestCase):
     def test_good_values(self):
         self.assertEqual(self.line(), "monitor = DP-1, preferred, auto, 1")
         self.assertEqual(self.line(mode="1280x720@60", position="-1920x0", transform=1),
-                         "monitor = DP-1, 1280x720@60, -1920x0, 1, transform, 1")
+                         "monitor = DP-1, 1280x720@60, 0x0, 1, transform, 1")     # alone: always in the corner
         self.assertEqual(self.line(mode="1366x768", transform=0), "monitor = DP-1, 1366x768, auto, 1")
 
     def test_bad_saved_values_fall_back(self):

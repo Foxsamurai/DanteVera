@@ -8,6 +8,8 @@
   dantevera-wm snap left|right|up|down
                                floating: snap to halves and quarters / maximize / restore or
                                minimize, like Windows' Super + arrows; tiled: move focus that way
+  dantevera-wm screens         after screens were turned, moved or unplugged: bring every window back
+                               where you can reach it (the daemon does this by itself)
   dantevera-wm zone ADDRESS L T R B
                                put a window into part of the screen (fractions; Super + Z picker)"""
 import fcntl
@@ -137,6 +139,7 @@ def max_off(c):
         desk.hypr("dispatch fullscreenstate 0 0")
     if g:
         place(c, *g)
+        keep_on_screen(c["address"])    # that place can be gone: a screen was moved or turned since
     refocus(c["address"])
 
 
@@ -233,6 +236,7 @@ def unsnap(c):
     _save(st)
     if pre:
         place(c, *pre)
+        keep_on_screen(a)
 
 
 def snap(direction):
@@ -293,6 +297,8 @@ def restore(addr):
     if (m.get("specialWorkspace") or {}).get("name") == MIN_WS:
         desk.hypr("dispatch togglespecialworkspace minimized")
     desk.hypr(f"dispatch movetoworkspace {ws},address:{addr}")
+    if addr not in _state():      # a maximized window fills the screen edge to edge: that's fine
+        keep_on_screen(addr)
     desk.hypr(f"dispatch focuswindow address:{addr}")
 
 
@@ -301,18 +307,184 @@ def keep_on_screen(addr):
     if not c or not c.get("floating") or c.get("class") == "org.dantevera.start" or c.get("pinned"):
         return
     m = monitor_of(c)
-    if not m:
-        return
+    if m:
+        fit(c, m, c["at"][0], c["at"][1])
+
+
+def fit(c, m, cx, cy):
+    """Put a window at cx, cy on a screen, as far as it fits there with its title bar in reach."""
     x, y, w, h = usable(m)
     cw, ch = c["size"]
-    cx, cy = c["at"]
     if cw > w or ch > h:  # bigger than the screen (common after changing the display size)
         nw, nh = min(cw, w * 0.9), min(ch, h * 0.9)
         place(c, x + (w - nw) / 2, y + (h - nh) / 2, nw, nh)
-    elif cx < x or cy < y or cx + cw > x + w or cy + ch > y + h:
+    elif [cx, cy] != list(c["at"]) or cx < x or cy < y or cx + cw > x + w or cy + ch > y + h:
         # fits, but opened partly off the screen or under the taskbar (its title bar out of
         # reach): slide it fully into view, keeping its size
         place(c, min(max(cx, x), x + w - cw), min(max(cy, y), y + h - ch), cw, ch)
+
+
+# ------------------------------------------------------------------ screens moved, turned, unplugged
+SCREENS = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "dantevera-screens.json")
+
+
+def box(m):
+    return [m["x"], m["y"], *desk.area_now(m)]
+
+
+def holds(b, c):
+    """Is the middle of the window in this box?"""
+    x, y = c["at"][0] + c["size"][0] / 2, c["at"][1] + c["size"][1] / 2
+    return b[0] <= x < b[0] + b[2] and b[1] <= y < b[1] + b[3]
+
+
+def shape_on(c, b):
+    """How the window sat on a screen with this box: "max", a snap zone, or None. (Dragging a window away
+    doesn't clear what we remembered, so look at where it really is.)"""
+    st, a = _state(), c["address"]
+    x, y, w, h = [(c["at"][0] - b[0]) / b[2], (c["at"][1] - b[1]) / b[3], c["size"][0] / b[2], c["size"][1] / b[3]]
+    if a in st and w > .9 and h > .8 and abs(x) < .05 and abs(y) < .12:
+        return "max"
+    z = ZONES.get(st.get("zone:" + a))
+    if z and abs(x - z[0]) < .08 and abs(y - z[1]) < .12 and abs(w - z[2] + z[0]) < .08 and abs(h - z[3] + z[1]) < .15:
+        return z
+    return None
+
+
+def settle(c, m, b):
+    """The screen the window is on now covers m; the window still stands as it did when that screen was b."""
+    how = shape_on(c, b)
+    if how == "max":
+        place(c, *full_area(m))
+    elif how:
+        place_zone(dict(c, monitor=m["id"]), how)
+    else:
+        fit(c, m, c["at"][0] - b[0] + m["x"], c["at"][1] - b[1] + m["y"])
+
+
+def movable(c):
+    return c.get("mapped", True) and not c.get("hidden") and c["workspace"]["id"] > 0 and not c.get("pinned") \
+        and not (c.get("class") or "").startswith("org.dantevera.snap")
+
+
+def screens_changed():
+    """Hyprland moves screens but leaves floating windows at their old coordinates, which can then be on no
+    screen at all; and windows from an unplugged screen land on workspaces with no button in the taskbar.
+    Compare the screens with last time and put every window where it can be reached. Windows from an
+    unplugged screen go back when it returns. Returns True when something had changed."""
+    with open(SCREENS + ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        mons = [m for m in desk.hypr_json("monitors") or [] if m["name"] != "FALLBACK" and m["width"] > 0]
+        if not mons:
+            return False                        # all screens off (asleep): wait for one
+        try:
+            with open(SCREENS) as f:
+                st = json.load(f)
+        except (OSError, ValueError):
+            st = {}
+        was, now, away = st.get("screens", {}), {m["name"]: box(m) for m in mons}, st.get("away", {})
+        if was == now:
+            return False
+        if was:
+            # Anything named "monitor" makes Hyprland place the bars and wallpaper again: 0.55 does that
+            # before it moves the screens, so they'd stay behind at the old spot.
+            v = (desk.hypr_json("getoption misc:mouse_move_focuses_monitor") or {}).get("int", 1)
+            desk.hypr(f"keyword misc:mouse_move_focuses_monitor {int(v)}")
+            rescue(mons, was, now, away)
+            p = desk.hypr_json("cursorpos")
+            if p and not any(b[0] <= p["x"] < b[0] + b[2] and b[1] <= p["y"] < b[1] + b[3] for b in now.values()):
+                b = box(next((m for m in mons if m.get("focused")), mons[0]))
+                desk.hypr(f"dispatch movecursor {b[0] + b[2] // 2} {b[1] + b[3] // 2}")
+            log(f"screens changed: {was} -> {now}")
+        with open(SCREENS + ".tmp", "w") as f:
+            json.dump({"screens": now, "away": away}, f)
+        os.replace(SCREENS + ".tmp", SCREENS)
+        return bool(was)
+
+
+def rescue(mons, was, now, away):
+    owner = {int(r["workspaceString"]): r["monitor"] for r in desk.hypr_json("workspacerules") or []
+             if r.get("monitor") and str(r.get("workspaceString", "")).isdigit()}
+    by_id, by_name = {m["id"]: m for m in mons}, {m["name"]: m for m in mons}
+    gone = [n for n in was if n not in now]
+    show = {}                                   # screens whose view must change to one of their own workspaces
+    clients = desk.hypr_json("clients") or []
+    for a in set(away) - {c["address"] for c in clients}:
+        del away[a]
+    for c in clients:
+        if not movable(c):
+            continue
+        a, ws, m = c["address"], c["workspace"]["id"], by_id.get(c.get("monitor"))
+        home = away.get(a)
+        if home and home["screen"] in now:      # its screen is back
+            del away[a]
+            if ws in (home["now"], home["workspace"]):  # unless you moved it somewhere else meanwhile
+                back = by_name[home["screen"]]
+                desk.hypr(f"dispatch movetoworkspacesilent {home['workspace']},address:{a}")
+                if c.get("floating"):
+                    b = home["box"]
+                    old = dict(c, at=[b[0] + home["at"][0], b[1] + home["at"][1]], size=home["size"])
+                    if shape_on(old, b) is None:
+                        place(c, back["x"] + home["at"][0], back["y"] + home["at"][1], *home["size"])
+                        keep_on_screen(a)
+                    else:
+                        settle(old, back, b)
+            continue
+        if not m:
+            continue
+        if gone and owner and owner.get(ws) not in now:
+            mine = sorted(w for w, n in owner.items() if n == m["name"])
+            seen = m["activeWorkspace"]["id"]
+            to = seen if owner.get(seen) == m["name"] else mine[0] if mine else None
+            if to is None:
+                continue
+            # Hyprland already moved it over: same place, seen from the new screen's corner
+            left = owner.get(ws) if owner.get(ws) in gone else gone[0]
+            b = [m["x"], m["y"], *was[left][2:]]
+            away.setdefault(a, {"screen": left, "workspace": ws, "box": b, "size": c["size"],
+                                "at": [c["at"][0] - m["x"], c["at"][1] - m["y"]]})["now"] = to
+            desk.hypr(f"dispatch movetoworkspacesilent {to},address:{a}")
+            if to != seen:
+                show[m["name"]] = to
+            if c.get("floating"):
+                settle(c, m, b)
+            continue
+        if not c.get("floating"):
+            continue                            # Hyprland lays tiled windows out again itself
+        before = was.get(m["name"])
+        if before and before != now[m["name"]] and holds(before, c):
+            settle(c, m, before)
+        elif before != now[m["name"]] or not holds(now[m["name"]], c):
+            fit(c, m, *c["at"])
+    for to in show.values():
+        desk.hypr(f"dispatch workspace {to}")
+
+
+class ScreenKeeper:
+    """Runs screens_changed() a moment after Hyprland says something about the screens. Twice: a screen can
+    take a second or two to switch its mode."""
+    EVENTS = ("monitoradded", "monitorremoved", "configreloaded")
+
+    def __init__(self):
+        self.due, self.new = [], False
+        screens_changed()                       # how they stand now
+
+    def event(self, name):
+        if name in self.EVENTS:
+            t = time.monotonic()
+            self.due = [t + .5, t + 2.5]
+            self.new = self.new or name == "monitoradded"
+
+    def check(self):
+        """Returns seconds until the next look, or None."""
+        t = time.monotonic()
+        if self.due and t >= self.due[0]:
+            self.due = [d for d in self.due if d > t]
+            if self.new:                        # a screen was plugged in: its size, place and workspaces
+                self.new = False
+                desk.apply()
+            screens_changed()
+        return max(0, self.due[0] - time.monotonic()) if self.due else None
 
 
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
@@ -392,7 +564,7 @@ class KeyboardKeeper:
         return True
 
 
-def follow_events(s, keeper):
+def follow_events(s, keeper, screens=None):
     """Answer Hyprland's events until it goes away."""
     buf, wait = b"", None
     while True:
@@ -405,9 +577,14 @@ def follow_events(s, keeper):
                 line, buf = buf.split(b"\n", 1)
                 line = line.decode(errors="replace")
                 keeper.event(*line.partition(">>")[::2])
+                if screens:
+                    screens.event(line.partition(">>")[0])
                 handle(line)
         try:
             wait = keeper.check()
+            soon = screens.check() if screens else None
+            if soon is not None:
+                wait = soon if wait is None else min(wait, soon)
         except Exception as e:  # an odd answer from Hyprland must not stop the daemon
             print("dantevera-wm:", e, file=sys.stderr)
             wait = 1.0
@@ -440,7 +617,7 @@ def daemon():
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
                 s.connect(path)
-                follow_events(s, KeyboardKeeper())
+                follow_events(s, KeyboardKeeper(), ScreenKeeper())
         except OSError:
             pass
         time.sleep(1)
@@ -577,6 +754,8 @@ def main(argv):
         restore(argv[1])
     elif cmd == "maximize":
         maximize()
+    elif cmd == "screens":
+        screens_changed()
     elif cmd == "snap" and len(argv) == 2 and argv[1] in ("left", "right", "up", "down"):
         snap(argv[1])
     elif cmd == "zone" and len(argv) == 6:

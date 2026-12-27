@@ -46,6 +46,8 @@ function show(p, enter) {
 function group(g) {
   const box = el('section', { class: 'group' });
   if (g.bt) box.append(Bluetooth.view(g.bt, ask));
+  if (g.screens) box.append(Screens.view(g.screens, { ask, set: setConfirm, show }));
+  if (g.screen) Screens.owns(box, g.screen);
   if (g.title) box.append(el('h2', {}, g.title));
   if (g.hero) {
     const h = g.hero;

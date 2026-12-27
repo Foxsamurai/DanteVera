@@ -1,5 +1,16 @@
 # DanteVera changes
 
+## Update 33 · Several screens, any way up
+- New: Settings → System → Display shows your screens to scale. Drag them to match your desk, turn one with a button, and
+  press Apply. If you don't press Keep changes within 15 seconds, everything goes back
+- Fixed: turning a screen sideways no longer says the screens overlap or needs a second try. The others make room
+- Fixed: no more getting lost in an empty area after arranging screens: they always fit together without gaps
+- Fixed: when you turn, move or unplug a screen, its windows come back where you can reach them, title bar included. Plug
+  the screen in again and they return to it
+- Fixed: windows stay with their screen when you move it to the other side
+- Fixed: the automatic display size was wrong for a sideways screen
+- Takes effect after signing out and in again
+
 ## Update 32 · Typing works where you click
 - Fixed: windows that took clicks but not typing (the Wi-Fi password box, Gmail, Discord…) until you switched to another
   window and back. Moving the mouse over the desktop and back was enough to cause it; so was unlocking the screen

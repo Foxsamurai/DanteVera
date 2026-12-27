@@ -8,20 +8,16 @@ import subprocess
 import sys
 import threading
 import time
-from pathlib import Path
 
 sys.path.insert(0, os.environ.get("DV_LIB", "/usr/lib/dantevera"))
 from dvapps import desk  # noqa: E402
 
 TRANSFORM = {"normal": 0, "left-up": 1, "bottom-up": 2, "right-up": 3}
-FLAG = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "dantevera-rotate"   # exists = a sensor is here
+FLAG = desk.TURNED     # exists = a sensor is here; holds how the screen is turned now
 
 
 def internal():
-    for m in desk.hypr_json("monitors") or []:
-        if re.match(r"(eDP|DSI|LVDS)", m["name"]):
-            return m
-    return None
+    return desk.built_in(desk.hypr_json("monitors"))
 
 
 def apply(orientation):
@@ -38,10 +34,10 @@ def apply(orientation):
     if turn_icons:
         subprocess.run(["dantevera-desktop", "save"], capture_output=True, timeout=10)
         subprocess.run(["dantevera-desktop", "keep", old_shape], capture_output=True, timeout=10)
-    mode = f"{m['width']}x{m['height']}@{m.get('refreshRate', 60):.2f}"
-    desk.hypr(f"keyword monitor {m['name']},{mode},{m['x']}x{m['y']},{m['scale']:g},transform,{t}")
-    desk.hypr(f"keyword input:touchdevice:transform {t}")
-    desk.hypr(f"keyword input:tablet:transform {t}")
+    FLAG.write_text(str(t))     # desk.apply() turns it again after it reloads Hyprland's settings
+    desk.turn(t)
+    time.sleep(0.5)             # Hyprland sends no event for this, so ask: windows back in reach
+    subprocess.run(["dantevera-wm", "screens"], capture_output=True, timeout=10)
     if turn_icons:
         subprocess.run(["dantevera-desktop", "use", new_shape], capture_output=True, timeout=10)
         subprocess.Popen(["dantevera-desktop", "start"], start_new_session=True,

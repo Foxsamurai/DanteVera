@@ -11,7 +11,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import desk, desktopapps
+from . import desk, desktopapps, screens
 
 HOME = Path.home()
 CFG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
@@ -95,7 +95,8 @@ class Sys:
             modes = list(dict.fromkeys(modes))
             out.append({"name": m["name"], "desc": m.get("description") or m["name"], "width": m["width"],
                         "height": m["height"], "refresh": round(m.get("refreshRate", 60)), "scale": m.get("scale", 1),
-                        "transform": m.get("transform", 0), "modes": modes, "disabled": m.get("disabled", False)})
+                        "transform": m.get("transform", 0), "modes": modes, "disabled": m.get("disabled", False),
+                        "x": m.get("x", 0), "y": m.get("y", 0), "area": desk.area_now(m), "here": m.get("focused", False)})
         return out
 
     def set_monitor(self, name, **changes):
@@ -105,6 +106,21 @@ class Sys:
         o = dict(mons.get(name, {}))
         o.update({k: v for k, v in changes.items() if v is not None})
         mons[name] = o
+        if changes.get("transform") is not None:
+            desk.forget_turn()
+        desk.set_value("monitors", mons)
+
+    def arrange(self, layout):
+        """Save the screens' places. Returns what "Change back" needs."""
+        before = {n: {k: o.get(k) for k in ("position", "area")} for n, o in desk.load()["monitors"].items()}
+        desk.arrange(layout)
+        return before
+
+    def arrange_back(self, before):
+        mons = {}
+        for n, o in desk.load()["monitors"].items():
+            o = {k: v for k, v in o.items() if k not in ("position", "area")}
+            mons[n] = {**o, **{k: v for k, v in before.get(n, {}).items() if v is not None}}
         desk.set_value("monitors", mons)
 
     def brightness(self):
@@ -510,15 +526,38 @@ class FakeSys(Sys):
                                "video": "vlc.desktop", "music": "vlc.desktop", "pdf": "org.gnome.Papers.desktop", "text": "org.gnome.TextEditor.desktop"}}
 
     def monitors(self):
-        o = self.s["mon"].get("eDP-1", {})
-        mode = o.get("mode", "2880x1920@60")
-        w, h = (int(v) for v in mode.split("@")[0].split("x"))
-        return [{"name": "eDP-1", "desc": "Built-in display", "width": w, "height": h, "refresh": 60, "scale": 2,
-                 "transform": o.get("transform", 0), "modes": ["2880x1920@60", "2560x1600@60", "1920x1280@60", "1440x960@60"], "disabled": False}]
+        out = []
+        for name, desc, scale, turned, pos, modes in (
+                ("eDP-1", "Built-in display", 2, 0, (0, 480), ["2880x1920@60", "2560x1600@60", "1920x1280@60", "1440x960@60"]),
+                ("DP-1", "Example 27-inch", 1, 0, (1440, 0), ["2560x1440@144", "2560x1440@60", "1920x1080@60"]),
+                ("HDMI-A-1", "Example 24-inch", 1, 1, (4000, -240), ["1920x1080@60", "1280x720@60"])):
+            o = self.s["mon"].get(name, {})
+            w, h = (int(v) for v in o.get("mode", modes[0]).split("@")[0].split("x"))
+            t = o.get("transform", turned)
+            x, y = o.get("pos", pos)
+            out.append({"name": name, "desc": desc, "width": w, "height": h, "refresh": 60, "scale": scale, "transform": t, "modes": modes,
+                        "disabled": False, "x": x, "y": y, "area": screens.logical(w, h, scale, t), "here": name == "DP-1"})
+        return out
+
+    def _place(self, layout, old):
+        areas = {m["name"]: m["area"] for m in self.monitors()}
+        for n, p in screens.tidy(areas, {n: (*layout[n], *old[n]) for n in areas}).items():
+            self.s["mon"].setdefault(n, {})["pos"] = p
 
     def set_monitor(self, name, **changes):
         check_monitor(changes)
+        before = self.monitors()
         self.s["mon"].setdefault(name, {}).update({k: v for k, v in changes.items() if v is not None})
+        self._place({m["name"]: (m["x"], m["y"]) for m in before}, {m["name"]: m["area"] for m in before})
+
+    def arrange(self, layout):
+        mons = self.monitors()
+        self._place(layout, {m["name"]: m["area"] for m in mons})
+        return {m["name"]: (m["x"], m["y"]) for m in mons}
+
+    def arrange_back(self, before):
+        for n, p in before.items():
+            self.s["mon"].setdefault(n, {})["pos"] = p
 
     def brightness(self): return self.s["bright"]
     def set_brightness(self, pct): self.s["bright"] = int(pct)

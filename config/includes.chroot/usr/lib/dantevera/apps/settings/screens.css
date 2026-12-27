@@ -1,0 +1,19 @@
+/* Settings → Display: the screens as slabs on a desk mat, drawn to scale. */
+.deskmap { position: relative; height: 330px; overflow: hidden; background: var(--g0); border: 1px solid var(--line);
+  background-image: linear-gradient(rgba(232, 232, 227, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(232, 232, 227, .035) 1px, transparent 1px); background-size: 28px 28px; background-position: center; }
+.slab { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 0; padding: 6px; overflow: hidden;
+  background: var(--g2); border: 1px solid #5A6068; border-radius: 2px; box-shadow: none; color: var(--soft); text-transform: none; letter-spacing: 0; cursor: grab; touch-action: none; user-select: none;
+  transition: left 220ms var(--snap), top 220ms var(--snap), width 220ms var(--snap), height 220ms var(--snap), border-color 120ms, background 120ms; }
+.slab b { font: 600 30px/1 var(--sans); color: var(--ink); }
+.slab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 13px/1.3 var(--sans); }
+.slab i { font: normal 12px/1.3 var(--sans); color: var(--accent-hi); white-space: nowrap; }
+.slab:hover { border-color: var(--ink); filter: none; }
+.slab.on { background: var(--g3); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.slab:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.slab:active { transform: none; }
+.slab.held { z-index: 3; cursor: grabbing; opacity: .88; transition: none; }
+.scr-foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 68px; margin-top: 3px; padding: 12px 18px; background: var(--g1); border: 1px solid var(--line); }
+.scr-foot p { margin: 0; color: var(--soft); line-height: 1.5; }
+.scr-foot .acts { display: flex; gap: 10px; flex: none; }
+@media (max-width: 640px) { .scr-foot { flex-direction: column; align-items: flex-start; } }
+@media (prefers-reduced-motion: reduce) { .slab { transition: none; } }

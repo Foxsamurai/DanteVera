@@ -13,7 +13,7 @@ import socket
 import subprocess
 from pathlib import Path
 
-from . import desktopapps
+from . import desktopapps, screens
 
 HOME = Path.home()
 CFG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
@@ -199,9 +199,7 @@ def valid_scale(target, w, h):
 
 def auto_scale(mon):
     """Windows-like default size: about 130 dots per inch is 100%; laptops round to quarter steps."""
-    w, h = mon["width"], mon["height"]
-    if mon.get("transform", 0) % 2:
-        w, h = h, w
+    w, h = mon["width"], mon["height"]     # the panel's own, also when it's turned (like the EDID size)
     size = _edid_size_cm(mon["name"])
     if not size:
         target = 2 if w >= 3200 else 1.5 if w >= 2500 else 1
@@ -213,28 +211,96 @@ def auto_scale(mon):
     return valid_scale(target, w, h)
 
 
+def _mode(o):
+    """The saved resolution, or "" when nothing (or something odd) is saved."""
+    mode = str(o.get("mode") or "")
+    return mode if re.fullmatch(r"[1-9]\d{2,4}x[1-9]\d{2,4}(@\d{1,3}(\.\d{1,3})?)?", mode) else ""
+
+
+def _xy(text):
+    text = str(text or "")
+    return tuple(int(v) for v in text.split("x")) if re.fullmatch(r"-?\d+x-?\d+", text) else None
+
+
+def _transform(o):
+    return int(o["transform"]) if str(o.get("transform")) in tuple("1234567") else 0
+
+
+def area_now(m):
+    """The room a screen takes in the layout now."""
+    return screens.logical(m["width"], m["height"], m.get("scale") or 1, m.get("transform", 0))
+
+
+def screen_plan(s, monitors):
+    """What each connected screen gets: {name: {mode, scale, transform, area, pos}}. pos is None when it was
+    never arranged (Hyprland then puts it to the right of the others). Saved positions are fitted together
+    again every time, because turning or resizing one screen, or unplugging one, changes what touches."""
+    plan, old = {}, {}
+    for m in monitors or []:
+        o = s["monitors"].get(m["name"], {})
+        mode = _mode(o)             # a bad saved value must not stop the screens from being set up
+        w, h = (int(v) for v in mode.split("@")[0].split("x")) if mode else (m["width"], m["height"])
+        sc = auto_scale(m) if s["scale"] == "auto" else valid_scale(float(s["scale"]), m["width"], m["height"])
+        if mode:                    # scale must divide the chosen resolution
+            sc = valid_scale(sc, w, h)
+        t = _transform(o)
+        plan[m["name"]] = {"mode": mode or "preferred", "scale": sc, "transform": t,
+                           "area": screens.logical(w, h, sc, t), "pos": None}
+        if _xy(o.get("position")):
+            old[m["name"]] = _xy(o["position"]) + (_xy(o.get("area")) or area_now(m))
+    if old:
+        for name, pos in screens.tidy({n: plan[n]["area"] for n in old}, old).items():
+            plan[name]["pos"] = pos
+    return plan
+
+
+def monitor_lines(s, monitors):
+    out = []
+    for name, p in screen_plan(s, monitors).items():
+        pos = f"{p['pos'][0]}x{p['pos'][1]}" if p["pos"] else "auto"
+        out.append(f"{name}, {p['mode']}, {pos}, {p['scale']:g}" + (f", transform, {p['transform']}" if p["transform"] else ""))
+    return out
+
+
 def display_conf(s, monitors):
     lines = ["# Written by DanteVera (Settings → System → Display). Change it there, or in custom.conf."]
-    for m in monitors or []:
-        if s["scale"] == "auto":
-            sc = auto_scale(m)
-        else:
-            w, h = m["width"], m["height"]
-            sc = valid_scale(float(s["scale"]), w, h)
-        o = s["monitors"].get(m["name"], {})
-        mode = str(o.get("mode") or "")
-        if not re.fullmatch(r"[1-9]\d{2,4}x[1-9]\d{2,4}(@\d{1,3}(\.\d{1,3})?)?", mode):
-            mode = "preferred"      # nothing chosen, or a bad saved value: that must not stop the screens
-        else:                       # scale must divide the chosen resolution
-            mw, mh = (int(v) for v in mode.split("@")[0].split("x"))
-            sc = valid_scale(sc, mw, mh)
-        pos = o.get("position") if re.fullmatch(r"-?\d+x-?\d+", str(o.get("position", ""))) else "auto"
-        line = f"monitor = {m['name']}, {mode}, {pos}, {sc:g}"
-        if str(o.get("transform")) in tuple("1234567"):
-            line += f", transform, {o['transform']}"
-        lines.append(line)
+    lines += ["monitor = " + ln for ln in monitor_lines(s, monitors)]
     lines.append("monitor = , preferred, auto, auto")
     return "\n".join(lines) + "\n"
+
+
+# ------------------------------------------------------------------ a tablet turned in your hands
+TURNED = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "dantevera-rotate"   # written by dantevera-rotate
+
+
+def built_in(monitors):
+    return next((m for m in monitors or [] if re.match(r"(eDP|DSI|LVDS)", m["name"])), None)
+
+
+def turn(t, s=None):
+    """Turn the built-in screen, touch and pen for now (not saved), and move the others out of its way."""
+    s = s or load()
+    monitors = hypr_json("monitors") or []
+    m = built_in(monitors)
+    if not m:
+        return
+    saved = {**s["monitors"], m["name"]: {**s["monitors"].get(m["name"], {}), "transform": t}}
+    hypr("[[BATCH]]" + ";".join([f"keyword monitor {ln}" for ln in monitor_lines({**s, "monitors": saved}, monitors)]
+                                + [f"keyword input:touchdevice:transform {t}", f"keyword input:tablet:transform {t}"]))
+
+
+def turned():
+    try:
+        t = TURNED.read_text().strip()
+    except OSError:
+        return None
+    return int(t) if t in tuple("0123") else None
+
+
+def forget_turn():
+    """You chose an orientation yourself: that one counts until the device is turned again."""
+    if turned() is not None:
+        TURNED.write_text("")
 
 
 # ------------------------------------------------------------------ windows / start menu / title bars
@@ -244,11 +310,7 @@ WS_PER_SCREEN = 5
 def screen_order(s, monitors):
     """Monitors left to right (then top to bottom), by the arrangement you saved or Hyprland's."""
     def where(m):
-        p = str(s["monitors"].get(m["name"], {}).get("position", ""))
-        if re.fullmatch(r"-?\d+x-?\d+", p):
-            x, y = (int(v) for v in p.split("x"))
-        else:
-            x, y = m.get("x", 0), m.get("y", 0)
+        x, y = _xy(s["monitors"].get(m["name"], {}).get("position")) or (m.get("x", 0), m.get("y", 0))
         return (x, y, m["name"])
     return sorted(monitors or [], key=where)
 
@@ -256,10 +318,11 @@ def screen_order(s, monitors):
 def workspace_conf(s, monitors):
     """Each screen gets its own workspaces 1–5 (Super + 1–5 works on the screen you're on)."""
     out = ["# Workspaces: 1–5 on every screen (Super + 1–5 / Super + Shift + 1–5 use the screen you're on)"]
-    for i, m in enumerate(screen_order(s, monitors)):
+    names = [m["name"] for m in screen_order(s, monitors)]
+    for name, i in screens.slots(s["monitors"], names).items():
         for k in range(1, WS_PER_SCREEN + 1):
             ws = i * WS_PER_SCREEN + k
-            out.append(f"workspace = {ws}, monitor:{m['name']}, persistent:true" + (", default:true" if k == 1 else ""))
+            out.append(f"workspace = {ws}, monitor:{name}, persistent:true" + (", default:true" if k == 1 else ""))
     for k in range(1, WS_PER_SCREEN + 1):
         out += [f"unbind = $mod, {k}", f"bind = $mod, {k}, exec, dantevera-ws {k}",
                 f"unbind = $mod SHIFT, {k}", f"bind = $mod SHIFT, {k}, exec, dantevera-ws {k} move"]
@@ -533,16 +596,53 @@ def size_css(s):
             f"window#waybar #custom-search {{ min-width: {round(150 * k)}px; background-size: {round(14 * k)}px {round(14 * k)}px; }}\n")
 
 
+def remember_screens(s, monitors):
+    """Remember which workspaces belong to which screen, so moving a screen doesn't move its windows; and,
+    for places saved before Update 33, the size the screen had there (turning it then keeps its side)."""
+    saved = dict(s["monitors"])
+    for n, k in screens.slots(saved, [m["name"] for m in screen_order(s, monitors)]).items():
+        saved[n] = {**saved.get(n, {}), "slot": k}
+    for m in monitors:
+        o = saved[m["name"]]
+        if _xy(o.get("position")) and not _xy(o.get("area")):
+            w, h = area_now(m)
+            saved[m["name"]] = {**o, "area": f"{w}x{h}"}
+    if saved != s["monitors"]:
+        s["monitors"] = saved
+        save(s, only="monitors")
+
+
+def arrange(layout):
+    """Save where the screens stand: {name: (x, y)} as dragged in Settings, for the connected ones."""
+    s = load()
+    monitors = hypr_json("monitors") or []
+    plan = screen_plan(s, monitors)
+    if set(layout) != set(plan):
+        raise ValueError("The screens changed. Try again.")
+    remember_screens(s, monitors)       # before they move: whose workspaces are whose
+    areas = {n: p["area"] for n, p in plan.items()}
+    pos = screens.tidy(areas, {n: (*layout[n], *areas[n]) for n in areas})
+    saved = dict(s["monitors"])
+    for n, (x, y) in pos.items():
+        w, h = areas[n]
+        saved[n] = {**saved.get(n, {}), "position": f"{x}x{y}", "area": f"{w}x{h}"}
+    set_value("monitors", saved)
+
+
 def apply(s=None, quiet=False):
     """Write the generated files and tell Hyprland and Waybar to pick them up."""
     s = s or load()
     monitors = hypr_json("monitors") or []
+    if monitors:
+        remember_screens(s, monitors)
     changed_h = _write(DISPLAY_CONF, display_conf(s, monitors))
     changed_h |= _write(DESKTOP_CONF, desktop_conf(s, monitors))
     changed_w = _write(LAYOUT, layout(s))
     changed_w |= _write(SIZE_CSS_PATH, size_css(s))
     if changed_h and _sock(".socket.sock"):
         hypr("reload")
+        if s["auto_rotate"] and turned() is not None:   # reloading put a turned tablet upright again
+            turn(turned(), s)
         if s["mode"] == "floating":
             float_existing()
     if changed_w:

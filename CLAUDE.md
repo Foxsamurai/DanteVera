@@ -144,9 +144,15 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   control it (viewing works). That's why MouseVera exists.
   wayvnc works around it with the wlr virtual pointer/keyboard protocols (Hyprland has them); RustDesk doesn't.
 - GTK3 popovers can't leave their window; on the thin bar use GtkMenu popups.
-- Workspaces: every screen has its own 1–5 (screen i gets ids i*5+1…i*5+5, labelled 1–5); Super+1–5
-  goes through `dantevera-ws`. Screen order = left to right by saved position (`dantevera-arrange`
-  saves wdisplays' arrangement into DanteVera settings).
+- Workspaces: every screen has its own 1–5, labelled 1–5 (slot n gets ids n*5+1–n*5+5). The slot is saved per screen
+  (`monitors.NAME.slot`) and never follows the arrangement, or rearranging would send windows to another screen.
+  Super+1–5 goes through `dantevera-ws`. Desktop icons still count screens left to right.
+- Several screens: `dvapps/screens.py` (pure) fits them together every time display.conf is written: no overlap, no gap,
+  top left at 0,0. Saved per screen: `position` plus `area` (the size it had there), so turning one keeps its side.
+  Hyprland 0.55 facts (from its source): it moves screens but leaves floating windows at their old coordinates; it places
+  bars and wallpaper before it moves the screens (any `keyword` with "monitor" in its name makes it place them again); an
+  unplugged screen's workspaces land on another screen without a taskbar button; `keyword monitor` sends no event.
+  dantevera-wm's `screens_changed()` repairs all of that; after `keyword monitor`, run `dantevera-wm screens`.
 - The Start menu must not resend all icons on every open (megabytes with many games → freezes).
 - Snapshots (Timeshift) before apt fill small disks; `snapshot-before-apt` skips them under 5 GB/10%.
 - /etc/os-release says ID=dantevera (ID_LIKE=debian). Vendor install scripts that only check ID (Tailscale's

@@ -39,7 +39,6 @@ network-manager
 network-manager-gnome
 blueman
 pavucontrol
-wdisplays
 qt6-wayland
 qtwayland5
 dconf-cli

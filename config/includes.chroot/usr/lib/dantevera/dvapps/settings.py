@@ -6,7 +6,7 @@ DV_FAKE=1 shows a pretend Surface tablet, for trying it in a browser."""
 import os
 import threading
 
-from . import bluetooth, desktopapps
+from . import bluetooth, desktopapps, screens
 from .dvsys import KB_LAYOUTS, FakeSys, Sys, have, spawn
 from .setup import SetupBackend
 
@@ -168,6 +168,11 @@ class SettingsBackend:
         groups = []
         mons = self.sys.monitors()
         scales = [["Auto", "auto"], ["100%", "1"], ["125%", "1.25"], ["150%", "1.5"], ["175%", "1.75"], ["200%", "2"], ["250%", "2.5"]]
+        on = sorted((m for m in mons if not m["disabled"]), key=lambda m: (m["x"], m["y"], m["name"]))
+        if on:
+            groups.append({"screens": [{"name": m["name"], "desc": m["desc"], "n": i + 1, "x": m["x"], "y": m["y"],
+                                        "w": m["area"][0], "h": m["area"][1], "transform": m["transform"], "here": m["here"]}
+                                       for i, m in enumerate(on)]})     # drawn by apps/settings/screens.js
         now = " / ".join(f"{round(m['scale'] * 100)}%" for m in mons)
         rows = [row("Display size", "Makes text, apps and the taskbar bigger or smaller. Auto picks the size Windows would for this screen.",
                     segment("scale", d["scale"], scales), info("Now " + now) if now else None)]
@@ -187,16 +192,43 @@ class SettingsBackend:
                 modes = [cur] + modes
             best = modes[0]
             opts = [[f"{x.split('@')[0].replace('x', ' × ')} · {x.split('@')[1]} Hz" + (" (recommended)" if x == best else ""), x] for x in modes]
-            groups.append({"title": m["desc"], "rows": [
+            groups.append({"title": m["desc"], "screen": m["name"], "rows": [
                 row("Resolution and refresh rate", "If the picture goes wrong, wait 15 seconds: it changes back by itself.",
                     select("mode:" + m["name"], cur, opts, confirm=True)),
                 row("Orientation", None, select("transform:" + m["name"], str(o.get("transform", m["transform"])),
                                                 [["Landscape", "0"], ["Portrait", "1"], ["Landscape (flipped)", "2"], ["Portrait (flipped)", "3"]],
                                                 confirm=True)),
             ]})
-        groups.append({"rows": [row("Arrange several monitors", "Drag screens into place, like Windows' display arrangement. Close the window to keep it.",
-                                    buttons(("Arrange", "launch", "dantevera-arrange")))]})
-        return groups
+        # The chosen screen's own settings sit right under the picture of the screens.
+        return [g for g in groups if "screens" in g] + [g for g in groups if "screen" in g] + \
+            [g for g in groups if "screens" not in g and "screen" not in g]
+
+    def _layout(self, layout):
+        """Where you dropped the screens: {name: [x, y]}, exactly the ones that are on."""
+        mons = {m["name"]: m for m in self.sys.monitors() if not m["disabled"]}
+        if not isinstance(layout, dict) or set(layout) != set(mons):
+            raise ValueError("The screens changed. Try again.")
+        out = {}
+        for n, p in layout.items():
+            if not (isinstance(p, (list, tuple)) and len(p) == 2 and all(isinstance(v, (int, float)) and abs(v) < 100000 for v in p)):
+                raise ValueError("The screens changed. Try again.")
+            out[n] = (round(p[0]), round(p[1]))
+        return out, {n: tuple(m["area"]) for n, m in mons.items()}
+
+    def rpc_arrange_try(self, layout):
+        """How the screens would really stand if you dropped them like this."""
+        at, areas = self._layout(layout)
+        return screens.tidy(areas, {n: (*at[n], *areas[n]) for n in areas})
+
+    def rpc_arrange(self, layout):
+        self._screens_before = self.sys.arrange(self._layout(layout)[0])
+        return {"ok": True}
+
+    def rpc_arrange_back(self):
+        before, self._screens_before = getattr(self, "_screens_before", None), None
+        if before is not None:
+            self.sys.arrange_back(before)
+        return self.rpc_page("display")
 
     def _p_sound(self):
         a = self.sys.audio()
