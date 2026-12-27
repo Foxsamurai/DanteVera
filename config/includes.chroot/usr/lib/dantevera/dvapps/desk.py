@@ -485,7 +485,7 @@ def layout(s, width=0):
     mods, defs, pinned_classes = ["custom/start"], {}, []
     if s.get("search_box", True):  # a search box like Windows: opens Start to search apps, settings and Google
         mods.append("custom/search")
-        defs["custom/search"] = {"format": "" if tight(width, k) else "<span size='9.5pt'>Search</span>", "tooltip-format": "Search apps, settings and Google",
+        defs["custom/search"] = {"format": "" if tight(width, k) else "<span size='9.5pt'>Search</span>", "tooltip": False,     # it would cover what you type
                                  "on-click": "dantevera-start --search", "align": 0}
     for i, app_id in enumerate(p["taskbar"]):
         a = by_id.get(app_id)
@@ -549,15 +549,14 @@ def _firefox_titlebar(ours):
     """With DanteVera's title bars, Firefox uses the system title bar (ours, so it drags, snaps and
     maximizes like every other window) and keeps its tabs just below. Without them, Firefox draws
     its own again. Takes effect the next time Firefox starts."""
-    for base in (HOME / ".mozilla/firefox", HOME / ".mozilla/firefox-esr"):
+    # Newer Firefoxes keep new profiles in ~/.config/mozilla. Before the first start there's no profile yet:
+    # /etc/firefox/policies sets the system title bar as the default, so without ours it's always written.
+    for base in (HOME / ".config/mozilla/firefox", HOME / ".mozilla/firefox", HOME / ".mozilla/firefox-esr"):
         for prefs in base.glob("*/prefs.js"):
             uj = prefs.parent / "user.js"
             try:
                 lines = uj.read_text().splitlines() if uj.exists() else []
             except OSError:
-                continue
-            had = any(FF_MARK in ln for ln in lines)
-            if not ours and not had:
                 continue
             want = f'user_pref("browser.tabs.inTitlebar", {0 if ours else 1}); {FF_MARK}'
             new = [ln for ln in lines if FF_MARK not in ln] + [want]

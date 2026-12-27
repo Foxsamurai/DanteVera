@@ -37,6 +37,14 @@ class CommandLevelTest(unittest.TestCase):
         self.check("danger", 'echo "a;b"; sudo reboot', "echo 'x|y' | rm -rf z")
         self.check("ask", 'echo "a;b"')
 
+    def test_firefox_passwords_ask(self):
+        """Newer Firefoxes keep them in ~/.config/mozilla, the Flatpak one in ~/.var/app."""
+        for f in ("~/.mozilla/firefox/a/key4.db", "~/.config/mozilla/firefox/a/logins.json",
+                  "~/.var/app/org.mozilla.firefox/config/mozilla/firefox/a/key4.db"):
+            self.assertNotEqual(command_level("cat " + f, WS), "safe", f)
+        for d in ("~/.mozilla", "~/.config/mozilla", "~/.var/app/org.mozilla.firefox"):
+            self.assertNotEqual(command_level("grep -r password " + d, WS), "safe", d)
+
     def test_journal_cleanup_asks(self):
         self.check("ask", "journalctl --vacuum-size=1M", "journalctl --rotate")
 

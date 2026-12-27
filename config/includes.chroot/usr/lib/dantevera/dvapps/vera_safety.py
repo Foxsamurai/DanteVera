@@ -50,14 +50,15 @@ DANGER_PATTERNS = [
 SENSITIVE_PATHS = [r"/\.ssh(/|$)", r"\.pem$", r"id_(rsa|ed25519|ecdsa|dsa)", r"/\.gnupg(/|$)", r"/etc/g?shadow",
                    r"/\.config/dantevera/vera\.json$", r"/\.config/dantevera/remote-help\.json$",
                    r"/\.local/share/dantevera/remote-help(/|$)", r"/etc/dantevera/pin(/|$)",
-                   r"\.mozilla/.*(key4|logins|cookies\.sqlite)", r"/\.password-store(/|$)", r"\.kdbx$", r"/\.netrc$",
+                   r"/\.?mozilla/.*(key4|logins|cookies\.sqlite)", r"/\.password-store(/|$)", r"\.kdbx$", r"/\.netrc$",
                    r"/(google-chrome|chromium|BraveSoftware/[^/]+|microsoft-edge)/.*/(Cookies|Login Data|Web Data)$",
                    r"/\.local/share/keyrings(/|$)", r"/\.git-credentials$", r"/\.config/gh(/|$)",
                    r"/\.docker/config\.json$", r"/\.aws(/|$)", r"/\.kube/config$"]
-# Folders that hold secrets: searching or copying a folder above them reads them too.
+# Folders that hold secrets: searching or copying a folder above or inside them reads them too.
 SECRET_PLACES = ["~/.ssh", "~/.gnupg", "~/.config/dantevera/vera.json", "~/.config/dantevera/remote-help.json",
                  "~/.local/share/dantevera/remote-help", "~/.local/share/keyrings", "~/.password-store",
                  "~/.git-credentials", "~/.netrc", "~/.config/gh", "~/.docker", "~/.aws", "~/.kube", "~/.mozilla",
+                 "~/.config/mozilla", "~/.var/app",
                  "~/.config/google-chrome", "~/.config/chromium", "~/.config/BraveSoftware", "~/.config/microsoft-edge"]
 # Tools that read every file under a folder (with their "recursive" switch where they need one).
 RECURSIVE_READERS = {"grep": True, "egrep": True, "fgrep": True, "zgrep": True, "cp": True, "rg": False, "ag": False,
@@ -121,7 +122,7 @@ def _touches_secret(tokens, cwd):
 def _above_secret(path):
     for place in SECRET_PLACES:
         s = os.path.normpath(os.path.expanduser(place))
-        if s == path or s.startswith(path.rstrip(os.sep) + os.sep):
+        if s == path or s.startswith(path.rstrip(os.sep) + os.sep) or path.startswith(s + os.sep):
             return True
     return False
 

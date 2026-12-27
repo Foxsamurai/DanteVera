@@ -57,6 +57,16 @@ class WMTest(unittest.TestCase):
         self.wm.focus_new("0xa")
         self.assertIn("dispatch focuswindow address:0xa", self.sent)
 
+    def test_firefox_that_asked_for_maximized(self):
+        """Hyprland drops the request, and a strip of 500 x 120 is left."""
+        def ff(a, w, h):
+            return {"address": a, "class": "firefox-esr", "size": [w, h], "floating": True}
+        strip = ff("0xa", 500, 120)
+        self.assertTrue(self.wm.wanted_max(strip, [strip]))
+        self.assertFalse(self.wm.wanted_max(strip, [strip, ff("0xb", 1200, 700)]))     # a small extra window
+        self.assertFalse(self.wm.wanted_max(ff("0xa", 1000, 700), []))
+        self.assertFalse(self.wm.wanted_max(dict(strip, **{"class": "zenity"}), []))
+
     def test_new_window_elsewhere_left_alone(self):
         self.monitors = [{"id": 0, "activeWorkspace": {"id": 1}}]
         self.clients = [{"address": "0xb", "workspace": {"id": 3}, "class": "steam", "floating": True}]
