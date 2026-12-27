@@ -247,6 +247,16 @@ class KeeperRunTest(unittest.TestCase):
         self.assertNotIn("simple", log.read_text())
         self.assertEqual(len(self.waybar_pids()), 1)
 
+    def test_reload_from_outside_the_desktop(self):
+        """Asked by a program that doesn't know the desktop, or knows an ended one: it still works."""
+        self.keeper()
+        self.assertTrue(self.wait_for(lambda: self.nstarts() == 1))
+        for n, sig in ((2, ""), (3, "sigOld")):
+            p = subprocess.Popen([sys.executable, str(BIN), "--reload"], env=dict(self.env, HYPRLAND_INSTANCE_SIGNATURE=sig))
+            self.procs.append(p)
+            self.assertEqual(p.wait(timeout=10), 0)
+            self.assertTrue(self.wait_for(lambda n=n: self.nstarts() == n))
+
     def test_ends_with_hyprland(self):
         a = self.keeper()
         self.assertTrue(self.wait_for(lambda: len(self.waybar_pids()) == 1))

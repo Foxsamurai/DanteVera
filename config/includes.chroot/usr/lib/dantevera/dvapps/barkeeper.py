@@ -347,7 +347,15 @@ def _shown(sig):
         return None
 
 
-def reload(sig, wait=20.0):
+def _keepers_desktop():
+    """The Hyprland the running keeper belongs to."""
+    try:
+        return json.loads((runtime_dir() / "dantevera-bar.lock").read_text() or "{}").get("sig")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def reload(sig, wait=60.0):
     """Close the bar once it has finished opening; the keeper starts it again at once, with the newest
     settings. Several requests at the same time count as one."""
     fd = os.open(runtime_dir() / "dantevera-bar.reload", os.O_RDWR | os.O_CREAT, 0o600)
@@ -360,7 +368,9 @@ def reload(sig, wait=20.0):
     ready, steady = set(), 0
     while time.monotonic() < deadline:
         running = {pid for pid, _pp, comm, _a in _procs() if comm == "waybar"}
-        shown, complete = _shown(sig) or (set(), False)
+        # Look where the bar is now: whoever asks may know no desktop, or one that has ended, and would then
+        # wait in vain while newer requests leave it to this one.
+        shown, complete = _shown(_keepers_desktop() or sig) or (set(), False)
         ready = running & shown
         steady = steady + 1 if running and ready == running and complete else 0
         if steady == 3:
