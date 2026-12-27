@@ -139,7 +139,7 @@ class PanelBackend:
         """Buttons that open something else; the panel closes itself afterwards."""
         cmds = {"settings": ["dantevera-settings"], "wifi": ["dantevera-settings", "wifi"], "bt": ["dantevera-settings", "bluetooth"],
                 "sound": ["dantevera-settings", "sound"], "display": ["dantevera-settings", "display"], "power-settings": ["dantevera-settings", "power"],
-                "notifications": ["swaync-client", "-op"], "power": ["dantevera-power"], "lock": ["hyprlock"],
+                "notifications": ["swaync-client", "-op"], "power": ["dantevera-power"], "lock": ["dantevera-lock"],
                 "screenshot": ["dantevera-capture", "region"]}
         if what not in cmds:
             raise ValueError("Unknown")
@@ -179,7 +179,7 @@ class PowerBackend:
                 from .setup import SetupBackend
                 SetupBackend().rpc_action(action)
             return {"ok": True}
-        cmds = {"lock": ["hyprlock"], "sleep": ["systemctl", "suspend"], "logout": ["hyprctl", "dispatch", "exit"],
+        cmds = {"lock": ["dantevera-lock"], "sleep": ["systemctl", "suspend"], "logout": ["hyprctl", "dispatch", "exit"],
                 "restart": ["dantevera-restart", "restart"], "shutdown": ["dantevera-restart", "shutdown"],
                 "update-restart": ["dantevera-terminal", "--title", "Update and restart", "-e", "bash", "-lc",
                                    "sudo apt-get update && sudo apt-get -y full-upgrade && systemctl reboot"]}

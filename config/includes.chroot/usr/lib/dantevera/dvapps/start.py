@@ -175,7 +175,7 @@ class StartBackend:
         return self._run("thunar", xdg_dir(PLACES.get(place, "DOCUMENTS")))
 
     def rpc_power(self, action):
-        cmds = {"lock": ["hyprlock"], "logout": ["hyprctl", "dispatch", "exit"], "sleep": ["systemctl", "suspend"],
+        cmds = {"lock": ["dantevera-lock"], "logout": ["hyprctl", "dispatch", "exit"], "sleep": ["systemctl", "suspend"],
                 "restart": ["dantevera-restart", "restart"], "shutdown": ["dantevera-restart", "shutdown"]}
         if action not in cmds:
             raise RuntimeError("Unknown power action")

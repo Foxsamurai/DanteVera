@@ -226,7 +226,7 @@ class Sys:
         mins = self.idle()
         mins[key] = max(0, min(24 * 60, int(minutes)))
         parts = ["# Written by DanteVera Settings → Power. 0 minutes = never.",
-                 "general {", "    lock_cmd = pidof hyprlock || hyprlock", "    before_sleep_cmd = loginctl lock-session",
+                 "general {", "    lock_cmd = dantevera-lock", "    before_sleep_cmd = loginctl lock-session",
                  "    after_sleep_cmd = hyprctl dispatch dpms on", "}"]
         if mins["lock"]:
             parts += ["", "listener {", f"    timeout = {mins['lock'] * 60}", "    on-timeout = loginctl lock-session", "}"]

@@ -589,7 +589,7 @@ class SettingsBackend:
                 row("Snapshots", "Undo any update or change from a snapshot (daily, at boot, before every software change).",
                     buttons(("Open", "setup", "snapshots")), ok("On") if st["snapshots"] else warn("Off" if not st["live"] else "Turns on after you install")),
                 row("Lock the screen after", "Locks when you haven't touched the computer for this long.", select("idle:lock", idle["lock"], MINUTES)),
-                row("Lock now", "Super + L", buttons(("Lock", "launch", "hyprlock"))),
+                row("Lock now", "Super + L", buttons(("Lock", "launch", "dantevera-lock"))),
             ]},
             {"title": "Vera", "rows": [
                 row("What Vera can do", "Vera runs on this computer; nothing leaves it. She asks before changing anything, always asks before anything needing your password, and only looks at your screen when you ask.",

@@ -1,5 +1,12 @@
 # DanteVera changes
 
+## Update 36 · A lock screen you can count on
+- Fixed: with some graphics cards the lock screen closed by itself: the PC stayed open, or stayed locked with no way back
+  in. It now comes back in a plainer way that works, and the PC stays locked meanwhile
+- New: if the screen really can't be locked, DanteVera tells you
+- Fixed: on small screens the date covered your picture on the lock screen
+- Takes effect after signing out and in again
+
 ## Update 35 · The right time, and a better installer
 - Fixed: nothing kept the clock right, so it slowly drifted. A clock that's behind makes updates and secure websites fail
 - New: dantevera-report also shows what crashed, and whether the PC ran out of memory

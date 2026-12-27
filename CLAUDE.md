@@ -65,7 +65,7 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
     `dantevera-desktop` runs it when `desktop_engine` is "dantevera" (default) and falls back to the
     patched pcmanfm-qt ("pcmanfm") if it fails. Test look: `dantevera-icons --window` under Xvfb.
   - `etc/skel/`: default user config. `usr/share/dantevera/migrations/NNN-*.sh`: per-user
-    migrations run at login by `dantevera-migrate` (newest: 045). They run under `set -e`;
+    migrations run at login by `dantevera-migrate` (newest: 046). They run under `set -e`;
     `dv_refresh FILE` replaces a user's copy only if it still matches a past default. Never
     `dv_refresh` files that `dantevera-desk` generates. Harmless pkill/pgrep need `|| true`.
 - `config/hooks/live/*.hook.chroot`: image build hooks (0065 autologin session in Calamares, 0070
@@ -166,6 +166,9 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   installer on an installed test PC: reinstall calamares-settings-debian, redo hooks 0060/0100, start it like install.py.
 - Debian installs no clock syncing with our package set: `systemd-timesyncd` is a Recommends. A clock that's behind makes
   apt refuse the update site ("signature created after the --not-after date").
+- hyprlock dies (exit 134, "Disconnected from pollfd") where dmabufs don't work, as in VirtualBox: before locking (PC open)
+  or after (Hyprland's "Oopsie" page). Always lock with `dantevera-lock`: it retries with LIBGL_ALWAYS_SOFTWARE=1 and
+  `screencopy_mode = 1`, and `misc:allow_session_lock_restore` lets the new one take over. `pkill -USR1 hyprlock` unlocks.
 - Write settings files with `desktopapps.write_safely` (new copy, then swap), never truncate them in place.
 - The Start menu must not resend all icons on every open (megabytes with many games → freezes).
 - Snapshots (Timeshift) before apt fill small disks; `snapshot-before-apt` skips them under 5 GB/10%.

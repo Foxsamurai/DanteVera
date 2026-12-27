@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Locks the screen (Super+L, the power menu, and by itself when you're away) and makes sure it stays locked.
+# hyprlock closes at once with some graphics cards: before locking (the PC stayed open, without a word) or just
+# after (locked, with no way back in). Then this starts it again in a plainer way that needs no graphics card.
+set -u
+RUN="${XDG_RUNTIME_DIR:-/tmp}"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprlock.conf"
+PLAIN="$RUN/dantevera-lock.conf"        # exists once the normal way failed: use it until you sign out
+exec 9>"$RUN/dantevera-lock.lock"
+flock -n 9 || exit 0                    # locked already
+pgrep -u "$(id -u)" -x hyprlock >/dev/null && exit 0
+
+locked() { timeout 5 hyprctl locked 2>/dev/null; }
+
+tries=0
+while true; do
+    began=$SECONDS
+    if [[ -s "$PLAIN" ]]; then
+        LIBGL_ALWAYS_SOFTWARE=1 hyprlock -c "$PLAIN" 9>&- && exit 0
+    else
+        hyprlock 9>&- && exit 0         # 0 = unlocked with the PIN or password
+    fi
+    state=$(locked)
+    [[ "$state" == true || "$state" == false ]] || exit 1       # the desktop itself is gone (signed out)
+    { cat "$CONF"; printf '\ngeneral {\n    screencopy_mode = 1\n}\n'; } > "$PLAIN" 2>/dev/null
+    # Hyprland only lets a new lock screen take over from one that crashed when this is on
+    hyprctl keyword misc:allow_session_lock_restore true >/dev/null 2>&1
+    (( SECONDS - began > 60 )) && tries=0
+    tries=$((tries + 1))
+    if (( tries >= 5 )); then
+        if [[ "$state" == false ]]; then
+            notify-send -u critical -a DanteVera -i dantevera "The screen could not be locked" \
+                "Your PC is still open. Sign out or shut down before you leave it." 2>/dev/null
+            exit 1
+        fi
+        sleep "${DV_LOCK_WAIT:-5}"      # locked with nothing to type in: keep trying
+    fi
+    sleep 0.2
+done
