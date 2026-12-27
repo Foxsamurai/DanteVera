@@ -11,6 +11,7 @@ import os
 import re
 import socket
 import subprocess
+import sys
 from pathlib import Path
 
 from . import desktopapps, screens
@@ -91,8 +92,7 @@ def save(s, only=None):
             data = {}
         data[only] = s[only]
         s = data
-    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS.write_text(json.dumps(s, indent=2) + "\n")
+    desktopapps.write_safely(SETTINGS, json.dumps(s, indent=2) + "\n")
 
 
 # ------------------------------------------------------------------ Hyprland IPC
@@ -522,12 +522,15 @@ def layout(s, width=0):
 
 # ------------------------------------------------------------------ apply
 def _write(path, text):
-    path.parent.mkdir(parents=True, exist_ok=True)
     old = path.read_text() if path.exists() else None
-    if old != text:
-        path.write_text(text)
-        return True
-    return False
+    if old == text:
+        return False
+    try:
+        desktopapps.write_safely(path, text)
+    except OSError as e:        # a full disk: keep the desktop you have
+        print(f"dantevera-desk: couldn't write {path}: {e}", file=sys.stderr)
+        return False
+    return True
 
 
 def _swaync(top):

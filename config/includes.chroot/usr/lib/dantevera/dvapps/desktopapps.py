@@ -127,9 +127,24 @@ def pins():
         return {k: list(v) for k, v in DEFAULT_PINS.items()}
 
 
+def write_safely(path, text):
+    """Replace a settings file in one step: a full disk or a power cut leaves the old one, not an empty one."""
+    path = Path(os.path.realpath(path))         # a link (dotfiles kept elsewhere) stays a link
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.new")
+    try:
+        tmp.write_text(text)
+        if path.exists():
+            os.chmod(tmp, path.stat().st_mode & 0o777)
+        os.replace(tmp, path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
 def save_pins(p):
     PINS.parent.mkdir(parents=True, exist_ok=True)
-    PINS.write_text(json.dumps(p, indent=2))
+    write_safely(PINS, json.dumps(p, indent=2))
 
 
 def window_class(app_id):

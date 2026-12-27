@@ -1,5 +1,18 @@
 # DanteVera changes
 
+## Update 34 · Tested hands-on, and tougher
+- Fixed: two (or more) taskbars on one screen, and the taskbar turning plain, after signing in or plugging in a screen
+- Fixed: pulling a window quickly by its title bar did nothing, most of all upwards
+- Fixed: on small and sideways screens the taskbar ran off the edge, and the clock and power button with it
+- Fixed: after unplugging a screen, the taskbar showed 1–5 twice
+- New: if the desktop ever crashes, yours comes back by itself, instead of a bare one without a taskbar
+- Fixed: Firefox opened as a tiny strip on small screens, with two sets of window buttons
+- Fixed: a hint covered the search box while you typed in it
+- Vera now also asks before reading the new folder where Firefox keeps passwords
+- The Display page follows screens you plug in, and your settings are safe when the disk is full
+- Installer: it opens on more PCs, and picks the disk layout that lets you go back to a snapshot
+- Takes effect after signing out and in again
+
 ## Update 33 · Several screens, any way up
 - New: Settings → System → Display shows your screens to scale. Drag them to match your desk, turn one with a button, and
   press Apply. If you don't press Keep changes within 15 seconds, everything goes back

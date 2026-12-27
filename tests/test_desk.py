@@ -22,6 +22,21 @@ class DisplayConfTest(unittest.TestCase):
                          "monitor = DP-1, 1280x720@60, 0x0, 1, transform, 1")     # alone: always in the corner
         self.assertEqual(self.line(mode="1366x768", transform=0), "monitor = DP-1, 1366x768, auto, 1")
 
+    def test_a_full_disk_keeps_the_old_file(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t) / "desktop.conf"
+            self.assertTrue(desk._write(f, "one"))
+            self.assertFalse(desk._write(f, "one"))
+            with mock.patch.object(Path, "write_text", side_effect=OSError(28, "No space left on device")), \
+                    mock.patch("sys.stderr"):
+                self.assertFalse(desk._write(f, "two"))
+            self.assertEqual((f.read_text(), [p.name for p in Path(t).iterdir()]), ("one", ["desktop.conf"]))
+            self.assertTrue(desk._write(f, "two"))
+            self.assertEqual(f.read_text(), "two")
+
     def test_bad_saved_values_fall_back(self):
         for mode in ("auto", "x@", "000x000", 5, ["a"], "1920x1080@60\nexec = x", "1920x1080, 0x0, 1"):
             self.assertEqual(self.line(mode=mode), "monitor = DP-1, preferred, auto, 1", mode)
