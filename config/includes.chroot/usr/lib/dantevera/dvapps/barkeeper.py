@@ -206,6 +206,16 @@ def waybar_command(safe):
     return ["waybar", "-c", SAFE, "-s", str(css)]
 
 
+def _drop_helpers():
+    """The bell's swaync-client outlives its Waybar, until the next notification: one more for each new bar."""
+    for pid, _pp, comm, argv in _procs():
+        if comm == "swaync-client" and "-swb" in argv:
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
+
+
 def _close(proc):
     proc.terminate()
     try:
@@ -237,6 +247,7 @@ def keep(sig):
     fails, dup_restarts, told, tries = 0, [], False, 0
     while True:
         _kill(stray_waybars(None), "a second Waybar")
+        _drop_helpers()
         safe = fails >= 2
         if safe and tries and not told:  # not at the first failure: the next try usually works
             subprocess.run(["notify-send", "-a", "DanteVera", "-i", "dantevera", "Taskbar",

@@ -1,0 +1,9 @@
+#!/bin/sh
+# DanteVera package, being removed: give Hyprland its own session file back (see postinst).
+set -e
+ses=/usr/share/wayland-sessions/hyprland.desktop
+if [ "$1" = remove ] && [ -f "$ses.distrib" ]; then
+    rm -f "$ses"
+    dpkg-divert --package dantevera --quiet --rename --remove "$ses" || true
+fi
+exit 0

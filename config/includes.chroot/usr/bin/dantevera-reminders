@@ -44,11 +44,21 @@ check_backup() {
       esac ) >/dev/null 2>&1 9>&- &
 }
 
+# The desktop crashed and /usr/lib/dantevera/hyprland brought it back: say so, once.
+tell_crash() {
+    [[ -e "$RUN/dantevera-crashes.tell" ]] || return 0
+    rm -f "$RUN/dantevera-crashes.tell"
+    notify-send -a DanteVera -i dantevera "The desktop crashed and is back" \
+        "Apps that were open were closed. If it keeps happening, run dantevera-report in a terminal and send the file." 2>/dev/null
+}
+
 if [[ "${1:-}" == --once ]]; then
+    tell_crash
     STARTED="${DV_STARTED_VERSION:-$(version)}"
     check_update; check_backup; wait
     exit 0
 fi
+( sleep 6; tell_crash ) >/dev/null 2>&1 &
 exec 9>"$RUN/dantevera-reminders.lock"
 flock -n 9 || exit 0      # already running
 STARTED=$(version)

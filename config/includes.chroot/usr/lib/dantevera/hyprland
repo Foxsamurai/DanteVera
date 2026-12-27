@@ -1,0 +1,23 @@
+#!/bin/sh
+# Starts Hyprland for the sign-in session (start-hyprland --path, see the package's postinst).
+#
+# When Hyprland crashes, start-hyprland starts it again in "safe mode": none of your settings, no taskbar,
+# everything at another size, and keys for programs that aren't installed. A crash is nearly always a
+# one-off, so bring your own desktop back instead. Safe mode only when it crashed 3 times in 10 minutes:
+# then the settings (or a title-bar plugin) may be what crashes it.
+crashes="${XDG_RUNTIME_DIR:-/tmp}/dantevera-crashes"
+case " $* " in *" --safe-mode "*)
+    now=$(date +%s)
+    echo "$now" >> "$crashes"
+    if [ "$(awk -v since=$((now - 600)) '$1 > since' "$crashes" | wc -l)" -lt 3 ]; then
+        n=$#
+        while [ "$n" -gt 0 ]; do        # the same arguments without --safe-mode
+            a=$1; shift; n=$((n - 1))
+            [ "$a" = --safe-mode ] || set -- "$@" "$a"
+        done
+        touch "$crashes.tell"           # dantevera-reminders says what happened
+        # The old desktop's helpers, or they'd run twice (tests set DV_HYPRLAND: not there)
+        [ -n "${DV_HYPRLAND:-}" ] || pkill -u "$(id -u)" -f '(^|/)(usr/)?bin/dantevera-' || true
+    fi ;;
+esac
+exec "${DV_HYPRLAND:-Hyprland}" "$@"

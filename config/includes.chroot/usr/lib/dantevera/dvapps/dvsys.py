@@ -180,7 +180,7 @@ class Sys:
 
     # ------------------------------------------------------------ notifications
     def dnd(self):
-        return run(["swaync-client", "-D"])[1] == "true"
+        return run(["swaync-client", "-D"], timeout=2)[1] == "true"     # it waits for swaync if that isn't running
 
     def set_dnd(self, on):
         run(["swaync-client", "-dn" if on else "-df"])

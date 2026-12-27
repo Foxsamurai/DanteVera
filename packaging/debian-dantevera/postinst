@@ -34,6 +34,16 @@ if [ "$1" = configure ]; then
        && ! grep -q "Clover (macOS" /boot/grub/grub.cfg 2>/dev/null; then
         update-grub >/dev/null 2>&1 || true
     fi
+    # After a crash of the desktop, bring your own desktop back instead of Hyprland's bare "safe mode"
+    # (see /usr/lib/dantevera/hyprland). Hyprland's own session file is kept next to it as .distrib.
+    ses=/usr/share/wayland-sessions/hyprland.desktop
+    if [ -x /usr/lib/dantevera/hyprland ] && [ -f "$ses" ] && ! dpkg-divert --list "$ses" | grep -q .; then
+        if grep -q '^Exec=/usr/bin/start-hyprland$' "$ses"; then
+            dpkg-divert --package dantevera --quiet --rename --divert "$ses.distrib" --add "$ses"
+            sed 's|^Exec=.*|Exec=/usr/bin/start-hyprland --path /usr/lib/dantevera/hyprland|' "$ses.distrib" > "$ses.dv"
+            chmod 644 "$ses.dv" && mv "$ses.dv" "$ses"
+        fi
+    fi
     # Automatic login (the installer's "log in automatically" box) must start the DanteVera desktop.
     # The installer wrote whichever other desktop session it found first.
     if [ -f /etc/sddm.conf ] && grep -q '^\[Autologin\]' /etc/sddm.conf && [ -f /usr/share/wayland-sessions/hyprland.desktop ]; then
