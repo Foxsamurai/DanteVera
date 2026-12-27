@@ -11,5 +11,5 @@ dv_refresh .config/swaync/style.css
 # Matching colors for GTK apps: rendered in your accent color (only if you have no gtk.css of your own)
 dantevera-theme "$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/dantevera/theme" 2>/dev/null || echo signal-red)" --no-reload >/dev/null 2>&1 || true
 pgrep -u "$(id -u)" -f "dantevera-panel --hidden" >/dev/null || (setsid dantevera-panel --hidden >/dev/null 2>&1 &)
-pkill -SIGUSR2 -x waybar 2>/dev/null || true
+(dantevera-bar --reload >/dev/null 2>&1 &)
 swaync-client -R >/dev/null 2>&1 || true

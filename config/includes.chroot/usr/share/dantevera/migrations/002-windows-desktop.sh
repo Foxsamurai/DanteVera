@@ -12,4 +12,4 @@ dv_refresh .config/waybar/style.css
 # Things that start at login, started now for this session
 pgrep -u "$(id -u)" -f "dantevera-wm daemon" >/dev/null || (setsid dantevera-wm daemon >/dev/null 2>&1 &)
 pgrep -u "$(id -u)" -f "dantevera-start --hidden" >/dev/null || (setsid dantevera-start --hidden >/dev/null 2>&1 &)
-pkill -SIGUSR2 -x waybar 2>/dev/null || true
+(dantevera-bar --reload >/dev/null 2>&1 &)

@@ -38,7 +38,7 @@ echo "$name" > "$CFG/dantevera/theme"
 
 if [[ "${2:-}" != "--no-reload" ]]; then
     hyprctl reload >/dev/null 2>&1 || true
-    pkill -SIGUSR2 -x waybar 2>/dev/null || true
+    (dantevera-bar --reload >/dev/null 2>&1 &)
     makoctl reload 2>/dev/null || true
     swaync-client -rs >/dev/null 2>&1 || true
     notify-send -i dantevera "DanteVera" "Theme: ${NAME:-$name}" 2>/dev/null || true

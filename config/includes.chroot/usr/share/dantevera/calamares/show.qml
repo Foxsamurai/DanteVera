@@ -1,4 +1,4 @@
-/* DanteVera installer slideshow (fallback if Debian's is missing). */
+/* DanteVera installer slideshow. */
 import QtQuick 2.0;
 import calamares.slideshow 1.0;
 

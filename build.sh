@@ -172,6 +172,11 @@ done < <(find config/bootloaders -name 'splash.svg*' -print0)
 grep -rlZ -e 'Live system' -e 'Debian GNU/Linux' config/bootloaders 2>/dev/null \
 	| xargs -0 -r sed -i -e 's/Live system/DanteVera Live/g' -e 's#Debian GNU/Linux#DanteVera#g'
 
+# The picture says DanteVera already: no "Live Boot Menu with GRUB" across it.
+find config/bootloaders -name theme.txt -exec sed -i 's/^title-text:.*/title-text: ""/' {} +
+# GRUB's entries ("Live system (amd64)") are written by live-build itself, not by those files.
+sed -i 's/"Live system/"DanteVera/' /usr/lib/live/build/binary_grub_cfg
+
 # ---- 5. Build -------------------------------------------------------------
 say "Building the ISO (this takes a while: 20-60 minutes)"
 lb build

@@ -7,12 +7,15 @@ if it closes.
 - Exactly one Waybar: other Waybars of yours (a leftover, or Waybar's own systemd service) are
   closed, and a watchdog reads Hyprland's list of layers every 2 seconds. Two bars on one screen,
   seen twice in a row, restarts the bar (at most 3 times in 10 minutes).
-- If Waybar keeps failing to start with your settings, the simple built-in bar is shown instead.
+- If Waybar keeps failing to start with your settings, the simple built-in bar is shown instead, and
+  yours is tried again a little later (a slow start-up can make a good bar fail).
 - When Hyprland is gone, the keeper ends too.
 
 What it did is written to $XDG_RUNTIME_DIR/dantevera-bar.log (dantevera-report shows it).
   dantevera-bar           run the keeper (Hyprland's autostart does this)
   dantevera-bar --status  show the bars on each screen
+  dantevera-bar --reload  read the bar's settings again (never signal Waybar yourself: it crashes if
+                          the signal comes before it has finished opening, as it does at sign-in)
 """
 import json
 import os
@@ -33,6 +36,7 @@ NAMESPACE = "waybar"          # the layer name Waybar gives its bars
 CHECK_EVERY = 2               # seconds between watchdog checks
 QUICK_EXIT = 8                # a bar that closes sooner than this counts as a failed start
 DUP_LIMIT, DUP_WINDOW = 3, 600
+TRY_AGAIN = (20, 120)         # seconds on the simple bar before your own is tried again
 
 
 def runtime_dir():
@@ -125,7 +129,8 @@ def _procs():
 def is_keeper(argv):
     """A dantevera-bar keeper: 'dantevera-bar', 'bash /usr/bin/dantevera-bar', 'python3 …/dantevera-bar'
     (not 'sh -c dantevera-bar', which only waits for one)."""
-    return any(os.path.basename(a) == "dantevera-bar" for a in argv[:2]) and "--status" not in argv
+    return (any(os.path.basename(a) == "dantevera-bar" for a in argv[:2])
+            and not {"--status", "--reload"} & set(argv))
 
 
 def stray_waybars(ours, procs=None):
@@ -199,6 +204,14 @@ def waybar_command(safe):
     return ["waybar", "-c", SAFE, "-s", str(css)]
 
 
+def _close(proc):
+    proc.terminate()
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+
+
 def keep(sig):
     child = None
 
@@ -219,11 +232,11 @@ def keep(sig):
     except (OSError, subprocess.TimeoutExpired):
         pass
 
-    fails, dup_restarts, told = 0, [], False
+    fails, dup_restarts, told, tries = 0, [], False, 0
     while True:
         _kill(stray_waybars(None), "a second Waybar")
         safe = fails >= 2
-        if safe and not told:
+        if safe and tries and not told:  # not at the first failure: the next try usually works
             subprocess.run(["notify-send", "-a", "DanteVera", "-i", "dantevera", "Taskbar",
                             "Your taskbar settings didn't load, so the simple taskbar is shown. "
                             "Settings → Personalization → Taskbar can reset it."], capture_output=True)
@@ -231,13 +244,19 @@ def keep(sig):
         start = time.monotonic()
         child = subprocess.Popen(waybar_command(safe), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         log(f"started {'the simple ' if safe else ''}bar (pid {child.pid})")
-        seen, gone, for_dup = 0, 0, False
+        seen, gone, for_dup, again = 0, 0, False, False
         while True:
             try:
                 child.wait(timeout=CHECK_EVERY)
                 break
             except subprocess.TimeoutExpired:
                 pass
+            if safe and tries < len(TRY_AGAIN) and time.monotonic() - start >= TRY_AGAIN[tries]:
+                log("trying your own bar again")
+                tries += 1
+                again = True
+                _close(child)
+                break
             if not sig:
                 continue
             try:
@@ -268,17 +287,16 @@ def keep(sig):
                     log("two bars on " + ", ".join(sorted(two)) + ": restarting the bar")
                     dup_restarts.append(now)
                     for_dup = True
-                    child.terminate()
-                    try:
-                        child.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        child.kill()
+                    _close(child)
                     break
                 if len(dup_restarts) == DUP_LIMIT:
                     log("still two bars after 3 restarts; leaving it (see dantevera-report)")
                     dup_restarts.append(now)
                 seen = 0
         child = None
+        if again:
+            fails = 1  # one more quick exit brings the simple bar back
+            continue
         if for_dup:
             time.sleep(0.5)
             continue
@@ -287,6 +305,41 @@ def keep(sig):
             log("the bar keeps closing right away; giving up")
             return 1
         time.sleep(1)
+
+
+def _shown(sig):
+    """pids of the Waybars that have a bar on a screen, or None if Hyprland doesn't say."""
+    try:
+        reply = hypr("j/layers", sig) if sig else None
+        return {p for pids in bars_per_screen(json.loads(reply)).values() for p in pids} if reply else None
+    except (Gone, ValueError):
+        return None
+
+
+def reload(sig, wait=20.0):
+    """Ask Waybar to read its settings again, once it can take it. Several at once count as one."""
+    fd = os.open(runtime_dir() / "dantevera-bar.reload", os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(fd)
+        return 0  # one is waiting already, and it will read the newest settings
+    deadline = time.monotonic() + wait
+    ready = set()
+    while time.monotonic() < deadline:
+        running = {pid for pid, _pp, comm, _a in _procs() if comm == "waybar"}
+        shown = _shown(sig)
+        ready = running & shown if shown is not None else set()
+        if running and ready == running:
+            break
+        time.sleep(0.25)
+    os.close(fd)  # from here on, a newer request must send its own signal
+    for pid in ready:
+        try:
+            os.kill(pid, signal.SIGUSR2)
+        except OSError:
+            pass
+    return 0
 
 
 def status(sig):
@@ -309,8 +362,10 @@ def main(argv):
     sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
     if argv[:1] == ["--status"]:
         return status(sig)
+    if argv[:1] == ["--reload"]:
+        return reload(sig)
     if argv:
-        print("usage: dantevera-bar [--status]")
+        print("usage: dantevera-bar [--status | --reload]")
         return 2
     if take_lock(sig) is None:
         return 0  # this desktop already has its taskbar keeper

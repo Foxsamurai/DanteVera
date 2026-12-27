@@ -12,10 +12,21 @@ import json
 import os
 import re
 import subprocess
+import time
 
 NEED = 30 * 10**9         # minimum for DanteVera
 GOOD = 60 * 10**9         # comfortable
 PART_CONF = "/etc/calamares/modules/partition.conf"
+
+
+def closed_early(proc, wait=5.0):
+    """True if the program ends within `wait` seconds of starting: it never really opened."""
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        if proc.poll() is not None:
+            return True
+        time.sleep(0.2)
+    return False
 
 
 def run(cmd, timeout=20, sudo=False):
@@ -81,20 +92,25 @@ def free_space(path, size, parts):
 def recommend(disks):
     """The simplest safe option first, then the others."""
     opts = []
+    # The installer opens on the first drive it finds. With more than one, nothing is picked for you
+    # there: "Erase disk", already selected on the wrong drive, could wipe somebody's Windows.
+    one = len(disks) == 1
+
+    def picked(name, disk):
+        return (f"On the Partitions page, “{name}” is already selected." if one else
+                f"On the Partitions page, pick “{disk['model']}” ({gb(disk['size'])}) in the drive list at the top, then “{name}”.")
     internal = [d for d in disks if not d["usb"]] or disks
     for d in internal:
         if d["parts"] == 0 or (not d["windows"] and not d["linux"] and d["free"] >= d["size"] * 0.9):
             if d["size"] >= NEED:
                 opts.append({"id": "empty", "disk": d, "choice": "erase", "title": f"Use the empty drive: {d['model']} ({gb(d['size'])})",
                              "why": "Nothing is on this drive, so DanteVera can have all of it." + (" Windows, on your other drive, is left exactly as it is." if any(x["windows"] for x in disks if x is not d) else ""),
-                             "steps": [f"On the Partitions page, pick “{d['model']}” in the drive list at the top.",
-                                       "“Erase disk” is already selected. Press Next.",
-                                       "Fill in your name and password, then Install."]})
+                             "steps": [picked("Erase disk", d), "Press Next. Fill in your name and password, then Install."]})
     for d in internal:
         if d["windows"] and d["free"] >= NEED:
             opts.append({"id": "free", "disk": d, "choice": "replace", "title": f"Use the free space next to Windows ({gb(d['free'])})",
                          "why": "You already made room. Windows isn't touched, and you'll pick Windows or DanteVera when the computer starts.",
-                         "steps": ["On the Partitions page, “Replace a partition” is already selected.",
+                         "steps": [picked("Replace a partition", d),
                                    f"In the drive bar, click the gray block labelled Free Space (about {gb(d['free'])}).",
                                    "Press Next, fill in your name and password, then Install.",
                                    "A warning about the EFI partition being small is fine: Windows' one is big enough."]})
@@ -102,7 +118,7 @@ def recommend(disks):
         if d["windows"] and not d["bitlocker"] and d["free"] < NEED and d["windows_size"] >= 2 * NEED:
             opts.append({"id": "alongside", "disk": d, "choice": "alongside", "title": "Install next to Windows",
                          "why": "The installer shrinks Windows a little to make room. Your Windows files stay. Back up anything precious first, just in case.",
-                         "steps": ["On the Partitions page, “Install alongside” is already selected.",
+                         "steps": [picked("Install alongside", d),
                                    f"Drag the divider so DanteVera gets at least {gb(GOOD)} (more if Windows has room to spare).",
                                    "Press Next, fill in your name and password, then Install."]})
     for d in internal:
@@ -118,8 +134,7 @@ def recommend(disks):
         if not d["windows"] and d["parts"] and d["size"] >= NEED and not any(o.get("disk") is d for o in opts):
             opts.append({"id": "erase", "disk": d, "choice": "erase", "danger": True, "title": f"Erase {d['model']} ({gb(d['size'])}) and use all of it",
                          "why": "Everything on this drive is deleted" + (" (it has another Linux on it)." if d["linux"] else "."),
-                         "steps": [f"On the Partitions page, pick “{d['model']}” at the top.", "“Erase disk” is already selected. Press Next.",
-                                   "Fill in your name and password, then Install."]})
+                         "steps": [picked("Erase disk", d), "Press Next. Fill in your name and password, then Install."]})
     opts.append({"id": "manual", "disk": None, "choice": "manual", "title": "Manual partitioning (for experts)",
                  "why": "Choose every partition yourself.",
                  "steps": ["Use a Btrfs partition of 30 GB or more, mounted at /.",
@@ -155,17 +170,26 @@ class InstallBackend:
             raise ValueError("Unknown choice")
         if self.fake:
             return {"ok": True}
-        script = (f"import re; p='{PART_CONF}'; s=open(p).read(); "
+        if len(scan()) != 1:
+            choice = "none"  # see recommend(): never pre-select on a drive the installer chose itself
+        script = (f"import os, re; p='{PART_CONF}'; s=open(p).read() if os.path.exists(p) else ''; "
                   f"s=re.sub(r'(?m)^initialPartitioningChoice:.*\\n?', '', s); "
                   f"open(p,'w').write(s.rstrip()+'\\ninitialPartitioningChoice: {choice}\\n')")
-        run(["python3", "-c", script], sudo=True)
+        code, out = run(["python3", "-c", script], sudo=True)
+        if code != 0:
+            raise RuntimeError("Couldn't prepare the installer: " + (out.strip().splitlines() or ["no details"])[-1])
         # Hyprland skips drawing when the screen seems unchanged (to save power). The installer then
         # waits for a redraw that doesn't come, so a page (the summary's Install button) only appears
         # after you click something else. Draw every frame while installing: the live session only.
         subprocess.run(["hyprctl", "keyword", "misc:vfr", "false"], capture_output=True)
         env = {k: os.environ.get(k, "") for k in ("XDG_RUNTIME_DIR", "WAYLAND_DISPLAY")}
-        subprocess.Popen(["sudo", "-n", "-E", "env", "QT_QPA_PLATFORM=wayland", f"XDG_RUNTIME_DIR={env['XDG_RUNTIME_DIR']}",
-                          f"WAYLAND_DISPLAY={env['WAYLAND_DISPLAY']}", "calamares"], start_new_session=True)
+        # Software drawing: with the graphics card's, the installer closes right away on some (VirtualBox:
+        # "invalid arguments for wl_surface.attach"). It only shows a few pages, so nothing is lost.
+        proc = subprocess.Popen(["sudo", "-n", "-E", "env", "QT_QPA_PLATFORM=wayland", "LIBGL_ALWAYS_SOFTWARE=1",
+                                 "QT_QUICK_BACKEND=software", f"XDG_RUNTIME_DIR={env['XDG_RUNTIME_DIR']}",
+                                 f"WAYLAND_DISPLAY={env['WAYLAND_DISPLAY']}", "calamares"], start_new_session=True)
+        if closed_early(proc):
+            raise RuntimeError("The installer closed right after it opened. Press the button to try again.")
         return {"ok": True}
 
     def rpc_windows(self):

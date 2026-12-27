@@ -38,7 +38,7 @@ for m in "$MIG"/*.sh; do
 done
 if (( ran )); then
     hyprctl reload >/dev/null 2>&1 || true
-    pkill -SIGUSR2 waybar 2>/dev/null || true
+    (dantevera-bar --reload >/dev/null 2>&1 &)
     swaync-client -rs >/dev/null 2>&1 || true
     msg="Your settings were updated for the new DanteVera version."
     n=$(wc -l < "$KEPT")

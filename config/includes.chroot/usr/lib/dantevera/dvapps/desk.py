@@ -475,16 +475,17 @@ TASKBAR = {
 }
 
 
-def layout(s):
+def layout(s, width=0):
     """The taskbar's left side: START, pinned apps (which show a bar when open, and switch to the
-    open window when clicked), then other open apps, like Windows."""
+    open window when clicked), then other open apps, like Windows. width: the narrowest screen, 0 = unknown.
+    A bar that doesn't fit runs off the right edge, and the clock and power button with it."""
     p = desktopapps.pins()
     by_id = {a["id"]: a for a in desktopapps.apps()}
     height, _font, k = bar_size(s)
     mods, defs, pinned_classes = ["custom/start"], {}, []
     if s.get("search_box", True):  # a search box like Windows: opens Start to search apps, settings and Google
         mods.append("custom/search")
-        defs["custom/search"] = {"format": "<span size='9.5pt'>Search</span>", "tooltip-format": "Search apps, settings and Google",
+        defs["custom/search"] = {"format": "" if tight(width, k) else "<span size='9.5pt'>Search</span>", "tooltip-format": "Search apps, settings and Google",
                                  "on-click": "dantevera-start --search", "align": 0}
     for i, app_id in enumerate(p["taskbar"]):
         a = by_id.get(app_id)
@@ -513,7 +514,7 @@ def layout(s):
     else:
         tb_name = "wlr/taskbar"
     mods += ["hyprland/workspaces", "custom/desktop", tb_name]
-    right, right_defs = right_side(s)
+    right, right_defs = right_side(s, width)
     data = {"position": s["taskbar"], "height": height, "modules-left": mods, "modules-right": right,
             tb_name: taskbar, **defs, **right_defs}
     return "// Written by DanteVera (Settings → Personalization → Taskbar). Change it there.\n" + json.dumps(data, indent=4) + "\n"
@@ -571,13 +572,22 @@ def _firefox_titlebar(ours):
 STATS = ["cpu", "memory", "custom/glove", "custom/tailscale", "network", "bluetooth"]
 
 
-def stats_in_tab(s):
+# With the stats spelled out, the normal bar needs about 1490 pixels (measured on Waybar 0.12), and more
+# for a few open apps. Without them about 1000, of which the search box's words are 150.
+ROOM_FOR_STATS, ROOM_FOR_SEARCH = 1600, 1200
+
+
+def tight(width, k=1.0):
+    return 0 < width < ROOM_FOR_SEARCH * k
+
+
+def stats_in_tab(s, width=0):
     mode = s.get("taskbar_stats", "auto")
-    return mode == "tab" or (mode == "auto" and s.get("taskbar_size") == "large")
+    return mode == "tab" or (mode == "auto" and (s.get("taskbar_size") == "large" or 0 < width < ROOM_FOR_STATS))
 
 
-def right_side(s):
-    if not stats_in_tab(s):
+def right_side(s, width=0):
+    if not stats_in_tab(s, width):
         return ["custom/updates", *STATS, "battery", "pulseaudio", "tray", "custom/notification", "custom/clock", "custom/power"], {}
     handle = {"format": "<span size='8.5pt' letter_spacing='1800'>STATS</span>",
               "tooltip-format": "CPU, memory, disk, temperatures, network, Bluetooth and the glove",
@@ -586,14 +596,14 @@ def right_side(s):
             {"custom/stats": handle})
 
 
-def size_css(s):
+def size_css(s, width=0):
     """Text and key sizes for the chosen taskbar size (imported by the taskbar's style.css)."""
     _h, font, k = bar_size(s)
     return (f"/* Written by DanteVera (Settings → Taskbar & Start → Taskbar size). */\n"
             f"window#waybar * {{ font-size: {font}px; }}\n"
             f"window#waybar #custom-start {{ background-size: {round(17 * k)}px {round(17 * k)}px, 100% 100%;"
             f" padding-left: {round(32 * k)}px; }}\n"
-            f"window#waybar #custom-search {{ min-width: {round(150 * k)}px; background-size: {round(14 * k)}px {round(14 * k)}px; }}\n")
+            f"window#waybar #custom-search {{ min-width: {round((12 if tight(width, k) else 150) * k)}px; background-size: {round(14 * k)}px {round(14 * k)}px; }}\n")
 
 
 def remember_screens(s, monitors):
@@ -629,6 +639,29 @@ def arrange(layout):
     set_value("monitors", saved)
 
 
+def write_bar(s, widths):
+    """Write the taskbar's layout and sizes to fit the narrowest screen (they all have the same bar).
+    widths: each screen's, in the pixels programs see. Returns whether anything changed."""
+    width = min(widths, default=0)
+    changed = _write(LAYOUT, layout(s, width))
+    return _write(SIZE_CSS_PATH, size_css(s, width)) or changed
+
+
+def fit_bar(widths):
+    """The screens changed (one was turned, plugged in or unplugged): fit the taskbar to them."""
+    if write_bar(load(), widths):
+        reload_bar()
+
+
+def reload_bar():
+    """The taskbar reads its settings again, as soon as it can take it (see barkeeper.reload)."""
+    try:
+        subprocess.Popen(["dantevera-bar", "--reload"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        pass
+
+
 def apply(s=None, quiet=False):
     """Write the generated files and tell Hyprland and Waybar to pick them up."""
     s = s or load()
@@ -637,8 +670,7 @@ def apply(s=None, quiet=False):
         remember_screens(s, monitors)
     changed_h = _write(DISPLAY_CONF, display_conf(s, monitors))
     changed_h |= _write(DESKTOP_CONF, desktop_conf(s, monitors))
-    changed_w = _write(LAYOUT, layout(s))
-    changed_w |= _write(SIZE_CSS_PATH, size_css(s))
+    changed_w = write_bar(s, [p["area"][0] for p in screen_plan(s, monitors).values()])
     if changed_h and _sock(".socket.sock"):
         hypr("reload")
         if s["auto_rotate"] and turned() is not None:   # reloading put a turned tablet upright again
@@ -646,7 +678,7 @@ def apply(s=None, quiet=False):
         if s["mode"] == "floating":
             float_existing()
     if changed_w:
-        subprocess.run(["pkill", "-SIGUSR2", "-x", "waybar"], capture_output=True)
+        reload_bar()
     _swaync(s["taskbar"] == "top")
     _gnome_settings(s)
     _firefox_titlebar(bool(s["titlebars"]) and hyprbars_installed())

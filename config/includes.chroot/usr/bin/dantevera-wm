@@ -396,6 +396,7 @@ def screens_changed():
                 b = box(next((m for m in mons if m.get("focused")), mons[0]))
                 desk.hypr(f"dispatch movecursor {b[0] + b[2] // 2} {b[1] + b[3] // 2}")
             log(f"screens changed: {was} -> {now}")
+            desk.fit_bar([b[2] for b in now.values()])
         with open(SCREENS + ".tmp", "w") as f:
             json.dump({"screens": now, "away": away}, f)
         os.replace(SCREENS + ".tmp", SCREENS)

@@ -190,6 +190,60 @@ class KeeperRunTest(unittest.TestCase):
         os.kill(self.waybar_pids()[0], 15)
         self.assertTrue(self.wait_for(lambda: self.nstarts() == 2 and len(self.waybar_pids()) == 1))
 
+    def slow_start(self, failures):
+        """A keeper whose own bar fails `failures` times first; it tries again after a second."""
+        t = Path(self.tmp.name)
+        told = t / "told"
+        (t / "bin" / "notify-send").write_text(f"#!/bin/sh\necho told >> {told}\n")
+        (t / "bin" / "waybar").write_text(
+            f"#!/bin/sh\necho start >> {t}/starts\n"
+            f'if [ "$1" != -c ] && echo x >> {t}/own && [ "$(wc -l < {t}/own)" -le {failures} ]; then exit 1; fi\n'
+            f"exec {t}/w/waybar -S -c 'import signal; signal.pause()'\n")
+        code = (f"import sys; sys.path.insert(0, {str(LIB)!r}); from dvapps import barkeeper as b; "
+                "b.TRY_AGAIN = (1, 1); sys.exit(b.main([]))")
+        self.procs.append(subprocess.Popen([sys.executable, "-c", code], env=self.env))
+        log = self.run_dir / "dantevera-bar.log"
+        return told, lambda: [ln.split(" ", 1)[1].split(" (")[0] for ln in log.read_text().splitlines()
+                              if " started " in ln] if log.exists() else []
+
+    def test_bar_that_failed_at_a_slow_startup_comes_back(self):
+        told, bars = self.slow_start(2)
+        want = ["started bar", "started bar", "started the simple bar", "started bar"]
+        self.assertTrue(self.wait_for(lambda: bars() == want, 20), bars())
+        self.assertFalse(told.exists())   # it sorted itself out: nothing to tell
+
+    def test_bar_that_always_fails_stays_simple_and_says_so(self):
+        told, bars = self.slow_start(99)
+        simple = "started the simple bar"
+        self.assertTrue(self.wait_for(lambda: bars().count(simple) == 3, 30), bars())
+        time.sleep(4)
+        self.assertEqual(bars().count(simple), 3)   # two more tries, then it's left alone
+        self.assertEqual(told.read_text().split(), ["told"])
+
+    def reload(self):
+        return subprocess.Popen([sys.executable, str(BIN), "--reload"], env=self.env)
+
+    def test_reload_waits_until_the_bar_is_on_screen(self):
+        """Waybar crashes if the reload signal comes while it's still opening."""
+        t = Path(self.tmp.name)
+        (t / "bin" / "waybar").write_text(
+            f"#!/bin/sh\necho start >> {t}/starts\nexec {t}/w/waybar -S -c 'import signal\n"
+            f"signal.signal(signal.SIGUSR2, lambda *a: open(\"{t}/reloads\", \"a\").write(\"r\"))\n"
+            "while True: signal.pause()'\n")
+        self.hypr.bars = [0]          # the program runs, but its bar isn't there yet
+        self.keeper()
+        self.assertTrue(self.wait_for(lambda: self.nstarts() == 1))
+        asked = [self.reload(), self.reload(), self.reload()]
+        self.procs += asked
+        time.sleep(2)
+        self.assertFalse((t / "reloads").exists())
+        self.hypr.bars = [1]
+        self.assertTrue(self.wait_for((t / "reloads").exists))
+        time.sleep(1)
+        self.assertEqual((t / "reloads").read_text(), "r")    # three requests, one reload
+        self.assertEqual([p.wait(timeout=5) for p in asked], [0, 0, 0])
+        self.assertEqual(self.nstarts(), 1)
+
     def test_ends_with_hyprland(self):
         a = self.keeper()
         self.assertTrue(self.wait_for(lambda: len(self.waybar_pids()) == 1))

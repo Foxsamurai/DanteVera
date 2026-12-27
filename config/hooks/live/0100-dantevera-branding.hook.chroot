@@ -33,21 +33,21 @@ done
 if [ -d /etc/calamares ]; then
 	b=/etc/calamares/branding/dantevera
 	mkdir -p "$b"
-	# Start from Debian's branding (slideshow etc.), then overlay ours.
+	# Start from Debian's branding, then overlay ours (slideshow too).
 	if [ -d /etc/calamares/branding/debian ]; then
 		cp -a /etc/calamares/branding/debian/. "$b/"
 	fi
 	cp /usr/share/dantevera/calamares/branding.desc "$b/branding.desc"
+	# The installer shows the version it really installs, like 1.1.44.
+	v=$(cat /usr/share/dantevera/VERSION 2>/dev/null || true)
+	[ -z "$v" ] || sed -i "s/1\.0/$v/" "$b/branding.desc"
 	cp /usr/share/dantevera/calamares/logo.png "$b/logo.png"
 	cp /usr/share/dantevera/calamares/welcome.png "$b/welcome.png"
-	if [ ! -f "$b/show.qml" ]; then
-		cp /usr/share/dantevera/calamares/show.qml "$b/show.qml"
-	fi
+	cp /usr/share/dantevera/calamares/show.qml "$b/show.qml"
 	if [ -f /etc/calamares/settings.conf ]; then
 		sed -i 's/^branding:.*/branding: dantevera/' /etc/calamares/settings.conf
 	fi
 fi
-# Hide Debian's own installer launcher; DanteVera has its own (dantevera-install).
 # Never overwrite the computer's fallback boot file (EFI/BOOT/BOOTX64.EFI): on many dual-boot PCs
 # it IS the other boot manager (Clover, rEFInd, OpenCore). DanteVera gets its own boot entry instead.
 B=/etc/calamares/modules/bootloader.conf
@@ -59,7 +59,8 @@ if [ -f "$B" ]; then
 	fi
 fi
 
-for f in /usr/share/applications/install-debian.desktop /usr/share/applications/calamares.desktop; do
+# Hide Debian's own installer launcher; DanteVera has its own (dantevera-install).
+for f in /usr/share/applications/calamares-install-debian.desktop /usr/share/applications/install-debian.desktop /usr/share/applications/calamares.desktop; do
 	if [ -f "$f" ]; then
 		grep -q '^NoDisplay=' "$f" || echo 'NoDisplay=true' >> "$f"
 	fi

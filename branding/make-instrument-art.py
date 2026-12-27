@@ -67,17 +67,18 @@ Image.new("RGBA", (8, 8), LINE + (255,)).save(PLY / "bar-track.png")
 Image.new("RGBA", (8, 8), INK + (255,)).save(PLY / "bar-fill.png")
 
 # ---- GRUB / ISOLINUX splash (640x480) ----
+# Everything stays in the top half: the menu is drawn over the picture from the middle down.
 sp = Image.new("RGB", (640, 480), G0)
 d = ImageDraw.Draw(sp)
 for x in range(0, 640, 32):
     d.line([(x, 0), (x, 480)], fill=G1)
 for y in range(0, 480, 32):
     d.line([(0, y), (640, y)], fill=G1)
-lens(d, 320, 150, 46, 3)
-spaced(d, (320, 222), "DANTEVERA", font("cond", 26), INK, 9, anchor_center=True)
+lens(d, 320, 78, 42, 3)
+spaced(d, (320, 142), "DANTEVERA", font("cond", 26), INK, 9, anchor_center=True)
 for i, x in enumerate(range(200, 441, 8)):
-    d.line([(x, 268), (x, 272 if i % 5 else 276)], fill=LINE)
-spaced(d, (320, 290), "1.0 · TRIXIE · LAB INSTRUMENT", font("mono", 12), ENGR, 1, anchor_center=True)
+    d.line([(x, 186), (x, 190 if i % 5 else 194)], fill=LINE)
+spaced(d, (320, 204), "TRIXIE · LAB INSTRUMENT", font("mono", 12), ENGR, 1, anchor_center=True)
 OUT.mkdir(parents=True, exist_ok=True)
 sp.save(OUT / "splash.png")
 
@@ -94,6 +95,6 @@ for y in range(0, 300, 30):
     d.line([(0, y), (900, y)], fill=G1)
 lens(d, 150, 150, 70, 4)
 spaced(d, (270, 96), "DANTEVERA", font("cond", 56), INK, 16)
-spaced(d, (272, 176), "INSTALL · 1.0 · BTRFS SNAPSHOTS ON", font("mono", 16), ENGR, 2)
+spaced(d, (272, 176), "INSTALL · BTRFS SNAPSHOTS ON", font("mono", 16), ENGR, 2)
 wl.save(CAL / "welcome.png")
 print("boot and installer art written")

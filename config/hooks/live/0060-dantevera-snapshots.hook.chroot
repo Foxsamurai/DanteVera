@@ -2,31 +2,23 @@
 # Snapshots: install DanteVera on Btrfs by default so Timeshift can take instant snapshots
 # (before updates, daily, at boot) and grub-btrfs can boot into them.
 set -e
-P=/etc/calamares/modules/partition.conf
-if [ -f "$P" ]; then
-    if grep -q '^defaultFileSystemType' "$P"; then
-        sed -i 's/^defaultFileSystemType:.*/defaultFileSystemType: "btrfs"/' "$P"
-    else
-        echo 'defaultFileSystemType: "btrfs"' >> "$P"
-    fi
-    if grep -q '^availableFileSystemTypes' "$P" && ! grep '^availableFileSystemTypes' "$P" | grep -q btrfs; then
-        sed -i 's/^availableFileSystemTypes:.*/availableFileSystemTypes: ["btrfs", "ext4", "xfs"]/' "$P"
-    fi
-fi
-# Windows usually makes a 100-260 MB EFI partition. That's plenty for DanteVera's boot files, so
+# Debian doesn't ship a partition.conf at all, so the whole file is ours. (Editing it "if it's there"
+# did nothing: every install up to ISO 1.1 quietly got ext4, without instant snapshots.)
+# EFI: Windows usually makes a 100-260 MB EFI partition. That's plenty for DanteVera's boot files, so
 # don't warn about it (Calamares' default asks for 300 MB) and reuse it when installing alongside.
-if [ -f "$P" ] && ! grep -q 'DanteVera: EFI size' "$P"; then
-    sed -i '/^efi:/,/^[^ #]/{/^efi:/d;/^ /d}' "$P"
-    sed -i '/^efiSystemPartitionSize:/d' "$P"
-    cat >> "$P" <<'YAML'
-
-# DanteVera: EFI size (Windows' own EFI partition is big enough)
+P=/etc/calamares/modules/partition.conf
+if command -v calamares >/dev/null 2>&1; then
+    mkdir -p /etc/calamares/modules
+    cat > "$P" <<'YAML'
+# DanteVera's disk settings for the installer. dantevera-install adds initialPartitioningChoice.
+---
 efi:
     mountPoint: "/boot/efi"
     recommendedSize: 300MiB
     minimumSize: 32MiB
     label: "EFI"
-efiSystemPartitionSize: 300MiB
+defaultFileSystemType: "btrfs"
+availableFileSystemTypes: ["btrfs", "ext4", "xfs"]
 YAML
 fi
 M=/etc/calamares/modules/mount.conf

@@ -3,7 +3,8 @@
 your bar settings stop it from starting, a simple built-in bar is shown instead so you're never
 left without Start, your open apps and the clock. See dvapps/barkeeper.py.
   dantevera-bar            run the keeper (Hyprland starts it at sign-in)
-  dantevera-bar --status   how many bars each screen shows"""
+  dantevera-bar --status   how many bars each screen shows
+  dantevera-bar --reload   read the bar's settings again"""
 import os
 import sys
 

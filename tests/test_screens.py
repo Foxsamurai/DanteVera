@@ -131,6 +131,20 @@ class Saving(unittest.TestCase):
         with self.assertRaises(ValueError):
             desk.arrange({"B": (0, 0)})
 
+    def test_taskbar_fits_the_narrowest_screen(self):
+        def bar():
+            d = json.loads(desk.LAYOUT.read_text().split("\n", 1)[1])
+            return "custom/stats" in d["modules-right"], bool(d["custom/search"]["format"])
+        desk.apply()
+        self.assertEqual(bar(), (False, True))            # two wide screens: everything spelled out
+        desk.fit_bar([1920, 1080])                        # one on its side: the clock must not fall off the edge
+        self.assertEqual(bar(), (True, False))
+        desk.fit_bar([1920, 1366])
+        self.assertEqual(bar(), (True, True))
+        desk.set_value("taskbar_stats", "shown")          # asked for by hand: kept
+        desk.fit_bar([1920, 1366])
+        self.assertEqual(bar(), (False, True))
+
     def test_places_saved_by_the_old_tool(self):
         desk.save({"monitors": {"eDP-1": {"position": "0x0"}, "B": {"position": "1920x0"}}})
         desk.apply()
@@ -197,7 +211,7 @@ class Rescue(unittest.TestCase):
         self.wm = importlib.util.module_from_spec(importlib.util.spec_from_loader("dantevera_wm_s", loader))
         loader.exec_module(self.wm)
         self.h = Hyprland([monitor("A", 0, 0, id=0, ws=1, focused=True), monitor("B", 1920, 0, id=1, ws=6)])
-        for name, fn in (("hypr", self.h.hypr), ("hypr_json", self.h.json), ("titlebar_height", lambda: 30)):
+        for name, fn in (("hypr", self.h.hypr), ("hypr_json", self.h.json), ("titlebar_height", lambda: 30), ("fit_bar", mock.Mock())):
             p = mock.patch.object(desk, name, fn)
             p.start()
             self.addCleanup(p.stop)

@@ -10,4 +10,4 @@ for f in "${XDG_CONFIG_HOME:-$HOME/.config}"/gtk-[34].0/settings.ini; do
 done
 dantevera-desk apply >/dev/null 2>&1 || true
 pkill -u "$(id -u)" -f "dantevera-wm daemon" 2>/dev/null || true; (setsid dantevera-wm daemon >/dev/null 2>&1 &)
-pkill -SIGUSR2 -x waybar 2>/dev/null || true
+(dantevera-bar --reload >/dev/null 2>&1 &)
