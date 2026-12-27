@@ -127,3 +127,4 @@
 2026-12-24 1.1.43 Typing works where you click: the keyboard always comes back to the window you use
 2026-12-27 1.1.44 Several screens: arrange them in Settings, no overlaps or gaps, windows come back
 2026-12-27 Title bars for Hyprland 0.55.2
+2026-12-27 1.1.45 Taskbar refresh requests can't block each other
