@@ -153,6 +153,16 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   bars and wallpaper before it moves the screens (any `keyword` with "monitor" in its name makes it place them again); an
   unplugged screen's workspaces land on another screen without a taskbar button; `keyword monitor` sends no event.
   dantevera-wm's `screens_changed()` repairs all of that; after `keyword monitor`, run `dantevera-wm screens`.
+- hyprbars starts a drag on the first pointer movement and took whatever was under the pointer by then, so a quick pull
+  dragged nothing. `packaging/hyprbars/*.patch` fixes it; hyprbars.yml applies the patches and rebuilds when they change.
+- After a crash, start-hyprland runs Hyprland with --safe-mode (none of the user's config). postinst diverts Hyprland's
+  session file to start `/usr/lib/dantevera/hyprland`, which drops that flag until the 3rd crash in 10 minutes.
+- Hyprland 0.55 drops set_maximized sent before a window is mapped; Firefox does that (dantevera-wm `wanted_max`).
+  Firefox ESR 153 keeps new profiles in ~/.config/mozilla, not ~/.mozilla.
+- The bar needs about 1490 px with the stats spelled out; `desk.write_bar` fits it to the narrowest screen.
+- Calamares: Debian ships no modules/partition.conf; hook 0060 writes the whole file (Btrfs). PCs installed from the 1.1
+  image have ext4, so no snapshots. Its GPU drawing crashed in VirtualBox: install.py uses software drawing.
+- Write settings files with `desktopapps.write_safely` (new copy, then swap), never truncate them in place.
 - The Start menu must not resend all icons on every open (megabytes with many games → freezes).
 - Snapshots (Timeshift) before apt fill small disks; `snapshot-before-apt` skips them under 5 GB/10%.
 - /etc/os-release says ID=dantevera (ID_LIKE=debian). Vendor install scripts that only check ID (Tailscale's
@@ -164,7 +174,9 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
 - Vera Auto mode sends everything but private things to the cloud on PCs without a GPU.
 - Two taskbars on one screen at start-up (Surface, Dec 2026): the old bash keeper's "already running?"
   check was racy and an old keeper could outlive its Hyprland and attach a Waybar to the next one.
-  Never start Waybar directly; go through `dantevera-bar`. Reloading with `pkill -SIGUSR2 -x waybar` is fine.
+  Never start Waybar directly; go through `dantevera-bar`. **Never send Waybar SIGUSR2**: 0.12 crashes if it's still
+  opening (as at sign-in), and each reload leaves an extra "monitor added" handler, so the next screen plugged in gets one
+  more bar per reload (client.cpp, bindInterfaces). `dantevera-bar --reload` starts it afresh instead.
 
 ## Dante's machines
 This repo is public: never write names, usernames, hardware or addresses of real people or PCs here, in tests or in
