@@ -1,0 +1,16 @@
+--- a/hyprbars/barDeco.cpp
++++ b/hyprbars/barDeco.cpp
+@@ -258,7 +258,12 @@
+ }
+ 
+ void CHyprBar::handleMovement() {
+-    g_pKeybindManager->changeMouseBindMode(MBIND_MOVE);
++    // Drag our own window. changeMouseBindMode takes the one under the pointer, and after a quick pull the
++    // pointer has already left ours: nothing moved, or the window behind did.
++    const auto PWINDOW = m_pWindow.lock();
++    if (g_layoutManager->dragController()->target() || !PWINDOW->layoutTarget())
++        return;
++    g_layoutManager->beginDragTarget(PWINDOW->layoutTarget(), MBIND_MOVE);
+     m_bDraggingThis = true;
+     Log::logger->log(Log::DEBUG, "[hyprbars] Dragging initiated on {:x}", (uintptr_t)m_pWindow.lock().get());
+     return;

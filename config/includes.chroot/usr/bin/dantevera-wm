@@ -467,7 +467,7 @@ class ScreenKeeper:
     EVENTS = ("monitoradded", "monitorremoved", "configreloaded")
 
     def __init__(self):
-        self.due, self.new = [], False
+        self.due, self.new, self.gone = [], False, False
         screens_changed()                       # how they stand now
 
     def event(self, name):
@@ -475,6 +475,7 @@ class ScreenKeeper:
             t = time.monotonic()
             self.due = [t + .5, t + 2.5]
             self.new = self.new or name == "monitoradded"
+            self.gone = self.gone or name == "monitorremoved"
 
     def check(self):
         """Returns seconds until the next look, or None."""
@@ -484,7 +485,11 @@ class ScreenKeeper:
             if self.new:                        # a screen was plugged in: its size, place and workspaces
                 self.new = False
                 desk.apply()
-            screens_changed()
+            if screens_changed() and self.gone:
+                # After the windows moved over: drop the unplugged screen's workspaces, or the taskbar shows
+                # 1–5 twice. Not while all screens are asleep (that's False here).
+                self.gone = False
+                desk.apply()
         return max(0, self.due[0] - time.monotonic()) if self.due else None
 
 

@@ -324,6 +324,15 @@ class Rescue(unittest.TestCase):
             now.return_value = 103.0
             self.assertIsNone(k.check())
             self.assertEqual((look.call_count, apply.call_count), (3, 1))
+            k.event("monitorremoved")               # its workspaces leave the taskbar too, after the windows moved
+            look.return_value = False               # all screens asleep: nothing to do yet
+            now.return_value = 103.6
+            k.check()
+            self.assertEqual(apply.call_count, 1)
+            look.return_value = True
+            now.return_value = 106.0
+            k.check()
+            self.assertEqual(apply.call_count, 2)
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@ on:
         default: false
   push:
     branches: [main]
-    paths: [".github/workflows/hyprbars.yml", "packaging/publish-site.sh"]
+    paths: [".github/workflows/hyprbars.yml", "packaging/publish-site.sh", "packaging/hyprbars/**"]
 
 permissions:
   contents: write
@@ -35,6 +35,8 @@ jobs:
       built: ${{ steps.check.outputs.build }}
       upstream: ${{ steps.ver.outputs.upstream }}
     steps:
+      - uses: actions/checkout@v4
+
       - name: Debian trixie with backports
         run: |
           echo "deb http://deb.debian.org/debian trixie-backports main" > /etc/apt/sources.list.d/backports.list
@@ -56,7 +58,11 @@ jobs:
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"; repo="${GITHUB_REPOSITORY#*/}"
           idx=$(curl -fsSL "https://$owner.github.io/$repo/dists/stable/main/binary-amd64/Packages" || true)
-          if [ "${{ github.event.inputs.force }}" != true ] && printf '%s\n' "$idx" | grep -qF "hyprland (= ${{ steps.ver.outputs.full }})"; then
+          # Built again for a new Hyprland, and when our own fixes (packaging/hyprbars/*.patch) change
+          fixes=$(cat packaging/hyprbars/*.patch | sha256sum | cut -c1-16)
+          echo "fixes=$fixes" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event.inputs.force }}" != true ] && printf '%s\n' "$idx" \
+              | awk -v RS= -v h="hyprland (= ${{ steps.ver.outputs.full }})" -v f="X-DanteVera-Fixes: $fixes" 'index($0, h) && index($0, f) { ok = 1 } END { exit !ok }'; then
             echo "build=false" >> "$GITHUB_OUTPUT"; echo "Title bars for this Hyprland are already published." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "build=true" >> "$GITHUB_OUTPUT"
@@ -75,6 +81,10 @@ jobs:
           else
             echo "::warning::No pin for Hyprland $up ($hl) in hyprpm.toml; trying the newest plugins"
           fi
+          # Our fixes. If one no longer applies, this stops: PCs keep their Hyprland and working title bars.
+          for p in packaging/hyprbars/*.patch; do
+            git -C plugins apply --verbose "$PWD/$p"
+          done
 
       - name: Build hyprbars
         if: steps.check.outputs.build == 'true'
@@ -118,6 +128,7 @@ jobs:
           Maintainer: DanteVera <actions@users.noreply.github.com>
           Depends: hyprland (= $full)
           X-Hyprland-Version: $full
+          X-DanteVera-Fixes: ${{ steps.check.outputs.fixes }}
           Section: x11
           Priority: optional
           Description: DanteVera title bars (hyprbars) for Hyprland $up

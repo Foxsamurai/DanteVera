@@ -224,25 +224,28 @@ class KeeperRunTest(unittest.TestCase):
         return subprocess.Popen([sys.executable, str(BIN), "--reload"], env=self.env)
 
     def test_reload_waits_until_the_bar_is_on_screen(self):
-        """Waybar crashes if the reload signal comes while it's still opening."""
-        t = Path(self.tmp.name)
-        (t / "bin" / "waybar").write_text(
-            f"#!/bin/sh\necho start >> {t}/starts\nexec {t}/w/waybar -S -c 'import signal\n"
-            f"signal.signal(signal.SIGUSR2, lambda *a: open(\"{t}/reloads\", \"a\").write(\"r\"))\n"
-            "while True: signal.pause()'\n")
+        """Then it's started afresh, once: Waybar's own reload crashes or draws extra bars later."""
+        log = self.run_dir / "dantevera-bar.log"
         self.hypr.bars = [0]          # the program runs, but its bar isn't there yet
         self.keeper()
         self.assertTrue(self.wait_for(lambda: self.nstarts() == 1))
         asked = [self.reload(), self.reload(), self.reload()]
         self.procs += asked
         time.sleep(2)
-        self.assertFalse((t / "reloads").exists())
-        self.hypr.bars = [1]
-        self.assertTrue(self.wait_for((t / "reloads").exists))
-        time.sleep(1)
-        self.assertEqual((t / "reloads").read_text(), "r")    # three requests, one reload
-        self.assertEqual([p.wait(timeout=5) for p in asked], [0, 0, 0])
         self.assertEqual(self.nstarts(), 1)
+        self.hypr.bars = [1, 0]       # a second screen is being plugged in: its bar isn't there yet
+        time.sleep(1.5)
+        self.assertEqual(self.nstarts(), 1)
+        self.hypr.bars = [1, 1]
+        self.assertTrue(self.wait_for(lambda: self.nstarts() == 2))
+        time.sleep(1)
+        self.assertEqual(self.nstarts(), 2)     # three requests, one fresh bar
+        self.assertEqual([p.wait(timeout=5) for p in asked], [0, 0, 0])
+        for n in (3, 4, 5):                     # changing settings quickly isn't "the bar keeps failing"
+            self.assertEqual(self.reload().wait(timeout=10), 0)
+            self.assertTrue(self.wait_for(lambda n=n: self.nstarts() == n))
+        self.assertNotIn("simple", log.read_text())
+        self.assertEqual(len(self.waybar_pids()), 1)
 
     def test_ends_with_hyprland(self):
         a = self.keeper()

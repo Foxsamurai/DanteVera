@@ -163,12 +163,20 @@ class SettingsBackend:
                           "facts": [f"{a['ram_gb']} GB memory", f"DanteVera {a['version']}"]
                           + ([f"Battery {b['percent']}%"] if b else [])}}]
 
+    @staticmethod
+    def _screens_on(mons):
+        return sorted((m for m in mons if not m["disabled"]), key=lambda m: (m["x"], m["y"], m["name"]))
+
+    def rpc_screens(self):
+        """The connected screens and where they stand: the page looks again when this changes."""
+        return [[m["name"], m["x"], m["y"], *m["area"]] for m in self._screens_on(self.sys.monitors())]
+
     def _p_display(self):
         d = self.sys.desk_get()
         groups = []
         mons = self.sys.monitors()
         scales = [["Auto", "auto"], ["100%", "1"], ["125%", "1.25"], ["150%", "1.5"], ["175%", "1.75"], ["200%", "2"], ["250%", "2.5"]]
-        on = sorted((m for m in mons if not m["disabled"]), key=lambda m: (m["x"], m["y"], m["name"]))
+        on = self._screens_on(mons)
         if on:
             groups.append({"screens": [{"name": m["name"], "desc": m["desc"], "n": i + 1, "x": m["x"], "y": m["y"],
                                         "w": m["area"][0], "h": m["area"][1], "transform": m["transform"], "here": m["here"]}

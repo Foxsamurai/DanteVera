@@ -14,8 +14,10 @@ if it closes.
 What it did is written to $XDG_RUNTIME_DIR/dantevera-bar.log (dantevera-report shows it).
   dantevera-bar           run the keeper (Hyprland's autostart does this)
   dantevera-bar --status  show the bars on each screen
-  dantevera-bar --reload  read the bar's settings again (never signal Waybar yourself: it crashes if
-                          the signal comes before it has finished opening, as it does at sign-in)
+  dantevera-bar --reload  show the bar with its newest settings, by starting it afresh
+Never use Waybar 0.12's own reload (SIGUSR2). It crashes if the signal comes while it's still opening, as
+at sign-in; and it doesn't let go of the screens first, so after each reload it draws one more bar on
+every screen you plug in (client.cpp, bindInterfaces: signal_monitor_added is connected again).
 """
 import json
 import os
@@ -293,6 +295,11 @@ def keep(sig):
                     log("still two bars after 3 restarts; leaving it (see dantevera-report)")
                     dup_restarts.append(now)
                 seen = 0
+        if not again and not for_dup and _asked() == child.pid:
+            log("new settings: starting the bar afresh")
+            fails = 1 if safe else 0
+            child = None
+            continue
         child = None
         if again:
             fails = 1  # one more quick exit brings the simple bar back
@@ -307,17 +314,31 @@ def keep(sig):
         time.sleep(1)
 
 
+def _asked():
+    """The Waybar that reload() closed last."""
+    try:
+        return int((runtime_dir() / "dantevera-bar.reload").read_text())
+    except (OSError, ValueError):
+        return None
+
+
 def _shown(sig):
-    """pids of the Waybars that have a bar on a screen, or None if Hyprland doesn't say."""
+    """(pids of the Waybars that have a bar on a screen, does every screen have exactly one bar), or None if
+    Hyprland doesn't say."""
     try:
         reply = hypr("j/layers", sig) if sig else None
-        return {p for pids in bars_per_screen(json.loads(reply)).values() for p in pids} if reply else None
+        layers = json.loads(reply) if reply else None
+        if not isinstance(layers, dict):
+            return None
+        bars = bars_per_screen(layers)
+        return {p for pids in bars.values() for p in pids}, all(len(bars.get(m, [])) == 1 for m in layers)
     except (Gone, ValueError):
         return None
 
 
 def reload(sig, wait=20.0):
-    """Ask Waybar to read its settings again, once it can take it. Several at once count as one."""
+    """Close the bar once it has finished opening; the keeper starts it again at once, with the newest
+    settings. Several requests at the same time count as one."""
     fd = os.open(runtime_dir() / "dantevera-bar.reload", os.O_RDWR | os.O_CREAT, 0o600)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -325,20 +346,29 @@ def reload(sig, wait=20.0):
         os.close(fd)
         return 0  # one is waiting already, and it will read the newest settings
     deadline = time.monotonic() + wait
-    ready = set()
+    ready, steady = set(), 0
     while time.monotonic() < deadline:
         running = {pid for pid, _pp, comm, _a in _procs() if comm == "waybar"}
-        shown = _shown(sig)
-        ready = running & shown if shown is not None else set()
-        if running and ready == running:
+        shown, complete = _shown(sig) or (set(), False)
+        ready = running & shown
+        steady = steady + 1 if running and ready == running and complete else 0
+        if steady == 3:
             break
         time.sleep(0.25)
-    os.close(fd)  # from here on, a newer request must send its own signal
+    if not ready:
+        os.close(fd)
+        return 0      # no bar to refresh: the next one reads the new settings anyway
+    os.ftruncate(fd, 0)
+    os.pwrite(fd, str(max(ready)).encode(), 0)      # so the keeper doesn't take it for a crash
+    os.close(fd)      # from here on, a newer request must do its own
     for pid in ready:
         try:
-            os.kill(pid, signal.SIGUSR2)
+            os.kill(pid, signal.SIGTERM)
         except OSError:
             pass
+    if not other_keepers():
+        subprocess.Popen(["dantevera-bar"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
     return 0
 
 

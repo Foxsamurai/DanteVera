@@ -156,5 +156,19 @@ const Screens = (() => {
   }
 
   window.addEventListener('resize', () => { if (root.isConnected) layout(); });
+
+  // A screen was plugged in, unplugged or turned while this page is open: show how it is now, unless you're
+  // in the middle of moving one.
+  const waiting = () => busy || changed || document.hidden || !root.isConnected || !!root.querySelector('.held') || !document.getElementById('modal').hidden;
+  setInterval(async () => {
+    if (waiting()) return;
+    const shown = list;
+    try {
+      const now = await call('screens');
+      if (!now.length || JSON.stringify(now) === JSON.stringify(list.map((s) => [s.name, s.x, s.y, s.w, s.h]))) return;
+      const page = await call('page', { id: 'display' });
+      if (!waiting() && list === shown) tools.show(page);
+    } catch (e) { /* keep what's shown */ }
+  }, 3000);
   return { view, owns };
 })();
