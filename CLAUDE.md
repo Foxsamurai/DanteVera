@@ -162,6 +162,10 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
 - The bar needs about 1490 px with the stats spelled out; `desk.write_bar` fits it to the narrowest screen.
 - Calamares: Debian ships no modules/partition.conf; hook 0060 writes the whole file (Btrfs). PCs installed from the 1.1
   image have ext4, so no snapshots. Its GPU drawing crashed in VirtualBox: install.py uses software drawing.
+  Hyprland's vfr switch is `debug:vfr` since 0.55 (`misc:vfr` is gone; hyprctl's error is easy to miss). To see the
+  installer on an installed test PC: reinstall calamares-settings-debian, redo hooks 0060/0100, start it like install.py.
+- Debian installs no clock syncing with our package set: `systemd-timesyncd` is a Recommends. A clock that's behind makes
+  apt refuse the update site ("signature created after the --not-after date").
 - Write settings files with `desktopapps.write_safely` (new copy, then swap), never truncate them in place.
 - The Start menu must not resend all icons on every open (megabytes with many games → freezes).
 - Snapshots (Timeshift) before apt fill small disks; `snapshot-before-apt` skips them under 5 GB/10%.

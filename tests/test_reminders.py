@@ -84,6 +84,25 @@ class RemindersTest(unittest.TestCase):
         self.assertIn("screen 1: the desktop can take the keyboard", out)
         self.assertRegex(out, r"lunar .*TILED .*X11")
 
+    def test_report_says_what_crashed(self):
+        for c in ("hyprctl", "wl-copy"):
+            self.cmd(c, "true")
+        self.cmd("coredumpctl", "echo 'Sun 2026-12-27 16:33:28 EST 6118 1000 1001 SIGABRT present /usr/bin/Hyprland 1M'")
+        (self.t / "vmstat").write_text("pgfault 9\noom_kill 3\n")
+        d = self.t / "cache/hyprland"
+        d.mkdir(parents=True)
+        (d / "hyprlandCrashReport7.txt").write_text("Hyprland received signal 11(SEGV)\n\tNode name: my-own-pc\n\nBacktrace:\n"
+                                                    "\t# | Hyprland(x)\n\t\tCMonitor::draw()\n\t\t??:?\n\nLog tail:\nsecret title\n")
+        env = dict(os.environ, T=str(self.t), PATH=f"{self.t}/bin:{os.environ['PATH']}", XDG_RUNTIME_DIR=str(self.t / "run"),
+                   XDG_CACHE_HOME=str(self.t / "cache"), DV_VMSTAT=str(self.t / "vmstat"))
+        out = subprocess.run(["bash", str(BIN / "dantevera-report")], env=env, capture_output=True, text=True, timeout=20).stdout
+        self.assertIn("since the PC started: 3", out)
+        self.assertIn("2026-12-27 16:33:28 · SIGABRT · Hyprland", out)
+        self.assertIn("received signal 11(SEGV)", out)
+        self.assertIn("CMonitor::draw()", out)
+        self.assertNotIn("my-own-pc", out)
+        self.assertNotIn("secret title", out)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -33,5 +33,15 @@ for mon, v in json.load(sys.stdin).items():
     for lvl, ls in v.get("levels", {}).items():
         for l in ls:
             print("  %s level %s: %s" % (mon, lvl, l.get("namespace")))' 2>/dev/null
+echo "Memory (MB): $(free -m 2>/dev/null | awk '/^Mem/{printf "%s, %s free to use", $2, $7} /^Swap/{printf " · swap %s, %s used", $2, $3}')"
+echo "Programs closed because memory ran out, since the PC started: $(awk '$1=="oom_kill"{print $2}' "${DV_VMSTAT:-/proc/vmstat}" 2>/dev/null)"
+echo "Crashes, last 7 days (when · how · program):"
+coredumpctl list --no-pager -q --since -7d 2>/dev/null | tail -n 12 |
+    awk '{n=split($10, p, "/"); print "  " $2, $3, "·", $8, "·", p[n]}'
+# What Hyprland was doing when it crashed: only the function names, none of the PC's details in that file
+for f in $(find "${XDG_CACHE_HOME:-$HOME/.cache}/hyprland" -name 'hyprlandCrashReport*.txt' -mtime -7 -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n 2 | cut -d' ' -f2-); do
+    echo "Desktop crash $(date -r "$f" '+%Y-%m-%d %H:%M'): $(grep -m1 -o 'received signal.*' "$f")"
+    sed -n '/^Backtrace/,/^Log tail/p' "$f" | grep -vE '\?\?|^Backtrace|^Log tail|^[[:space:]]*$' | head -n 24 | cut -c1-150 | sed "s#$HOME#~#g; s/^[[:space:]]*/  /"
+done
 } | tee /tmp/dantevera-report.txt
 command -v wl-copy >/dev/null && wl-copy < /tmp/dantevera-report.txt && echo "(copied to the clipboard)"

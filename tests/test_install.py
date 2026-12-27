@@ -44,6 +44,12 @@ class InstallTest(unittest.TestCase):
         s = (HOOKS / "0100-dantevera-branding.hook.chroot").read_text(encoding="utf-8")
         self.assertIn('cp /usr/share/dantevera/calamares/show.qml "$b/show.qml"', s)
         self.assertIn("calamares-install-debian.desktop", s)
+        self.assertIn('cp /usr/share/dantevera/calamares/stylesheet.qss "$b/stylesheet.qss"', s)
+
+    def test_window_scrolls_instead_of_growing(self):
+        """Hyprland doesn't let it grow: the last page's Install button was cut off."""
+        art = HOOKS.parent.parent / "includes.chroot/usr/share/dantevera/calamares"
+        self.assertRegex((art / "branding.desc").read_text(encoding="utf-8"), r"(?m)^windowExpanding: noexpand")
 
 
 if __name__ == "__main__":

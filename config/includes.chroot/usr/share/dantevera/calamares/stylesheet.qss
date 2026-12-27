@@ -1,0 +1,10 @@
+/* The installer always writes the drives' names in black: give them a light background. */
+PartitionLabelsView { background-color: #FFFFFF; }
+
+/* In the dark theme an empty circle or box can hardly be seen. */
+QRadioButton::indicator, QCheckBox::indicator {
+    width: 14px; height: 14px; border: 2px solid #9AA0A8; background-color: #181A1D;
+}
+QRadioButton::indicator { border-radius: 9px; }
+QCheckBox::indicator { border-radius: 3px; }
+QRadioButton::indicator:checked, QCheckBox::indicator:checked { background-color: #E0301E; border-color: #E8E8E3; }

@@ -200,6 +200,8 @@ simple-scan
 
 # System
 zram-tools
+# Keeps the clock right: a wrong one makes updates and secure websites fail
+systemd-timesyncd
 power-profiles-daemon
 # Intel laptops (Surface): smarter cooling instead of sudden slowdowns, and video played by the
 # graphics chip (smoother, longer battery) in Firefox and VLC

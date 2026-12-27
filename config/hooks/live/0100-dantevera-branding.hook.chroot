@@ -44,6 +44,7 @@ if [ -d /etc/calamares ]; then
 	cp /usr/share/dantevera/calamares/logo.png "$b/logo.png"
 	cp /usr/share/dantevera/calamares/welcome.png "$b/welcome.png"
 	cp /usr/share/dantevera/calamares/show.qml "$b/show.qml"
+	cp /usr/share/dantevera/calamares/stylesheet.qss "$b/stylesheet.qss"
 	if [ -f /etc/calamares/settings.conf ]; then
 		sed -i 's/^branding:.*/branding: dantevera/' /etc/calamares/settings.conf
 	fi

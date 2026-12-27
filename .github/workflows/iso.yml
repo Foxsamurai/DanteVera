@@ -3,7 +3,7 @@
 # one, or start it from the Actions tab ("Build USB stick image" → Run workflow). The finished ISO is
 # attached to the run as "DanteVera-ISO" (kept 45 days).
 # Then the stick is tested: it's started in a virtual PC with no network, and checks what the
-# installer needs offline (see config/hooks/live/0080-dantevera-selftest.hook.chroot). A failed
+# installer needs offline, clock and all (see config/hooks/live/0080-dantevera-selftest.hook.chroot). A failed
 # test fails the run (the ISO is still attached, so you can look at it).
 name: Build USB stick image
 

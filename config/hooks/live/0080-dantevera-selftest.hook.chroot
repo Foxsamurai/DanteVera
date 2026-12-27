@@ -34,6 +34,8 @@ check "the classic desktop program is DanteVera's (one monitor, typing fix)" bas
 check "the installer is there" test -x /usr/bin/calamares
 check "the installer uses Btrfs, so snapshots work" grep -q '^defaultFileSystemType: "btrfs"' /etc/calamares/modules/partition.conf
 check "the installer shows DanteVera's slides" cmp /usr/share/dantevera/calamares/show.qml /etc/calamares/branding/dantevera/show.qml
+check "the installer's names are readable" test -s /etc/calamares/branding/dantevera/stylesheet.qss
+check "the clock sets itself" systemctl is-enabled systemd-timesyncd
 check "automatic login starts the DanteVera desktop" grep -q 'desktopFile: "hyprland"' /etc/calamares/modules/displaymanager.conf
 # The installer's boot loader step: found the way the installer finds it (its module file).
 step=$(sed -n 's/^command: *"\{0,1\}\([^"]*\)"\{0,1\}.*/\1/p' /usr/lib/calamares/modules/bootloader-config/module.desc 2>/dev/null | head -1)

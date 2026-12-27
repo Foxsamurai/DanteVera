@@ -1,5 +1,10 @@
 # DanteVera changes
 
+## Update 35 · The right time, and a better installer
+- Fixed: nothing kept the clock right, so it slowly drifted. A clock that's behind makes updates and secure websites fail
+- New: dantevera-report also shows what crashed, and whether the PC ran out of memory
+- Installer: the last page's buttons are no longer cut off on small screens; drive names and round buttons are easy to see
+
 ## Update 34 · Tested hands-on, and tougher
 - Fixed: two (or more) taskbars on one screen, and the taskbar turning plain, after signing in or plugging in a screen
 - Fixed: pulling a window quickly by its title bar did nothing, most of all upwards
