@@ -438,9 +438,10 @@ NONE, ON_DEMAND = "none", "on_demand"
 
 class FocusPolicy:
     """Hyprland gives new windows no keyboard while a focused layer (like the desktop) asks for the
-    keyboard. So the desktop asks for it (ON_DEMAND) only while the pointer is on it or you're
+    keyboard. So the desktop asks for it (ON_DEMAND) only from a click on it, or while you're
     renaming, and lets go (NONE) the moment the pointer leaves, a window gets focus, a window opens,
-    you start something from the desktop, or press Escape.
+    you start something from the desktop, or press Escape. Never for the pointer just passing over:
+    Hyprland then hands the desktop the keyboard, and the window you type in goes quiet (Dec 2026).
 
     apply(mode) is called whenever the mode changes. focus_window(address) is called when a window
     opened while the desktop may have had the keyboard, so that window gets it. hand_back() is called
@@ -462,9 +463,6 @@ class FocusPolicy:
             self.apply(mode)
 
     # the pointer and clicks
-    def pointer_moved(self):
-        self._set(ON_DEMAND)     # so a click can give the desktop the keyboard
-
     def pointer_left(self):
         """The pointer went from the desktop onto a window, a bar or another screen: let go, unless
         a name is being typed. Keeping the keyboard after a click trapped it: clicking the window

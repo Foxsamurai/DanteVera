@@ -122,7 +122,8 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
 ## Things learned the hard way
 - Hyprland: if a focused layer surface has keyboard interactivity other than NONE, new windows don't
   get keyboard focus. Layers (desktop, bars) must stay NONE unless actively used. dantevera-icons
-  goes ON_DEMAND only while the pointer is on it (or a rename is being typed), and back to NONE when the
+  goes ON_DEMAND only from a click on it (or while a rename is being typed; never on hover: that took the
+  keyboard from the window you were typing in as soon as the pointer left it, Dec 2026), and back to NONE when the
   pointer leaves, on Hyprland's activewindow/openwindow events (focusing the new window), Escape, or
   launching something. Hyprland 0.55 facts (read from its source): hovering an ON_DEMAND layer gives it
   the keyboard (follow_mouse 1 and 2 alike); clicking a window only moves the keyboard if it is not

@@ -660,6 +660,20 @@ class ScreenView:
         LS = self.d.LS
         if self.monitor is not None and LS is not None:
             LS.set_keyboard_mode(self.win, LS.KeyboardMode.ON_DEMAND if mode == ig.ON_DEMAND else LS.KeyboardMode.NONE)
+            if mode == ig.ON_DEMAND:
+                self.d.GLib.timeout_add(40, self.take_keyboard)
+
+    def take_keyboard(self):
+        """After a click: Hyprland only gives a layer the keyboard when the pointer moves on it, so move it to
+        where it already is. Otherwise Delete, pressed right after clicking an icon, would go to a window."""
+        try:
+            from . import desk
+            p = desk.hypr_json("cursorpos")
+            if p and self.focus.mode == ig.ON_DEMAND:
+                desk.hypr(f"dispatch movecursor {int(p['x'])} {int(p['y'])}")
+        except Exception as e:
+            trail(f"couldn't take the keyboard: {e}")
+        return False
 
     def watch_folder(self):
         Gio = self.d.Gio
@@ -965,7 +979,6 @@ class ScreenView:
         return True
 
     def on_motion(self, _area, ev):
-        self.focus.pointer_moved()
         if self.press and self.area.drag_check_threshold(int(self.press[0]), int(self.press[1]), int(ev.x), int(ev.y)):
             x, y, name, _ctrl = self.press
             self.press = None
@@ -995,7 +1008,6 @@ class ScreenView:
 
     def on_enter(self, *_):
         self.pointer_inside = True
-        self.focus.pointer_moved()
 
     def menu_closed(self):
         self.open_menu = None
@@ -1054,7 +1066,6 @@ class ScreenView:
     def on_drag_motion(self, _area, ctx, x, y, time):
         if not self.grid:
             return False
-        self.focus.pointer_moved()
         cell = self.grid.cell_at(x, y)
         target = self.cell_names().get(cell)
         ours = self.d.drag and self.d.drag[0] is self and target in self.d.drag[1]

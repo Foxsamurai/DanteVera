@@ -1,5 +1,9 @@
 # DanteVera changes
 
+## Update 41 · Typing stays in your window
+- Fixed: moving the mouse off a window, without clicking, stopped your typing. The desktop now only takes the keyboard
+  when you click it
+
 ## Update 40 · Sound from your monitor, and lists you can read
 - Fixed: on some PCs sound went to an optical output with nothing plugged in, instead of to the monitor or TV
 - Fixed: the drop-down lists in Glove Studio and Flash Station were white with white text

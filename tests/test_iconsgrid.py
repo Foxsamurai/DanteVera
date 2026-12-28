@@ -197,8 +197,8 @@ class FocusTest(unittest.TestCase):
     def test_starts_without_keyboard(self):
         self.assertEqual(self.f.mode, ig.NONE)
 
-    def test_hover_then_leave(self):
-        self.f.pointer_moved()
+    def test_click_then_leave(self):
+        self.f.clicked()
         self.assertEqual(self.f.mode, ig.ON_DEMAND)
         self.f.pointer_left()
         self.assertEqual(self.f.mode, ig.NONE)
@@ -257,8 +257,7 @@ class FocusTest(unittest.TestCase):
         self.assertEqual(self.f.mode, ig.NONE)
 
     def test_mode_changes_reported_once(self):
-        self.f.pointer_moved()
-        self.f.pointer_moved()
+        self.f.clicked()
         self.f.clicked()
         self.f.release()
         self.f.release()
@@ -266,7 +265,7 @@ class FocusTest(unittest.TestCase):
 
     def test_any_sequence_ends_released_by_window_events(self):
         import itertools
-        steps = ["pointer_moved", "pointer_left", "clicked", "rename_started", "rename_finished", "escape"]
+        steps = ["pointer_left", "clicked", "rename_started", "rename_finished", "escape"]
         for seq in itertools.product(steps, repeat=3):
             f = ig.FocusPolicy(lambda m: None)
             for s in seq:

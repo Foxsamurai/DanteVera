@@ -175,10 +175,7 @@ class KeyboardTest(unittest.TestCase):
     def point(self, where):
         self.h.move(*where)
         now = self.h.under() is None
-        if now:
-            self.policy.pointer_moved()
-            self.h.move(*where)            # the pointer keeps moving over the desktop
-        elif self.on_desktop:
+        if self.on_desktop and not now:
             self.policy.pointer_left()
         self.on_desktop = now
         self.settle()
@@ -188,14 +185,15 @@ class KeyboardTest(unittest.TestCase):
         self.h.click()
         if self.on_desktop:
             self.policy.clicked()
+            self.h.move(*where)            # icons.take_keyboard
         self.settle()
 
     def test_the_bug_is_real(self):
-        """Without the fixes: over the desktop and back, and the same window can't be typed in."""
+        """Without the fixes: click the desktop, go back, and the same window can't be typed in."""
         self.start(keeper=False, hand_back=False)
         self.click(ON_GMAIL)
         self.assertEqual(self.h.keyboard, GMAIL)
-        self.point(ON_DESKTOP)
+        self.click(ON_DESKTOP)
         self.click(ON_GMAIL)
         self.assertIsNone(self.h.keyboard)                 # clicks work, typing doesn't…
         self.h.hypr(f"dispatch focuswindow address:{GMAIL}")
@@ -204,13 +202,22 @@ class KeyboardTest(unittest.TestCase):
         self.click(ON_GMAIL)
         self.assertEqual(self.h.keyboard, GMAIL)           # …until you switch windows and back
 
-    def test_over_the_desktop_and_back(self):
+    def test_pointer_off_the_window_keeps_typing(self):
+        """Moving the pointer off the window, without a click, changes nothing (Dec 2026)."""
+        self.start()
+        self.click(ON_GMAIL)
+        for where in (ON_DESKTOP, ON_OTHER, ON_DESKTOP, ON_GMAIL):
+            self.point(where)
+            self.assertEqual(self.h.keyboard, GMAIL, where)
+
+    def test_click_the_desktop_and_back(self):
         for keeper, hand_back in ((True, True), (False, True), (True, False)):   # each fix is enough by itself
             for windows in ((), (window(GMAIL, 100),)):    # with another window open, and with only this one
                 with self.subTest(keeper=keeper, hand_back=hand_back, windows=len(windows)):
                     self.start(*windows, keeper=keeper, hand_back=hand_back)
                     self.click(ON_GMAIL)
-                    self.point(ON_DESKTOP)
+                    self.click(ON_DESKTOP)
+                    self.assertEqual(self.h.keyboard, DESKTOP)
                     self.point(ON_GMAIL)
                     self.assertEqual(self.h.keyboard, GMAIL)
                     self.assertEqual(self.h.follow, 2)
