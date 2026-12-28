@@ -46,7 +46,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 MAILTO=""
 @reboot root sleep 10m && timeshift --create --scripted --tags B
 CRON
-timeshift --create --scripted --comments "Fresh DanteVera install" --tags O || true
+timeshift --create --scripted --comments "Fresh DanteVera install" || true     # not --tags O: refused
 
 # Boot into snapshots from the GRUB menu, if grub-btrfs is installed.
 if [ -f /lib/systemd/system/grub-btrfsd.service ] || [ -f /usr/lib/systemd/system/grub-btrfsd.service ]; then

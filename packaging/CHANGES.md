@@ -1,6 +1,8 @@
 # DanteVera changes
 
 ## Update 37 · Installing from USB, tested for real
+- Fixed: the snapshot before every update was never taken (Timeshift refused how we asked, and nobody was told). It works
+  now on PCs with Btrfs (installed from a USB image made after 27 December 2026), and you're told if it ever fails
 - Fixed: the installer's picture could freeze for seconds at a time
 - Fixed: DanteVera on the USB stick locked itself after 10 minutes, even in the middle of installing
 - Fixed: a white frame around the picture while installing
