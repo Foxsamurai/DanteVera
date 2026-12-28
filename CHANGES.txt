@@ -131,3 +131,4 @@
 2026-12-27 1.1.46 Keep the clock right; installer fits small screens; the report says what crashed
 2026-12-27 1.1.47 The lock screen comes back if it crashes, and the PC stays locked
 2026-12-28 1.1.48 Hyprland's own news window stays away: DanteVera has What's new
+2026-12-28 1.1.49 NVIDIA drivers are found again after the first update, and installs wait for a running apt
