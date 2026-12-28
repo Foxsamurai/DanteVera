@@ -25,7 +25,7 @@ class Lock(unittest.TestCase):
         self.cmd("notify-send", 'echo "$*" >> "$T/told"')
         self.cmd("hyprctl", 'case "$1" in locked) cat "$T/locked" ;; *) echo "$*" >> "$T/hyprctl" ;; esac')
         self.env = dict(os.environ, T=str(self.t), HOME=str(self.t / "home"), XDG_RUNTIME_DIR=str(self.t / "run"),
-                        PATH=f"{self.t}/bin:{os.environ['PATH']}", DV_LOCK_WAIT="0")
+                        PATH=f"{self.t}/bin:{os.environ['PATH']}", DV_LOCK_WAIT="0", DV_LIVE_DIR=str(self.t / "live"))
         self.env.pop("XDG_CONFIG_HOME", None)
 
     def cmd(self, name, body):
@@ -56,6 +56,12 @@ class Lock(unittest.TestCase):
         code, runs = self.lock("exit 134")
         self.assertEqual((code, len(runs)), (1, 5))
         self.assertIn("could not be locked", (self.t / "told").read_text())
+
+    def test_never_locks_on_the_usb_stick(self):
+        (self.t / "live").mkdir()
+        (self.t / "runs").write_text("")
+        self.assertEqual(self.lock("exit 0"), (0, []))
+        self.assertIn("USB stick", (self.t / "told").read_text())
 
     def test_never_gives_up_while_locked(self):
         (self.t / "locked").write_text("true\n")

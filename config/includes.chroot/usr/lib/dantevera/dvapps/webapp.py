@@ -63,6 +63,20 @@ def safe_graphics():
         return False
 
 
+def fits_screen(size):
+    """Does a window of this size fit the screen you're on, by Hyprland's word? GTK 4.18 notices a screen getting
+    smaller (its scale going up, also for a moment at sign-in) but not bigger again, and then keeps menus that wait
+    in the background small: Start stayed 640x400 until you signed out."""
+    try:
+        from . import desk
+        monitors = desk.hypr_json("monitors") or []
+        m = next((m for m in monitors if m.get("focused")), monitors[0])
+        width, height = desk.area_now(m)
+    except Exception:
+        return False
+    return width >= size[0] and height >= size[1]
+
+
 def run_native(app, bridge, title, size, popup=False, transient=False):
     if safe_graphics():
         os.environ.setdefault("GSK_RENDERER", "cairo")
@@ -79,6 +93,10 @@ def run_native(app, bridge, title, size, popup=False, transient=False):
     flag = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), f"dantevera-{app}.open")
 
     def show_popup(win):
+        screens = [m.get_geometry() for m in Gdk.Display.get_default().get_monitors()]
+        # The page asks for its full size only when GTK is wrong about the screen: it keeps the smallest it has seen
+        wrong = any(g.width < size[0] or g.height < size[1] for g in screens) and fits_screen(size)
+        win.get_child().set_size_request(*(size if wrong else (-1, -1)))
         win.present()
         if popup:  # lets a click anywhere else on the screen close it (popup-click)
             try:

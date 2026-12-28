@@ -134,15 +134,18 @@ class Saving(unittest.TestCase):
     def test_taskbar_fits_the_narrowest_screen(self):
         def bar():
             d = json.loads(desk.LAYOUT.read_text().split("\n", 1)[1])
-            return "custom/stats" in d["modules-right"], bool(d["custom/search"]["format"])
+            return "custom/stats" in d["modules-right"], "Search" in d["custom/search"]["format"]
         desk.apply()
         self.assertEqual(bar(), (False, True))            # two wide screens: everything spelled out
         desk.fit_bar([1920, 1080])                        # one on its side: the clock must not fall off the edge
         self.assertEqual(bar(), (True, False))
-        desk.fit_bar([1920, 1366])
+        self.assertIn('"format": "\\u00a0"', desk.LAYOUT.read_text())      # its icon stays: Waybar hides an empty button
+        desk.fit_bar([1920, 1366])                        # with a battery, updates and two windows, the word doesn't fit
+        self.assertEqual(bar(), (True, False))
+        desk.fit_bar([1920, 1440])
         self.assertEqual(bar(), (True, True))
         desk.set_value("taskbar_stats", "shown")          # asked for by hand: kept
-        desk.fit_bar([1920, 1366])
+        desk.fit_bar([1920, 1440])
         self.assertEqual(bar(), (False, True))
 
     def test_places_saved_by_the_old_tool(self):

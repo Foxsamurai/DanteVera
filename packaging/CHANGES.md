@@ -1,5 +1,13 @@
 # DanteVera changes
 
+## Update 37 · Installing from USB, tested for real
+- Fixed: the installer's picture could freeze for seconds at a time
+- Fixed: DanteVera on the USB stick locked itself after 10 minutes, even in the middle of installing
+- Fixed: a white frame around the picture while installing
+- Fixed: on small screens the power button was partly cut off when updates were waiting and two windows were open
+- Fixed: the Start menu could stay half its size after signing in or after changing the display size
+- Fixed: on small and sideways screens the search button had disappeared from the taskbar
+
 ## Update 36 · A lock screen you can count on
 - Fixed: with some graphics cards the lock screen closed by itself: the PC stayed open, or stayed locked with no way back
   in. It now comes back in a plainer way that works, and the PC stays locked meanwhile

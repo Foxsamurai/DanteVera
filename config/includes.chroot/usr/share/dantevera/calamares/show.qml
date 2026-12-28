@@ -6,6 +6,9 @@ Presentation
 {
     id: presentation
 
+    // Behind the slides, which leave a margin: it was white
+    Rectangle { anchors.fill: parent; color: "#0E0F12"; z: -1 }
+
     Timer {
         interval: 6000
         running: presentation.activatedInCalamares

@@ -485,7 +485,8 @@ def layout(s, width=0):
     mods, defs, pinned_classes = ["custom/start"], {}, []
     if s.get("search_box", True):  # a search box like Windows: opens Start to search apps, settings and Google
         mods.append("custom/search")
-        defs["custom/search"] = {"format": "" if tight(width, k) else "<span size='9.5pt'>Search</span>", "tooltip": False,     # it would cover what you type
+        # Without its word only the icon is left. Not "": Waybar hides a button that has no text at all.
+        defs["custom/search"] = {"format": "\u00a0" if tight(width, k) else "<span size='9.5pt'>Search</span>", "tooltip": False,     # it would cover what you type
                                  "on-click": "dantevera-start --search", "align": 0}
     for i, app_id in enumerate(p["taskbar"]):
         a = by_id.get(app_id)
@@ -575,8 +576,9 @@ STATS = ["cpu", "memory", "custom/glove", "custom/tailscale", "network", "blueto
 
 
 # With the stats spelled out, the normal bar needs about 1490 pixels (measured on Waybar 0.12), and more
-# for a few open apps. Without them about 1000, of which the search box's words are 150.
-ROOM_FOR_STATS, ROOM_FOR_SEARCH = 1600, 1200
+# for a few open apps. Without them about 1220 with the updates button, of which the search box's words are 150;
+# a battery adds 70, and the open windows need at least 85 (one button and "+N").
+ROOM_FOR_STATS, ROOM_FOR_SEARCH = 1600, 1400
 
 
 def tight(width, k=1.0):

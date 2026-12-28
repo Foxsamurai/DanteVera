@@ -7,6 +7,11 @@ RUN="${XDG_RUNTIME_DIR:-/tmp}"
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprlock.conf"
 PLAIN="$RUN/dantevera-lock.conf"        # exists once the normal way failed: use it until you sign out
 exec 9>"$RUN/dantevera-lock.lock"
+if [[ -d "${DV_LIVE_DIR:-/run/live}" ]]; then
+    # Running from the USB stick: nobody was told a password, and an install would end up behind the lock screen
+    notify-send -a DanteVera -i dantevera "The screen stays open" "It can't be locked while DanteVera runs from the USB stick." 2>/dev/null
+    exit 0
+fi
 flock -n 9 || exit 0                    # locked already
 pgrep -u "$(id -u)" -x hyprlock >/dev/null && exit 0
 

@@ -138,8 +138,9 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
   another VT but doesn't switch to it. `/usr/lib/dantevera/after-signout` (pam_exec close_session in
   /etc/pam.d/sddm and sddm-autologin, added by postinst) activates the greeter's logind session, or
   restarts SDDM if none comes up; it does nothing while shutting down.
-- Hyprland's `vfr` skips frames; Calamares waited on them (Install button invisible until a redraw),
-  so `install.py` turns vfr off in the live session.
+- Leave Hyprland's `debug:vfr` on. install.py once turned it off so Calamares' Install button would show; with 0.55 the pages
+  draw by themselves, and turning it off made VirtualBox draw 4x slower with 3 s freezes (measured with grim, Dec 2026).
+- The live session never locks (`dantevera-lock` checks /run/live): nobody is told the live user's password.
 - Hyprland has no InputCapture/RemoteDesktop portal: Deskflow and most remote-control tools can't
   control it (viewing works). That's why MouseVera exists.
   wayvnc works around it with the wlr virtual pointer/keyboard protocols (Hyprland has them); RustDesk doesn't.
@@ -162,7 +163,7 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
 - The bar needs about 1490 px with the stats spelled out; `desk.write_bar` fits it to the narrowest screen.
 - Calamares: Debian ships no modules/partition.conf; hook 0060 writes the whole file (Btrfs). PCs installed from the 1.1
   image have ext4, so no snapshots. Its GPU drawing crashed in VirtualBox: install.py uses software drawing.
-  Hyprland's vfr switch is `debug:vfr` since 0.55 (`misc:vfr` is gone; hyprctl's error is easy to miss). To see the
+  (`misc:vfr` is gone since 0.55, and hyprctl's error for a missing option is easy to miss.) To see the
   installer on an installed test PC: reinstall calamares-settings-debian, redo hooks 0060/0100, start it like install.py.
 - Debian installs no clock syncing with our package set: `systemd-timesyncd` is a Recommends. A clock that's behind makes
   apt refuse the update site ("signature created after the --not-after date").

@@ -7,6 +7,7 @@ import sys
 import threading
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "config/includes.chroot/usr/lib/dantevera"))
@@ -85,6 +86,17 @@ class OnlyOurPageTest(unittest.TestCase):
         code, body = self.ask("GET", "/events", X_DV_Key="")
         self.assertEqual(code, 403)
         self.assertNotIn(KEY.encode(), body)
+
+
+class PopupSize(unittest.TestCase):
+    """GTK keeps thinking a screen is small after its scale went up and down again: Hyprland's size decides."""
+    def test_fits_the_screen_you_are_on(self):
+        def screen(scale, focused=True, transform=0):
+            return {"name": "A", "width": 1280, "height": 800, "scale": scale, "focused": focused, "transform": transform}
+        for monitors, want in (([screen(1)], True), ([screen(2)], False), ([screen(1, False), screen(2)], False),
+                               ([screen(1, transform=1)], True), ([], False), (None, False)):
+            with unittest.mock.patch("dvapps.desk.hypr_json", return_value=monitors):
+                self.assertIs(webapp.fits_screen((680, 600)), want, monitors)
 
 
 if __name__ == "__main__":

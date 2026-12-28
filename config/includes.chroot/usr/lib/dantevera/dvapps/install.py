@@ -178,10 +178,6 @@ class InstallBackend:
         code, out = run(["python3", "-c", script], sudo=True)
         if code != 0:
             raise RuntimeError("Couldn't prepare the installer: " + (out.strip().splitlines() or ["no details"])[-1])
-        # Hyprland skips drawing when the screen seems unchanged (to save power). The installer then
-        # waits for a redraw that doesn't come, so a page (the summary's Install button) only appears
-        # after you click something else. Draw every frame while installing: the live session only.
-        subprocess.run(["hyprctl", "keyword", "debug:vfr", "false"], capture_output=True)
         env = {k: os.environ.get(k, "") for k in ("XDG_RUNTIME_DIR", "WAYLAND_DISPLAY")}
         # Software drawing: with the graphics card's, the installer closes right away on some (VirtualBox:
         # "invalid arguments for wl_surface.attach"). It only shows a few pages, so nothing is lost.
