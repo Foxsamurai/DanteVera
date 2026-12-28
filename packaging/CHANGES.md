@@ -1,5 +1,10 @@
 # DanteVera changes
 
+## Update 38 · NVIDIA drivers, and updates that wait their turn
+- Fixed: "Install NVIDIA driver" couldn't find the driver any more after a PC's first update
+- Fixed: updating or installing right after starting the PC could stop with an error, because DanteVera was just looking
+  for updates by itself. It now waits until that's done
+
 ## Update 37 · Installing from USB, tested for real
 - Fixed: the snapshot before every update was never taken (Timeshift refused how we asked, and nobody was told). It works
   now on PCs with Btrfs (installed from a USB image made after 27 December 2026), and you're told if it ever fails

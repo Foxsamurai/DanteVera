@@ -21,14 +21,33 @@ valid_pkgs() {
     (( $# )) || { echo "No apps named"; exit 2; }
     for p in "$@"; do [[ "$p" =~ ^[a-z0-9][a-z0-9.+-]*(:[a-z0-9]+)?$ ]] || { echo "Not an app name: $p"; exit 2; }; done
 }
-refresh() { tidy_sources; step "Checking for the newest versions"; apt_ update; }
-# The installer also lists backports in sources.list, so the copy in backports.list only made apt
-# print "configured multiple times" warnings.
-tidy_sources() {
-    if [[ -f /etc/apt/sources.list.d/backports.list ]] && \
-       grep -Eq '^[[:space:]]*deb[[:space:]].*trixie-backports' /etc/apt/sources.list 2>/dev/null; then
-        rm -f /etc/apt/sources.list.d/backports.list
-    fi
+refresh() { sh "${DV_LIB:-/usr/lib/dantevera}/apt-sources"; step "Checking for the newest versions"; apt_ update; }
+# Something else may be using apt: DanteVera's own look for updates (every 3 hours, and shortly after starting
+# the PC) or the automatic security updates. apt gives up at once then, so wait until they're done.
+wait_turn() {
+    python3 - "${DV_ROOT:-}" "${DV_APT_WAIT:-900}" <<'PY'
+import fcntl, sys, time
+root, limit = sys.argv[1], float(sys.argv[2])
+locks = [root + p for p in ("/var/lib/apt/lists/lock", "/var/lib/dpkg/lock-frontend", "/var/lib/dpkg/lock",
+                            "/var/cache/apt/archives/lock")]
+def free(path):
+    try:
+        with open(path, "r+") as f:
+            fcntl.lockf(f, fcntl.LOCK_EX | fcntl.LOCK_NB)      # let go of again when the file closes
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return False
+    return True
+start, told = time.monotonic(), False
+while not all([free(p) for p in locks]):
+    if not told:
+        print("STEP Waiting for another update to finish", flush=True)
+        told = True
+    if time.monotonic() - start > limit:
+        sys.exit(1)
+    time.sleep(0.5)
+PY
 }
 # A full drive stops installs half way: clear apt's downloaded files (they can be fetched again)
 # when less than 1 GB is free.
@@ -51,6 +70,9 @@ finish_earlier() {
 }
 
 job="${1:-}"; shift || true
+case "$job" in update|install|remove|deb|repair|claude)
+    wait_turn || { echo "Could not get lock: another install has been busy for a long time"; exit 1; } ;;
+esac
 case "$job" in update|install|remove|deb|repair) make_room; finish_earlier ;; esac
 case "$job" in
     update)

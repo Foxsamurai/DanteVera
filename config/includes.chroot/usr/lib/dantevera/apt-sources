@@ -1,0 +1,18 @@
+#!/bin/sh
+# Debian's software sources, put right (as root: by the package after an update, and before installing software).
+# The installer writes sources.list with only "main non-free-firmware". NVIDIA's driver is in non-free and needs
+# contrib, so "Install NVIDIA driver" found nothing. Lines you changed yourself are left alone.
+list="${DV_ROOT:-}/etc/apt/sources.list"
+extra="${DV_ROOT:-}/etc/apt/sources.list.d/backports.list"
+[ -f "$list" ] || exit 0
+if grep -Eq '^[[:space:]]*deb(-src)?[[:space:]].*debian\.org/.*[[:space:]]main non-free-firmware[[:space:]]*$' "$list"; then
+    new=$(mktemp "$list.XXXXXX") || exit 1
+    sed -E '/^[[:space:]]*deb(-src)?[[:space:]].*debian\.org\// s/[[:space:]]main non-free-firmware[[:space:]]*$/ main contrib non-free non-free-firmware/' \
+        "$list" > "$new" && chmod 644 "$new" && mv "$new" "$list" || rm -f "$new"
+fi
+# The USB image's own backports.list then only makes apt say "configured multiple times". It may go once
+# sources.list has everything it has, and not before: for a while it was the only one with NVIDIA's driver.
+if [ -f "$extra" ] && grep -Eq '^[[:space:]]*deb[[:space:]].*trixie-backports[[:space:]].*contrib.*[[:space:]]non-free([[:space:]]|$)' "$list"; then
+    rm -f "$extra"
+fi
+exit 0
