@@ -8,6 +8,7 @@
 - Fixed: a white frame around the picture while installing
 - Fixed: on small screens the power button was partly cut off when updates were waiting and two windows were open
 - Fixed: the Start menu could stay half its size after signing in or after changing the display size
+- Fixed: Hyprland's own news window could pop up (or crash) after signing in
 - Fixed: on small and sideways screens the search button had disappeared from the taskbar
 
 ## Update 36 · A lock screen you can count on

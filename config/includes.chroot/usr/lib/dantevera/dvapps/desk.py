@@ -356,6 +356,8 @@ def desktop_conf(s, monitors):
             "exec-once = dantevera-remote-help --daemon", "",
             "# A window that asks for attention when it opens (a terminal from the Store, a game) gets it",
             "misc {", "    focus_on_activate = true", "}", "",
+            "# Hyprland's own news window stays away: DanteVera shows What's new itself",
+            "ecosystem {", "    no_update_news = true", "}", "",
             "# The pointer stays where you left it when a window opens or gets focus", "cursor {",
             "    no_warps = true", "}", "",
             "# Games: fullscreen games may skip waiting for the screen refresh (lower input lag)",
