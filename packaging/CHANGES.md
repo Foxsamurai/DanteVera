@@ -1,5 +1,9 @@
 # DanteVera changes
 
+## Update 39 · Calmer Wi-Fi on some older PCs
+- Fixed: on some PCs with a Realtek RTL8821AE Wi-Fi card, a flood of hardware messages kept the computer busy and
+  could make it freeze while signing in. Restart once after this update
+
 ## Update 38 · NVIDIA drivers, and updates that wait their turn
 - Fixed: "Install NVIDIA driver" couldn't find the driver any more after a PC's first update
 - Fixed: updating or installing right after starting the PC could stop with an error, because DanteVera was just looking

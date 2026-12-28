@@ -170,6 +170,9 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
 - hyprlock dies (exit 134, "Disconnected from pollfd") where dmabufs don't work, as in VirtualBox: before locking (PC open)
   or after (Hyprland's "Oopsie" page). Always lock with `dantevera-lock`: it retries with LIBGL_ALWAYS_SOFTWARE=1 and
   `screencopy_mode = 1`, and `misc:allow_session_lock_restore` lets the new one take over. `pkill -USR1 hyprlock` unlocks.
+- A PC that is slow or hangs at sign-in: look for a flood of PCI Express errors (`aer_dev_correctable` in /sys/bus/pci/devices/*,
+  the `aerdrv` line in /proc/interrupts). It hangs journald, and everything that logs waits for it. RTL8821AE did this
+  (etc/modprobe.d/dantevera-rtl8821ae.conf, Dec 2026).
 - Write settings files with `desktopapps.write_safely` (new copy, then swap), never truncate them in place.
 - The Start menu must not resend all icons on every open (megabytes with many games → freezes).
 - Snapshots (Timeshift) before apt fill small disks; `snapshot-before-apt` skips them under 5 GB/10%.
