@@ -1,7 +1,7 @@
 # Builds the DanteVera USB stick image (ISO) on GitHub, from this repository and the newest
 # published DanteVera packages. Runs by itself on the 1st of every month, so there's always a recent
 # one, or start it from the Actions tab ("Build USB stick image" → Run workflow). The finished ISO is
-# attached to the run as "DanteVera-ISO" (kept 45 days).
+# attached to the run as "DanteVera-ISO-" and the date (kept 45 days).
 # Then the stick is tested: it's started in a virtual PC with no network, and checks what the
 # installer needs offline, clock and all (see config/hooks/live/0080-dantevera-selftest.hook.chroot). A failed
 # test fails the run (the ISO is still attached, so you can look at it).
@@ -44,10 +44,11 @@ jobs:
             ./build.sh
           '
           ls -lh /mnt/dv/output
+          echo "DAY=$(date +%F)" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: DanteVera-ISO
+          name: DanteVera-ISO-${{ env.DAY }}
           path: |
             /mnt/dv/output/*.iso
             /mnt/dv/output/*.sha256
