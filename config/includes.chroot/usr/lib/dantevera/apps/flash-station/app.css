@@ -40,7 +40,7 @@
 
 .serial { display: flex; flex-direction: column; min-height: 0; gap: 12px; }
 .serial h2 { margin-bottom: 0; }
-.serial .sub select { min-height: 30px; font-size: 12px; padding: 0 8px; }
+.serial .sub select { min-height: 30px; font-size: 12px; padding: 0 28px 0 8px; }
 .serial .log { flex: 1; min-height: 0; }
 #mon.live { color: #0B0C0D; border-color: #A8E0B5; background: linear-gradient(180deg, #A8E0B5, var(--ok) 55%, #4E9A62); }
 

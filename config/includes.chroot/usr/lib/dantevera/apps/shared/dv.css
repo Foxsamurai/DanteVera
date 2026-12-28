@@ -133,6 +133,12 @@ input, select, textarea {
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, .5); outline: none;
 }
 input:focus, select:focus, textarea:focus { border-color: #6A7078; }
+/* Our own look and arrow: with a light GTK theme WebKit draws the list white, under our light text. */
+select {
+  appearance: none; padding-right: 32px; background-color: #0B0C0D;
+  background-image: linear-gradient(45deg, transparent 50%, var(--soft) 50%), linear-gradient(135deg, var(--soft) 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%; background-size: 5px 5px; background-repeat: no-repeat;
+}
 select option { background: var(--g1); }
 input.mono { font-family: var(--mono); font-size: 12px; }
 input[type=range] { padding: 0; min-height: 0; height: 6px; accent-color: var(--ink); box-shadow: none; border: none; background: transparent; }

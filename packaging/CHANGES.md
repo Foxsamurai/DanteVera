@@ -1,5 +1,9 @@
 # DanteVera changes
 
+## Update 40 · Sound from your monitor, and lists you can read
+- Fixed: on some PCs sound went to an optical output with nothing plugged in, instead of to the monitor or TV
+- Fixed: the drop-down lists in Glove Studio and Flash Station were white with white text
+
 ## Update 39 · Calmer Wi-Fi on some older PCs
 - Fixed: on some PCs with a Realtek RTL8821AE Wi-Fi card, a flood of hardware messages kept the computer busy and
   could make it freeze while signing in. Restart once after this update
