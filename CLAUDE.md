@@ -182,6 +182,9 @@ Part of the wider Robotnik project: see `docs/ROBOTNIK-HANDOFF.md`.
 - XWayland windows (Electron, Java/Minecraft, Wine) sometimes take clicks but not typing until focus moves
   away and back (Dec 2026, Lunar Client's Microsoft sign-in). desktop.conf sets ELECTRON_OZONE_PLATFORM_HINT=auto
   so Electron apps are native Wayland; Java and Wine windows still go through XWayland.
+- Ollama (0.40) lists a model whose file is empty or cut short (power cut around the end of a download), answers 500 to
+  /api/show for it, and pulling it again says "success" without downloading: delete it first. vera_models.Ollama does
+  that, syncs the disk before saying a model is ready, and notes unfinished pulls in ~/.config/dantevera/vera-downloads.json.
 - Vera with Gemini: send back each tool call's `extra_content` (thought signature) or Gemini returns 400.
 - Vera Auto mode sends everything but private things to the cloud on PCs without a GPU.
 - Two taskbars on one screen at start-up (Surface, Dec 2026): the old bash keeper's "already running?"

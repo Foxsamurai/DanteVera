@@ -344,12 +344,13 @@ class VeraBackend:
     def rpc_state(self):
         ram = ram_gb()
         rec, rec_note = recommended_model(ram)
-        engine = {"installed": True, "running": True, "models": []}
+        engine = {"installed": True, "running": True, "models": [], "broken": False, "unfinished": False}
         if self.fake:
             engine.update(FakeModel("").status())
             engine["models"] = sorted(set(engine["models"]) | {self.settings["model"]})
         elif self.settings["provider"] in ("ollama", "auto"):
             engine = {"installed": bool(shutil.which("ollama")), **vera_models.Ollama(self.settings["model"], self.settings.get("endpoint") or None).status()}
+        engine["pulling"] = self.__dict__.get("_pulling", "")
         vision = None
         key = (self.settings["provider"], self.settings["model"])
         cache = self.__dict__.setdefault("_vision_cache", {})
@@ -422,6 +423,10 @@ class VeraBackend:
         return {"opened": True}
 
     def rpc_pull(self, model):
+        if self.__dict__.get("_pulling"):
+            return {"started": False}
+        self._pulling = model
+
         def work():
             try:
                 if self.fake:
@@ -429,8 +434,10 @@ class VeraBackend:
                         self.emit("pull", {"status": "downloading", "completed": i, "total": 100}); time.sleep(0.12)
                 else:
                     vera_models.Ollama(model, self.settings.get("endpoint")).pull(model, lambda ev: self.emit("pull", ev))
+                self._pulling = ""
                 self.emit("pull_done", {"ok": True, "model": model})
             except Exception as e:
+                self._pulling = ""
                 self.emit("pull_done", {"ok": False, "error": str(e)})
         threading.Thread(target=work, daemon=True).start()
         return {"started": True}

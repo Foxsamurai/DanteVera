@@ -1,5 +1,11 @@
 # DanteVera changes
 
+## Update 42 · Vera notices a broken download
+- Fixed: when the computer went off while Vera's model was downloading, Vera could think the model was there while it was
+  broken, and downloading it again did nothing. She now tells you, removes the broken one and downloads it again
+- Fixed: a download that stopped halfway could be reported as finished
+- Vera now says so when the chosen model isn't downloaded yet
+
 ## Update 41 · Typing stays in your window
 - Fixed: moving the mouse off a window, without clicking, stopped your typing. The desktop now only takes the keyboard
   when you click it

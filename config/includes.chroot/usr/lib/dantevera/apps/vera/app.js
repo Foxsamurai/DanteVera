@@ -39,6 +39,11 @@ function ready() {
   if (s.provider === 'auto') return !!s.auto && (s.auto.local_ready || s.auto.cloud_ready);
   return !!s.model;
 }
+// The chosen model runs on this computer, but isn't (or not whole) on its disk
+function missing() {
+  const s = state.settings, e = state.engine;
+  return s.provider === 'ollama' && e.running && !e.models.includes(normal(s.model));
+}
 function where() {
   const p = state.settings.provider;
   if (p === 'auto') return 'Auto · ' + CLOUD[state.settings.auto?.cloud || 'gemini'].name + ' + this computer';
@@ -49,7 +54,7 @@ async function refresh() {
   state = await call('state');
   const s = state.settings;
   $('r-model').textContent = s.provider === 'auto' ? 'Auto' : s.model || (s.provider === 'anthropic' ? 'Claude' : '—');
-  $('r-where').textContent = where();
+  $('r-where').textContent = where() + (missing() ? ' · not downloaded' : '');
   const v = $('r-vision');
   v.textContent = state.vision == null ? '—' : state.vision ? 'yes' : 'no';
   v.className = state.vision ? 'yes' : state.vision === false ? 'no' : '';
@@ -99,7 +104,16 @@ function renderSetup() {
     title = 'Engine stopped';
     text = 'Start it in a terminal with: ollama serve (or restart the computer).';
     btn = el('button', { onclick: refresh }, 'Check again');
-  } else if (s.provider === 'ollama' && !e.models.includes(normal(s.model))) {
+  } else if (e.pulling) {
+    title = `Downloading ${e.pulling}`;
+    text = 'Keep this window open and the computer on until it’s done.';
+    btn = el('button', { onclick: openSettings }, 'Show');
+  } else if ((s.provider === 'ollama' || s.provider === 'auto') && (e.broken || (e.unfinished && !e.models.includes(normal(s.model))))) {
+    title = `The download of ${s.model} was cut off`;
+    text = (e.broken ? 'The model is broken, so Vera can’t use it. This removes it and downloads it again.' : 'Vera can’t use the model until it’s all there.')
+      + ' Keep the computer on until it’s done.';
+    btn = el('button', { class: 'amber', onclick: () => pull(s.model) }, e.broken ? 'Download again' : 'Finish download');
+  } else if (missing()) {
     title = `Download ${s.model}`;
     text = `This computer has ${state.ram_gb} GB of memory, so the best fit is ${state.recommended_note}.`;
     btn = el('button', { class: 'amber', onclick: () => pull(s.model) }, 'Download');
@@ -595,7 +609,7 @@ function pull(model) {
   $('pull-pct').textContent = '0%';
   $('pull-status').textContent = 'starting';
   setStatus('Downloading ' + model, 'amber');
-  call('pull', { model });
+  call('pull', { model }).then((r) => { if (r.started) { state.engine.pulling = model; renderSetup(); } });
 }
 on('pull', (ev) => {
   if (ev.total) {

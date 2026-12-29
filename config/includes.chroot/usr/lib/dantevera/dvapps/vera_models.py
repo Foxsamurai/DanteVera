@@ -13,11 +13,16 @@ Conversation messages (provider-neutral):
 complete() returns {"content": str, "tool_calls": [{"id", "name", "args"}]}.
 """
 import json
+import os
 import time
 import re
 import urllib.error
 import urllib.request
 import uuid
+from datetime import datetime
+from pathlib import Path
+
+from .desktopapps import write_safely
 
 TIMEOUT = 600  # small local models on a CPU can be slow
 
@@ -39,11 +44,11 @@ BUSY_TEXT = ("The cloud model's servers are busy right now (high traffic on Goog
              "computer). Try again in a minute, or switch Vera to this computer in Settings.")
 
 
-def _post(url, payload, headers=None):
+def _post(url, payload, headers=None, timeout=TIMEOUT):
     data = json.dumps(payload).encode()
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", **(headers or {})})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")[:400]
@@ -90,6 +95,60 @@ def _new_id():
 
 
 # ----------------------------------------------------------------------------- Ollama
+def full_name(model):
+    return model if ":" in model else model + ":latest"
+
+
+def _pulls_file():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "dantevera" / "vera-downloads.json"
+
+
+def _boot():
+    """(this start's id, when the computer started)"""
+    try:
+        up = float(Path("/proc/uptime").read_text().split()[0])
+        return Path("/proc/sys/kernel/random/boot_id").read_text().strip(), time.time() - up
+    except (OSError, ValueError, IndexError):
+        return "", 0.0
+
+
+def started_pulls():
+    """Downloads that were started and not finished: {model: id of the start of the computer it was in}."""
+    try:
+        d = json.loads(_pulls_file().read_text())
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def note_pull(model, on):
+    d = started_pulls()
+    d.pop(full_name(model), None)
+    if on:
+        d[full_name(model)] = _boot()[0]
+    try:
+        _pulls_file().parent.mkdir(parents=True, exist_ok=True)
+        write_safely(_pulls_file(), json.dumps(d))
+    except OSError:
+        pass                              # only a reminder: the download itself matters more
+
+
+def cut_off(model, modified_at):
+    """The computer went off before this model was safely on the disk. It can look fine and still have holes.
+    If it was downloaded again since then (in a terminal), it's fine and the note goes away."""
+    was = started_pulls().get(model)
+    boot, since = _boot()
+    if was is None or not boot or was == boot:
+        return False
+    try:
+        if datetime.fromisoformat(modified_at).timestamp() < since:
+            return True
+    except (ValueError, TypeError):
+        return False
+    note_pull(model, False)
+    return False
+
+
 class Ollama:
     name = "ollama"
 
@@ -151,9 +210,25 @@ class Ollama:
     def status(self):
         try:
             tags = _get(self.base + "/api/tags")
-            return {"running": True, "models": sorted(m["name"] for m in tags.get("models", []))}
+            found = {m["name"]: m.get("modified_at", "") for m in tags.get("models", [])}
         except Exception:
-            return {"running": False, "models": []}
+            return {"running": False, "models": [], "broken": False, "unfinished": False}
+        me = full_name(self.model)
+        broken = me in found and (self.damaged() or cut_off(me, found[me]))
+        if broken:
+            del found[me]                 # listed, but it can't be used: it has to be downloaded again
+        return {"running": True, "models": sorted(found), "broken": broken, "unfinished": me in started_pulls()}
+
+    def damaged(self):
+        """Listed but unreadable. Ollama lists a model even when its file is empty or cut short (power cut
+        while downloading); then it answers 500 to every question about it."""
+        try:
+            _post(self.base + "/api/show", {"model": self.model}, timeout=10)
+        except ModelError as e:
+            return str(e).startswith("500")
+        except Exception:
+            pass
+        return False
 
     def can_see(self):
         try:
@@ -168,6 +243,33 @@ class Ollama:
         return any(k in self.model.lower() for k in ("gemma3", "gemma4", "vl", "llava", "vision", "moondream", "minicpm-v"))
 
     def pull(self, model, on_progress):
+        """Download a model. A broken one is deleted first: Ollama otherwise sees its file, says "success"
+        and downloads nothing."""
+        if Ollama(model, self.base).status()["broken"]:
+            on_progress({"status": "removing the broken download"})
+            self.delete(model)
+        note_pull(model, True)
+        last = ""
+        for ev in self._pull(model):
+            last = ev.get("status", "")
+            on_progress(ev)
+        if last != "success":
+            raise ModelError("The download stopped before it was finished. Download it again: it goes on where it stopped.")
+        if hasattr(os, "sync"):
+            on_progress({"status": "saving to disk"})
+            os.sync()                     # until now a power cut could still have damaged it
+        note_pull(model, False)
+
+    def delete(self, model):
+        req = urllib.request.Request(self.base + "/api/delete", data=json.dumps({"model": model}).encode(), method="DELETE",
+                                     headers={"Content-Type": "application/json"})
+        try:
+            urllib.request.urlopen(req, timeout=60).close()
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise ModelError(f"Couldn't remove the broken model: {e.read().decode(errors='replace')[:200]}")
+
+    def _pull(self, model):
         req = urllib.request.Request(self.base + "/api/pull", data=json.dumps({"model": model, "stream": True}).encode(),
                                      headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=None) as r:
@@ -177,7 +279,7 @@ class Ollama:
                 ev = json.loads(line)
                 if ev.get("error"):
                     raise ModelError(ev["error"])
-                on_progress(ev)
+                yield ev
 
 
 # ----------------------------------------------------------------------------- OpenAI-compatible
