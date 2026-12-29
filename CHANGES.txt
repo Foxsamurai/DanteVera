@@ -135,3 +135,4 @@
 2026-12-28 1.1.50 Realtek RTL8821AE Wi-Fi: keep its PCI Express power saving off (error flood froze sign-in)
 2026-12-28 1.1.51 Sound prefers the monitor over an unplugged optical output; drop-down lists readable
 2026-12-28 1.1.52 Desktop takes the keyboard only from a click, so typing continues when the pointer leaves the window
+2026-12-29 1.1.53 Vera notices a model whose download was cut off, removes it and downloads it again
